@@ -1,7 +1,7 @@
 import { dayOf } from '../board/dates';
 import { LIMITS } from '../model/limits';
 import { cardsIn, columnsOf } from '../model/select';
-import type { BoardState } from '../model/types';
+import type { BoardState, Card } from '../model/types';
 import { CardItem } from './card-item';
 import { ColumnItem } from './column-item';
 import type { BoardCommands } from './commands';
@@ -58,26 +58,31 @@ export class BoardView {
     if (drafts.length) this.#commands.showLostText(drafts.join('”, “'));
   }
 
-  render(state: BoardState): void {
+  /** Cards that do not `match` the filters are left out, but the others keep their number. */
+  render(state: BoardState, matches: (card: Card) => boolean): void {
     const focused = this.element.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const place = focused && this.#placeOf(focused);
     const today = dayOf(new Date());
     const columns = columnsOf(state);
-    const layout = columns.map((col) => ({ col, cards: cardsIn(state, col.id) }));
+    const layout = columns.map((col) => {
+      const all = cardsIn(state, col.id).map((card, index) => ({ card, number: index + 1 }));
+      // Not under the hands of who is writing its title.
+      return { col, count: all.length, cards: all.filter(({ card }) => matches(card) || this.#cards.get(card.id)?.item.editing) };
+    });
     const before = this.#layout;
-    this.#layout = layout.map(({ col, cards }) => ({ id: col.id, cards: cards.map((card) => card.id) }));
+    this.#layout = layout.map(({ col, cards }) => ({ id: col.id, cards: cards.map(({ card }) => card.id) }));
     const showMoves = this.#motion.start(before, this.#layout, focused?.closest<HTMLElement>('[data-card]')?.dataset.card ?? null);
 
     const items = layout.map(({ col }) => this.#keep(this.#columns, col.id, () => new ColumnItem(col, this.#commands), dragColumn));
-    const cardElements = layout.map(({ col, cards }) => cards.map((card, index) => {
+    const cardElements = layout.map(({ col, cards, count }) => cards.map(({ card, number }) => {
       const view = this.#keep(this.#cards, card.id, () => new CardItem(card.id, this.#commands), dragCard);
-      view.update({ card, labels: state.labels, people: state.people, done: col.done, today }, index + 1, cards.length);
+      view.update({ card, labels: state.labels, people: state.people, done: col.done, today }, number, count);
       return view.element;
     }));
     const elements = [...items.map((item) => item.element), this.#composer.element];
     adopt(this.element, elements);
     items.forEach((item, index) => item.adopt(cardElements[index]!));
-    items.forEach((item, index) => item.update(columns[index]!, index, columns.length, cardElements[index]!));
+    items.forEach((item, index) => item.update(columns[index]!, index, columns.length, cardElements[index]!, layout[index]!.count));
     const shown = new Set(columns.map((col) => col.id));
     const lost = [...this.#columns].filter(([id]) => !shown.has(id)).map(([, { item }]) => item.composer.draft).filter(Boolean);
     reconcile(this.element, elements);

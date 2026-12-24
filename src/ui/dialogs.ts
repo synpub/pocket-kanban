@@ -64,18 +64,35 @@ export function showImage(name: string, address: string): void {
   dialog.showModal();
 }
 
-/** Deleting a board cannot be undone, so its name must be typed. */
-export async function confirmDelete(name: string): Promise<boolean> {
+/** Whoever gets the file can read more than what is on the board. */
+export async function confirmExport(name: string): Promise<boolean> {
+  const button = submit('Export');
+  button.autofocus = true;
+  return (await ask(`Export “${name}”`, [
+    el('p', { text: 'You get a ZIP file with the whole board and its attachments. Import it to have the same board here again, or on another computer.' }),
+    el('p', { text: 'It also has the archive and the history: anyone you give it to can read texts that were changed, and comments that were deleted.' }),
+  ], button, () => name)) !== null;
+}
+
+/** Deleting a board cannot be undone, so its name must be typed. Null if the user goes back. */
+export function confirmDelete(name: string): Promise<string | null> {
   const confirm = submit('Delete forever', true);
   confirm.disabled = true;
   const input = el('input', {
     attrs: { id: 'board-name', type: 'text', autocomplete: 'off', autofocus: true },
     on: { input: () => { confirm.disabled = cleanLine(input.value) !== cleanLine(name); } },
   });
-  return (await ask(`Delete “${name}”?`, [
+  let result: 'delete' | 'export' = 'delete';
+  const first = el('button', { class: 'button small', text: 'Export it first', attrs: { type: 'button' }, on: { click: () => {
+    result = 'export';
+    confirm.disabled = false;
+    confirm.form!.requestSubmit();
+  } } });
+  return ask(`Delete “${name}”?`, [
     el('p', { text: 'All its columns, cards and attachments will be deleted. This cannot be undone.' }),
+    el('p', {}, 'You may want a copy: ', first),
     el('label', { attrs: { for: 'board-name' } }, 'Type ', el('strong', { text: name }), ' to confirm'), input,
-  ], confirm, () => name)) !== null;
+  ], confirm, () => result);
 }
 
 const SHORTCUTS: readonly (readonly [string, string])[] = [
@@ -85,6 +102,7 @@ const SHORTCUTS: readonly (readonly [string, string])[] = [
   ['F2', 'Edit the title of the card'],
   ['N', 'Add a card to this column'],
   ['Delete', 'Archive the card'],
+  ['F', 'Search and filter the cards'],
   ['Ctrl + Z, ⌘Z', 'Undo the last action'],
   ['Ctrl + Shift + Z, ⌘⇧Z', 'Redo what was undone'],
 ];

@@ -65,7 +65,7 @@ function touchedCards(before: BoardState, after: BoardState, op: Op): readonly s
   return Object.keys(after.cards).filter((id) => before.cards[id] !== after.cards[id]);
 }
 
-function shaOf(op: Op, undo: readonly Op[]): { readonly sha?: string } {
+export function shaOf(op: Op, undo: readonly Op[]): { readonly sha?: string } {
   const added = [op, ...undo].find((other) => other.t === 'file.add');
   return added?.t === 'file.add' ? { sha: added.sha } : {};
 }

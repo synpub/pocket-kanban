@@ -1,4 +1,5 @@
 import { generateNKeysBetween } from 'fractional-indexing';
+import { cut } from '../board/text';
 import { KanbanError } from '../errors';
 import { newBoardId, newId } from '../model/ids';
 import { LIMITS } from '../model/limits';
@@ -35,8 +36,7 @@ export async function duplicateBoard(id: string, now = Date.now()): Promise<Boar
   const board = await write(ALL_STORES, async (tx) => {
     const saved = await tx.objectStore('states').get(id);
     if (!saved) throw new KanbanError('not-found');
-    // Cutting may leave half a character at the end.
-    const name = `Copy of ${saved.state.name}`.slice(0, LIMITS.name).replace(/[\uD800-\uDBFF]$/, '');
+    const name = cut(`Copy of ${saved.state.name}`, LIMITS.name);
     const cards = Object.entries(saved.state.cards).map(([key, card]): [string, Card] => [key, { ...card, deletedComments: [] }]);
     const copy = { id: copyId, seq: 0, state: { ...saved.state, id: copyId, name, cards: Object.fromEntries(cards) }, undo: null, redo: null };
     await tx.objectStore('states').put(copy);

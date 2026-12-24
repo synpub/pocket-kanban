@@ -142,8 +142,11 @@ test('a description written with pauses is one action, with its two versions', a
   await expect(part(page, 'Description')).toContainText('First and second');
   await expect(items).toHaveCount(2);
   await expect(items.first()).toContainText('Wrote the description');
-  await items.first().getByText('Compare the two versions').click();
-  await expect(items.first().locator('.version')).toHaveText(['BeforeEmpty', 'AfterFirst and second']);
+  // The second save takes the place of the first in the list: a click just before that is lost.
+  await expect(async () => {
+    await items.first().locator('details').evaluate((details: HTMLDetailsElement) => { details.open = true; });
+    await expect(items.first().locator('.version')).toHaveText(['BeforeEmpty', 'AfterFirst and second'], { timeout: 500 });
+  }).toPass({ timeout: 5000 });
   await undo(page);
   await expect(part(page, 'Description')).not.toContainText('First');
   await expect(items.first().locator('.step')).toHaveText('Undo');

@@ -57,6 +57,39 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .top .icon-button:hover { background: rgb(255 255 255 / 0.14); }
 .top .row { flex: none; flex-wrap: nowrap; margin-left: auto; }
 .top .row[hidden] + .button { margin-left: auto; }
+.tool { display: flex; align-items: center; gap: 6px; padding: 7px 10px; }
+.top h1 { flex: 0 1 auto; }
+@media (max-width: 1000px) {
+  .tool-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .top { gap: 4px; padding: 8px; }
+  .top .row { gap: 2px; }
+  .tool { padding: 8px; }
+}
+@media (max-width: 560px) {
+  .top .brand { display: none; }
+  .top { gap: 0; }
+  .top .row { gap: 0; }
+  .tool { padding: 8px 5px; }
+  .top .icon-button { width: 28px; }
+}
+
+/* Filters */
+.filter-tools { display: flex; align-items: center; }
+.filter-button { anchor-name: --filter; }
+.filter-button .on { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #eda24e; color: #14213a; font-size: 0.8rem; font-weight: 700; }
+.filters {
+  position: fixed; inset: auto; width: min(330px, 100vw - 16px); max-height: calc(100dvh - 72px); margin: 8px 0 0; padding: 14px; overflow-y: auto;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--lifted);
+  position-anchor: --filter; position-area: bottom span-left; position-try-fallbacks: flip-inline;
+}
+.filters:popover-open { display: grid; gap: 14px; }
+@media (max-width: 700px) { .filters { position-area: none; inset: 52px 8px auto; margin: 0; } }
+input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.filter-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.filters fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.filters legend { padding: 0; margin-bottom: 2px; font-size: 0.86rem; font-weight: 650; }
+.filters input[type='checkbox'] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--action); }
+.filters > .button { justify-self: start; }
 .icon-button[aria-disabled='true'] { opacity: 0.4; cursor: default; }
 .top h1 { min-width: 0; font-size: 1.1rem; }
 .brand { display: grid; color: #eda24e; }
@@ -146,6 +179,7 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .modal::backdrop { background: rgb(8 14 28 / 0.5); }
 .modal h2 { margin-bottom: 12px; font-size: 1.2rem; overflow-wrap: anywhere; }
 .modal p { margin-bottom: 12px; }
+.modal p .button { margin-left: 4px; }
 .modal label { display: block; margin-bottom: 5px; overflow-wrap: anywhere; }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .shortcuts { width: min(520px, calc(100vw - 32px)); }

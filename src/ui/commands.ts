@@ -4,6 +4,7 @@ export interface BoardCommands {
   addCard(col: string, title: string): Promise<boolean>;
   openCard(id: string): void;
   renameCard(id: string, title: string): Promise<boolean>;
+  /** `index` counts only the other cards that are shown. */
   moveCard(id: string, col: string, index: number): void;
   /** One step from where it is by then, so that quick key presses add up. */
   nudgeCard(id: string, dx: number, dy: number): void;

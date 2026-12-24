@@ -2,6 +2,7 @@ import { newId } from '../model/ids';
 import { LIMITS } from '../model/limits';
 import type { Op } from '../model/schema';
 import type { PreparedFile } from '../storage/blobs';
+import { cut } from './text';
 
 const UNKNOWN = 'application/octet-stream';
 /** SVG is left out: it can contain code. */
@@ -15,8 +16,7 @@ export function safeFileName(name: string): string {
   if (!/\S/.test(clean)) return 'file';
   if (clean.length <= LIMITS.fileName) return clean;
   const extension = /\.[^.\s]{1,16}$/.exec(clean)?.[0] ?? '';
-  // Cutting may leave half a character at the end.
-  const start = clean.slice(0, LIMITS.fileName - extension.length).replace(/[\uD800-\uDBFF]$/, '');
+  const start = cut(clean, LIMITS.fileName - extension.length);
   return /\S/.test(start) ? start + extension : `file${extension}`;
 }
 

@@ -12,17 +12,28 @@ function isCalendarDay(text: string): boolean {
 const wellFormed = v.check<string, string>((s) => s.isWellFormed(), 'broken text');
 const text = (max: number) => v.pipe(v.string(), v.maxLength(max), v.regex(/\S/), wellFormed);
 
-const id = v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{12}$/));
-const person = v.pipe(v.string(), v.regex(/^(?:[A-Za-z0-9]{12}|tg:[1-9]\d{0,15})$/));
-const name = text(LIMITS.name);
-const title = text(LIMITS.title);
-const desc = v.pipe(v.string(), v.maxLength(LIMITS.description), wellFormed);
-const due = v.nullable(v.pipe(v.string(), v.check(isCalendarDay, 'not a day')));
-const pos = v.pipe(v.string(), v.check(isPosition, 'not a position'));
-const color = v.picklist(COLORS);
 const flag = v.boolean();
-const itemText = text(LIMITS.checklistText);
-const comment = text(LIMITS.comment);
+
+/** What each field may contain, wherever it comes from. */
+export const FIELDS = {
+  id: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{12}$/)),
+  board: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{16}$/)),
+  person: v.pipe(v.string(), v.regex(/^(?:[A-Za-z0-9]{12}|tg:[1-9]\d{0,15})$/)),
+  name: text(LIMITS.name),
+  title: text(LIMITS.title),
+  desc: v.pipe(v.string(), v.maxLength(LIMITS.description), wellFormed),
+  due: v.nullable(v.pipe(v.string(), v.check(isCalendarDay, 'not a day'))),
+  pos: v.pipe(v.string(), v.check(isPosition, 'not a position')),
+  color: v.picklist(COLORS),
+  flag,
+  itemText: text(LIMITS.checklistText),
+  comment: text(LIMITS.comment),
+  fileName: text(LIMITS.fileName),
+  mime: v.pipe(v.string(), v.maxLength(LIMITS.mime), v.regex(/^[\w.+-]+\/[\w.+-]+$/)),
+  fileSize: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(LIMITS.fileSize)),
+  sha: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+} as const;
+const { id, person, name, title, desc, due, pos, color, itemText, comment } = FIELDS;
 const mentions = v.pipe(v.array(person), v.maxLength(LIMITS.mentions));
 const notify = v.strictObject({
   assigned: v.exactOptional(flag),
@@ -68,14 +79,7 @@ const OPS = [
   op('comment.set', { card: id, id, text: comment, mentions: may(mentions) }),
   op('comment.remove', { card: id, id }),
   op('comment.restore', { card: id, id }),
-  op('file.add', {
-    card: id,
-    id,
-    name: text(LIMITS.fileName),
-    mime: v.pipe(v.string(), v.maxLength(LIMITS.mime), v.regex(/^[\w.+-]+\/[\w.+-]+$/)),
-    size: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(LIMITS.fileSize)),
-    sha: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
-  }),
+  op('file.add', { card: id, id, name: FIELDS.fileName, mime: FIELDS.mime, size: FIELDS.fileSize, sha: FIELDS.sha }),
   op('file.remove', { card: id, id }),
 ] as const;
 

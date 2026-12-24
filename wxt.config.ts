@@ -5,7 +5,7 @@ import { defineConfig } from 'wxt';
 
 /** Shipped with the extension, directly or through another library. */
 const BUNDLED = [
-  '@atlaskit/pragmatic-drag-and-drop', 'bind-event-listener', 'raf-schd', '@babel/runtime', 'fractional-indexing', 'idb', 'valibot',
+  '@atlaskit/pragmatic-drag-and-drop', 'bind-event-listener', 'raf-schd', '@babel/runtime', 'fractional-indexing', 'idb', 'valibot', 'fflate',
   'markdown-it', 'linkify-it', 'mdurl', 'uc.micro', 'entities', 'punycode.js',
   'prosemirror-commands', 'prosemirror-history', 'prosemirror-inputrules', 'prosemirror-keymap', 'prosemirror-markdown', 'prosemirror-model',
   'prosemirror-schema-list', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'orderedmap', 'rope-sequence', 'w3c-keyname',
@@ -36,6 +36,10 @@ export default defineConfig({
     homepage_url: 'https://github.com/synpub/pocket-kanban',
     // For moveBefore, which moves an element without closing what is open in it.
     minimum_chrome_version: '133',
+    action: { default_title: 'Add a card to Pocket Kanban' },
+    commands: {
+      _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } },
+    },
     permissions: ['storage', 'unlimitedStorage', 'activeTab'],
     content_security_policy: {
       // No connect-src: with default-src 'none', Chrome blocks every network request.

@@ -1,0 +1,112 @@
+import { drafted, takeLost } from '../board/drafts';
+import type { BoardState } from '../model/types';
+import { commit, createBoard, deleteBoard, duplicateBoard, listBoards } from '../storage/boards';
+import { exportBoard } from '../transfer/export';
+import { importBoard } from '../transfer/import';
+import { askName, confirmDelete, confirmExport } from './dialogs';
+import { el } from './dom';
+import { icon } from './icons';
+import { openMenu } from './menu';
+import { plural } from './parts';
+import { saveAs } from './save-as';
+
+interface BoardsContext {
+  /** Tells the user if it fails. */
+  readonly attempt: (work: () => Promise<void>) => Promise<void>;
+  readonly show: (text: string) => void;
+  readonly open: (id: string) => Promise<void>;
+  /** The open board has been changed, or deleted, without going through it. */
+  readonly refresh: () => Promise<void>;
+}
+
+/** The name of the board, which opens the menu with all of them, and what can be done to a whole board. */
+export class BoardsMenu {
+  readonly #context: BoardsContext;
+  readonly #name = el('span');
+  readonly #button: HTMLButtonElement;
+  readonly #chooser: HTMLInputElement;
+  readonly element: HTMLHeadingElement;
+  #state: BoardState | null = null;
+
+  constructor(context: BoardsContext) {
+    this.#context = context;
+    this.#button = el('button', {
+      class: 'board-button', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, on: { click: () => void context.attempt(() => this.#openMenu()) },
+    }, this.#name, icon('chevron'));
+    this.element = el('h1', { attrs: { hidden: true } }, this.#button);
+    this.#chooser = el('input', { attrs: { type: 'file', accept: '.zip,application/zip', 'aria-label': 'Board to import' }, on: { change: () => {
+      const [file] = this.#chooser.files ?? [];
+      if (file) void context.attempt(() => this.#import(file));
+      // So that choosing the same file again is a change.
+      this.#chooser.value = '';
+    } } });
+  }
+
+  /** Null if there are no boards. */
+  update(state: BoardState | null): void {
+    this.#state = state;
+    this.#name.textContent = state?.name ?? '';
+    this.element.hidden = !state;
+  }
+
+  readonly create = (): Promise<void> => this.#context.attempt(async () => {
+    const name = await askName('New board', 'Create board');
+    if (name) await this.#context.open((await createBoard(name)).state.id);
+  });
+
+  readonly chooseFile = (): void => this.#chooser.click();
+
+  async #openMenu(): Promise<void> {
+    const boards = await listBoards();
+    const state = this.#state;
+    if (!state) return;
+    const { attempt, open } = this.#context;
+    const { id, name } = state;
+    openMenu(this.#button, 'Boards', [
+      ...boards.map((board) => ({ label: board.name, checked: board.id === id, radio: true, run: () => { if (board.id !== id) void attempt(() => open(board.id)); } })),
+      'separator',
+      { label: 'New board…', run: () => void this.create() },
+      { label: 'Import a board…', run: this.chooseFile },
+      'separator',
+      { label: 'Rename board…', run: () => void attempt(() => this.#rename(id, name)) },
+      { label: 'Duplicate board', run: () => void attempt(async () => {
+        await open((await duplicateBoard(id)).state.id);
+        this.#context.show(`This is the copy of “${name}”.`);
+      }) },
+      { label: 'Export board…', run: () => void attempt(() => this.#export(id, name)) },
+      { label: 'Delete board…', danger: true, run: () => void attempt(() => this.#delete(id, name)) },
+    ]);
+  }
+
+  async #rename(id: string, current: string): Promise<void> {
+    const name = await askName('Rename board', 'Rename', current);
+    if (!name || name === current) return;
+    await commit(id, [{ t: 'board.set', name }]);
+    await this.#context.refresh();
+  }
+
+  async #export(id: string, board: string): Promise<void> {
+    if (!await confirmExport(board)) return;
+    this.#context.show('Preparing the file…');
+    const { name, file } = await exportBoard(id);
+    saveAs(file, name);
+    this.#context.show(`“${board}” exported.`);
+  }
+
+  async #import(file: File): Promise<void> {
+    this.#context.show('Importing…');
+    const { id, name, missing } = await importBoard(file);
+    await this.#context.open(id);
+    this.#context.show(`“${name}” imported.${missing ? ` The content of ${plural(missing, 'file')} was not in it.` : ''}`);
+  }
+
+  async #delete(id: string, name: string): Promise<void> {
+    const answer = await confirmDelete(name);
+    if (answer === 'export') return this.#export(id, name);
+    if (answer !== 'delete') return;
+    await deleteBoard(id);
+    // Deleted on purpose, with what was being typed here.
+    for (const drafts of drafted()) if (drafts.board === id) takeLost(drafts, undefined);
+    await this.#context.refresh();
+  }
+}

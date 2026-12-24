@@ -6,6 +6,7 @@ import { adopt, el, reconcile } from './dom';
 import { editor } from './editor';
 import { icon } from './icons';
 import { openMenu } from './menu';
+import { plural } from './parts';
 
 /** A column on the board. The element stays the same for as long as the column is on it. */
 export class ColumnItem {
@@ -50,7 +51,8 @@ export class ColumnItem {
     adopt(this.list, cards);
   }
 
-  update(col: Column, index: number, total: number, cards: readonly Element[]): void {
+  /** `cards` are those shown, out of `count`. */
+  update(col: Column, index: number, total: number, cards: readonly Element[], count: number): void {
     this.#col = col;
     this.#index = index;
     this.#total = total;
@@ -58,8 +60,9 @@ export class ColumnItem {
     this.element.setAttribute('aria-label', col.name);
     this.#menuButton.setAttribute('aria-label', `Column menu: ${col.name}`);
     this.name.replaceChildren(col.name, ...(col.done ? [icon('check')] : []));
-    this.#count.textContent = String(cards.length);
-    this.#count.title = `${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`;
+    const all = cards.length === count;
+    this.#count.textContent = all ? String(count) : `${cards.length} / ${count}`;
+    this.#count.title = all ? plural(count, 'card') : `${cards.length} of ${plural(count, 'card')} shown`;
     reconcile(this.list, cards);
   }
 

@@ -7,19 +7,15 @@ import { el, isTyping } from '../dom';
 import { icon } from '../icons';
 import { KeyedList, type ItemView } from '../keyed';
 import { iconButton, plural } from '../parts';
+import { saveAs } from '../save-as';
 import { sectionBox, type CardContext, type Section } from './section';
 
 const MISSING = 'The content of this file is missing.';
 
-/** As unknown content, so that Chrome saves it and never opens it here. */
 async function download({ sha, name }: FileRef): Promise<boolean> {
   const blob = await readBlob(sha);
-  if (!blob) return false;
-  const address = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
-  el('a', { attrs: { href: address, download: name } }).click();
-  // The download has its own copy by then.
-  setTimeout(() => URL.revokeObjectURL(address), 60_000);
-  return true;
+  if (blob) saveAs(blob, name);
+  return blob !== null;
 }
 
 export class Files implements Section {

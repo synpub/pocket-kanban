@@ -1,5 +1,5 @@
 import type { Label, Person } from '../model/types';
-import { el } from './dom';
+import { el, type Listeners } from './dom';
 import { icon, type IconName } from './icons';
 
 export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -21,3 +21,11 @@ export const iconButton = (name: IconName, label: string, run: () => void): HTML
 
 export const textButton = (text: string, run: () => void, kind = ''): HTMLButtonElement =>
   el('button', { class: `button ${kind}`.trim(), text, attrs: { type: 'button' }, on: { click: run } });
+
+/** In the bar at the top: where there is no room, only its icon is shown. */
+export const toolButton = (name: IconName, text: string, run: () => void): HTMLButtonElement =>
+  el('button', { class: 'button quiet tool', attrs: { type: 'button', title: text }, on: { click: run } }, icon(name), el('span', { class: 'tool-text', text }));
+
+/** Not of the `search` type: there Escape also deletes the text, when the user only wants to close the box. */
+export const searchField = (label: string, on: Listeners): HTMLInputElement =>
+  el('input', { attrs: { type: 'text', role: 'searchbox', placeholder: label, 'aria-label': label, autocomplete: 'off', autofocus: true }, on });

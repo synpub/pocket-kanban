@@ -1,9 +1,11 @@
+export type Listeners = { readonly [E in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[E]) => void };
+
 interface Props {
   readonly class?: string;
   readonly text?: string;
   /** `true` adds an attribute without a value, `false` leaves it out. */
   readonly attrs?: Readonly<Record<string, string | number | boolean>>;
-  readonly on?: { readonly [E in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[E]) => void };
+  readonly on?: Listeners;
 }
 
 /** Text only ever goes in as text, never as HTML. */

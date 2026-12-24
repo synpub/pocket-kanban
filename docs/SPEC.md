@@ -225,12 +225,12 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **F1-14** Clicking a card opens its detail panel, in the middle of the window with the board dimmed behind it, where every field can be edited. Text is saved when the field loses focus or after 2 seconds without typing. Comments and new checklist items are added only when the user says so.
 - **F1-15** The user can search text in titles and descriptions, and filter the cards, from a button in the board's bar. A card is shown when it matches at least one choice in every group used:
   - assignee: any of the people, or nobody;
-  - due date: overdue, due today, in the next 7 days, in the next 30 days, none;
+  - due date: overdue (cards in a `done` column are not), due today, within 7 days from today, within 30 days from today (due today counts in both), none;
   - label: any of the labels, or none;
   - state: in a `done` column or not.
 
-  The bar shows how many filters are on, with a button to clear them, and each column how many of its cards are shown. Filters are not part of the board: they belong to the tab, and survive a reload. Cards keep their number (F1-17), and can still be moved.
-- **F1-16** The archive lists archived cards and columns, with **Restore** and **Delete forever**. Archiving a card or a column always asks for confirmation, from wherever it is done, and then shows an **Undo** message.
+  The bar shows how many filters are on, with a button to clear them, and each column how many of its cards are shown. Filters are not part of the board: they belong to the tab, and survive a reload. Cards keep their number (F1-17), and can still be moved: a card goes next to the visible one it has just passed. When a new or moved card is hidden by the filters, a message says where it is. Every word searched must be found, whatever the order, the capitals and the accents. A card is never hidden while its title is being written.
+- **F1-16** The archive lists archived cards and columns, with a search, **Restore** and **Delete forever**, which always asks first. A card whose column is in the archive too goes back to the first column on the board; if there is none, its own column comes back with it. Archiving a card or a column always asks for confirmation, from wherever it is done, and then shows an **Undo** message.
 - **F1-17** Each card shows its place in its column, from 1 at the top (highest priority) to N at the bottom (lowest). The number is computed from the order and never stored, so it is always right after a move, in every tab. Archived cards are not counted.
 - **F1-18** When a card moves, by dragging, from the keyboard, or because another tab moved it, an animation shows where it goes and how the others make room. It lasts under 300 ms, never delays the next action, and is replaced by a simple highlight for people who ask their system for reduced motion.
 
@@ -247,14 +247,14 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 ### 5.4 Quick capture popup
 
 - **F1-30** Clicking the extension's icon, or pressing its shortcut, opens a popup with: title (filled with the page's title), link (the page's address), board and column (the last ones used).
-- **F1-31** The link is saved in the card's description. On pages with an address that is not `http` or `https`, the title and link are left empty.
-- **F1-32** **Enter** saves the card and closes the popup. The card appears at once in a board already open.
+- **F1-31** The link is saved in the card's description, and can be left out. Only `http` and `https` addresses are accepted. On pages with an address that is not `http` or `https`, the title and link are left empty.
+- **F1-32** **Enter** saves the card and closes the popup. The card goes to the end of the column, and appears at once in a board already open. The shortcut is Ctrl+Shift+K (⌘⇧K on a Mac), and can be changed in Chrome.
 
 ### 5.5 Export and import
 
-- **F1-40** Export produces a ZIP file with `board.json` (format version and full state) and the attachments.
-- **F1-41** Import always creates a new board, with a new ID. It never changes an existing one.
-- **F1-42** Imported files are untrusted. The extension MUST validate schema and limits, check each attachment's SHA-256, reject paths outside the archive, and stop above 500 MB of extracted content. A failed import leaves nothing behind.
+- **F1-40** Export produces a ZIP file with `board.json` and the attachments, each under its SHA-256. `board.json` has the format version, the full state, the whole history and what can still be undone and redone. The attachments include those removed less than 30 days ago (C-38), unless they would take the file over the limit in F1-42. Before exporting, the user is told that whoever gets the file can also read texts that were changed and comments that were deleted. What was deleted forever is not in it.
+- **F1-41** Import always creates a new board, with a new ID. It never changes an existing one. History, undo and redo go on from where they were.
+- **F1-42** Imported files are untrusted. The extension MUST validate schema and limits, check each attachment's SHA-256, reject paths outside the archive, and stop above 500 MB of content before extracting it. A failed import leaves nothing behind, and says why. A board over the same limit cannot be exported. An attachment whose content was already missing when the board was exported does not stop the import, but the user is told.
 
 ### 5.6 Permissions and privacy
 

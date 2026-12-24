@@ -23,7 +23,9 @@ function harmless(now: BoardState, op: Op): boolean {
     case 'list.remove': return !now.cards[op.card]?.checks.some((check) => check.list === op.id);
     case 'card.move': {
       const to = now.cols[op.col];
-      return to !== undefined && (!to.archived || now.cols[now.cards[op.id]?.col ?? '']?.archived === true);
+      const card = now.cards[op.id];
+      // In the archive already, or in a column that is: nothing leaves the board.
+      return to !== undefined && (!to.archived || card?.archived === true || now.cols[card?.col ?? '']?.archived === true);
     }
     default: return true;
   }

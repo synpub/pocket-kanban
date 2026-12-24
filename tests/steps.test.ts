@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { restoreCard } from '../src/board/archive';
 import { BoardSession } from '../src/board/session';
 import { newId } from '../src/model/ids';
 import type { Op } from '../src/model/schema';
@@ -35,6 +36,17 @@ const cardNow = async (card = CARD) => (await state()).cards[card];
 const told = async (card?: string) => (await readHistory(board, 100, card)).actions.map(({ entries }) => entries.map(({ op, kind }) => (kind === 'do' ? '' : `${kind} `) + op!.t).join(', '));
 
 describe('undo and redo', () => {
+  it('put a restored card back in the archive, also when its column is there', async () => {
+    await addCard();
+    await act({ t: 'card.archive', id: CARD });
+    await act({ t: 'col.archive', id: columns[0]! });
+    await commit(board, restoreCard(await state(), CARD));
+    expect(await cardNow()).toMatchObject({ col: columns[1], archived: false });
+    expect(await undo()).toBe('done');
+    expect(await cardNow()).toMatchObject({ col: columns[0], archived: true });
+    expect(await redo()).toBe('done');
+    expect(await cardNow()).toMatchObject({ col: columns[1], archived: false });
+  });
   it('go back and forth one action at a time, down to a board just created', async () => {
     await addCard();
     await act({ t: 'card.move', id: CARD, col: columns[1]!, pos: 'a0' });

@@ -25,3 +25,6 @@ export const formatMoment = (at: number): string => MOMENT.format(at);
 export function formatDue(due: string, today: string): string {
   return (due.slice(0, 4) === today.slice(0, 4) ? SAME_YEAR : OTHER_YEAR).format(new Date(`${due}T00:00:00Z`));
 }
+
+export const dayAfter = (day: string, days: number): string =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
