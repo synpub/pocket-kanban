@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addCards, card, chooseInMenu, column, createBoard, expect, expectCards, expectColumns, test } from './fixtures';
+import { addCards, answer, archiveColumn, card, chooseInMenu, column, createBoard, expect, expectCards, expectColumns, test } from './fixtures';
 
 /** The same board in two tabs. */
 async function twoTabs(page: Page): Promise<Page> {
@@ -18,7 +18,7 @@ async function press(page: Page, title: string, key: string): Promise<void> {
 
 test('goes on editing a card while another tab moves the ones around it, or the card itself', async ({ page }) => {
   const other = await twoTabs(page);
-  await card(page, 'two').dblclick();
+  await card(page, 'two').press('F2');
   const editor = page.getByRole('textbox', { name: 'Card title' });
   await page.keyboard.type('half typ');
   await press(other, 'one', 'Shift+ArrowRight');
@@ -36,9 +36,10 @@ test('goes on editing a card while another tab moves the ones around it, or the 
 
 test('typing goes nowhere dangerous when another tab archives the card being edited', async ({ page }) => {
   const other = await twoTabs(page);
-  await card(page, 'two').dblclick();
+  await card(page, 'two').press('F2');
   await page.keyboard.type('half');
   await press(other, 'two', 'Delete');
+  await answer(other, 'Archive');
   await expectCards(page, 'To do', 'one', 'three');
   await page.keyboard.press('Backspace');
   await page.keyboard.press('Delete');
@@ -62,7 +63,7 @@ test('shows what was being typed in a column that another tab archives', async (
   const other = await twoTabs(page);
   await column(page, 'Doing').getByRole('button', { name: 'Add a card' }).click();
   await page.keyboard.type('precious words');
-  await chooseInMenu(other, 'Column menu: Doing', 'Archive column');
+  await archiveColumn(other, 'Doing');
   await expectColumns(page, 'To do', 'Done');
   await expect(page.locator('.toast')).toContainText('precious words');
 });
@@ -70,7 +71,7 @@ test('shows what was being typed in a column that another tab archives', async (
 test('undo does not hide a card in a column archived by another tab', async ({ page }) => {
   const other = await twoTabs(page);
   await press(page, 'one', 'Shift+ArrowRight');
-  await chooseInMenu(other, 'Column menu: To do', 'Archive column');
+  await archiveColumn(other, 'To do');
   await expectColumns(page, 'Doing', 'Done');
   await card(page, 'one').focus();
   await page.keyboard.press('ControlOrMeta+z');

@@ -1,5 +1,5 @@
 import { el } from './dom';
-import { cleanLine } from './editor';
+import { cleanLine } from '../board/text';
 import { icon } from './icons';
 
 interface ComposerOptions {

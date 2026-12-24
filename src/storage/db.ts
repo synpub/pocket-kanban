@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { KanbanError } from '../errors';
 import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
+import { nameChecklist, splitChecklist } from './upgrade';
 
 export interface BoardInfo {
   readonly id: string;
@@ -36,21 +37,44 @@ export interface Schema extends DBSchema {
   blobs: { key: string; value: Blob };
 }
 
+type Migration = (database: IDBPDatabase<Schema>, tx: IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>) => void | Promise<void>;
+
 /** Each one takes the database to the next version. Never change one already published: add another. */
-export const MIGRATIONS: readonly ((database: IDBPDatabase<Schema>) => void)[] = [
+export const MIGRATIONS: readonly Migration[] = [
   (database) => {
     database.createObjectStore('boards', { keyPath: 'id' });
     database.createObjectStore('states', { keyPath: 'id' });
     database.createObjectStore('ops', { keyPath: ['board', 'seq'] });
     database.createObjectStore('blobs');
   },
+  async (_, tx) => {
+    const states = tx.objectStore('states');
+    for (const saved of await states.getAll()) await states.put(splitChecklist(saved));
+    for (let cursor = await tx.objectStore('ops').openCursor(); cursor; cursor = await cursor.continue()) {
+      const logged = nameChecklist(cursor.value);
+      if (logged !== cursor.value) await cursor.update(logged);
+    }
+  },
 ];
 
 /** `onClosed` is called when the connection can no longer be used. */
 export function openDatabase(name: string, onClosed: () => void, migrations = MIGRATIONS): Promise<IDBPDatabase<Schema>> {
   return openDB<Schema>(name, migrations.length, {
-    upgrade(database, from) {
-      for (const migrate of migrations.slice(from)) migrate(database);
+    upgrade(database, from, _to, tx) {
+      // If it stops, opening fails too.
+      tx.done.catch(() => undefined);
+      const run = async (): Promise<void> => {
+        for (const migrate of migrations.slice(from)) await migrate(database, tx);
+      };
+      // All or nothing: half converted data would be worse than the old ones.
+      run().catch((error: unknown) => {
+        console.error(error);
+        try {
+          tx.abort();
+        } catch {
+          // Already aborted by the failure itself.
+        }
+      });
     },
     // A newer version in another tab waits for this connection to close.
     blocking(_current, _blocked, event) {
@@ -81,8 +105,9 @@ export type FullTx = WriteTx<StoreName>;
 
 function storageError(error: unknown): KanbanError {
   if (error instanceof KanbanError) return error;
-  const full = error instanceof DOMException && error.name === 'QuotaExceededError';
-  return new KanbanError(full ? 'storage-full' : 'storage', { cause: error });
+  const name = error instanceof DOMException ? error.name : '';
+  const code = { QuotaExceededError: 'storage-full', VersionError: 'outdated' } as const;
+  return new KanbanError(name === 'QuotaExceededError' || name === 'VersionError' ? code[name] : 'storage', { cause: error });
 }
 
 /**

@@ -70,3 +70,53 @@ export async function chooseInMenu(page: Page, button: string, item: string): Pr
   await page.getByRole('button', { name: button }).click();
   await page.getByRole('menu').getByText(item, { exact: true }).click();
 }
+
+export const panel = (page: Page): Locator => page.locator('dialog.panel');
+export const part = (page: Page, name: string): Locator => panel(page).getByRole('region', { name, exact: true });
+
+/** A board with one card, open. */
+export async function openCard(page: Page, title = 'one'): Promise<void> {
+  await createBoard(page);
+  await addCards(page, 'To do', title);
+  await card(page, title).click();
+  await expect(panel(page)).toBeVisible();
+}
+
+/** Closes the card and opens it again from what was saved. */
+export async function reopen(page: Page, title = 'one'): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toHaveCount(0);
+  await page.reload();
+  await card(page, title).click();
+}
+
+export async function addChecklist(page: Page, name: string, ...items: readonly string[]): Promise<void> {
+  await part(page, 'Checklists').getByRole('button', { name: 'Add a checklist' }).click();
+  await page.keyboard.type(name);
+  await page.keyboard.press('Enter');
+  await expect(part(page, name).getByRole('textbox', { name: 'Add an item' })).toBeFocused();
+  for (const item of items) {
+    await page.keyboard.type(item);
+    await page.keyboard.press('Enter');
+  }
+  await expectChecks(page, name, items.join(' '));
+}
+export const expectChecks = (page: Page, name: string, texts: string) => expect.poll(() => part(page, name).getByRole('textbox', { name: 'Item', exact: true })
+  .evaluateAll((areas) => areas.map((area) => (area as HTMLTextAreaElement).value).join(' '))).toBe(texts);
+
+/** Answers the question of a dialog. */
+export const answer = (page: Page, button: string): Promise<void> => page.locator('.modal').getByRole('button', { name: button, exact: true }).click();
+
+/** Pastes as if it came from another program. */
+export const paste = (page: Page, text: string, html = '') => page.evaluate(([plain, rich]) => {
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', plain!);
+  if (rich) clipboardData.setData('text/html', rich);
+  document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+}, [text, html]);
+
+/** Archives from the menu of the column. */
+export async function archiveColumn(page: Page, name: string): Promise<void> {
+  await chooseInMenu(page, `Column menu: ${name}`, 'Archive column');
+  await answer(page, 'Archive');
+}

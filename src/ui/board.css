@@ -1,4 +1,5 @@
 @import '@fontsource-variable/instrument-sans';
+@import './detail/detail.css';
 
 /* Columns are jeans pockets: denim, and a seam in orange thread. */
 :root {
@@ -47,6 +48,8 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .icon-button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 7px; background: none; }
 .icon-button:hover { background: color-mix(in srgb, var(--ink) 12%, transparent); }
 
+.button.small { padding: 3px 10px; font-size: 0.86rem; }
+
 /* Top */
 .top { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--band); color: var(--on-band); }
 .top .button { flex: none; margin-left: auto; }
@@ -89,16 +92,17 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .card-buttons { position: absolute; top: 4px; right: 4px; display: flex; border-radius: 7px; background: var(--card); opacity: 0; }
 .card:hover .card-buttons, .card-buttons:focus-within { opacity: 1; }
 .labels { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.label { max-width: 100%; padding: 1px 8px; overflow: hidden; border-radius: 5px; background: #cfd6e0; color: #14213a; font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.label[data-color='red'] { background: #f6aba3; }
-.label[data-color='orange'] { background: #fabf85; }
-.label[data-color='yellow'] { background: #f3dc74; }
-.label[data-color='green'] { background: #a6dba0; }
-.label[data-color='teal'] { background: #8edcd2; }
-.label[data-color='blue'] { background: #a3cbfa; }
-.label[data-color='purple'] { background: #cbb8f7; }
-.label[data-color='pink'] { background: #f7b0d6; }
-.label[data-color='brown'] { background: #d9bfa4; }
+.label, .swatch { background: #cfd6e0; }
+.label { max-width: 100%; padding: 1px 8px; overflow: hidden; border-radius: 5px; color: #14213a; font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+:is(.label, .swatch)[data-color='red'] { background: #f6aba3; }
+:is(.label, .swatch)[data-color='orange'] { background: #fabf85; }
+:is(.label, .swatch)[data-color='yellow'] { background: #f3dc74; }
+:is(.label, .swatch)[data-color='green'] { background: #a6dba0; }
+:is(.label, .swatch)[data-color='teal'] { background: #8edcd2; }
+:is(.label, .swatch)[data-color='blue'] { background: #a3cbfa; }
+:is(.label, .swatch)[data-color='purple'] { background: #cbb8f7; }
+:is(.label, .swatch)[data-color='pink'] { background: #f7b0d6; }
+:is(.label, .swatch)[data-color='brown'] { background: #d9bfa4; }
 .card-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 7px; color: var(--muted); font-size: 0.82rem; }
 .badge { display: flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .badge svg { width: 14px; height: 14px; }
@@ -108,7 +112,7 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .person { display: grid; place-items: center; min-width: 24px; height: 24px; padding: 0 4px; border-radius: 12px; background: var(--action); color: var(--on-action); font-size: 0.7rem; font-weight: 700; }
 
 /* Writing */
-.editor, .composer textarea, dialog input { display: block; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); resize: none; field-sizing: content; }
+.editor, .composer textarea, .modal input { display: block; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); resize: none; field-sizing: content; }
 .card .editor { margin: -4px -5px; width: calc(100% + 10px); }
 .composer-slot { padding: 4px 12px 14px; }
 .composer-open { display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px 8px 16px 16px; background: none; font-weight: 550; text-align: start; }
@@ -127,18 +131,22 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .menu button:disabled { opacity: 0.45; cursor: default; }
 .menu .danger { color: var(--danger); }
 .menu hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--line); }
-dialog { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: var(--lifted); }
-dialog::backdrop { background: rgb(8 14 28 / 0.5); }
-dialog h2 { margin-bottom: 12px; font-size: 1.2rem; overflow-wrap: anywhere; }
-dialog p { margin-bottom: 12px; }
-dialog label { display: block; margin-bottom: 5px; overflow-wrap: anywhere; }
+.modal { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: var(--lifted); }
+.modal::backdrop { background: rgb(8 14 28 / 0.5); }
+.modal h2 { margin-bottom: 12px; font-size: 1.2rem; overflow-wrap: anywhere; }
+.modal p { margin-bottom: 12px; }
+.modal label { display: block; margin-bottom: 5px; overflow-wrap: anywhere; }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .shortcuts { width: min(520px, calc(100vw - 32px)); }
 .shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; }
 .shortcuts dt { font-weight: 650; }
 .toasts { position: fixed; bottom: 20px; left: 50%; z-index: 5; translate: -50% 0; }
 .toast { display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100vw - 32px)); padding: 10px 12px 10px 18px; border-radius: 10px; background: var(--band); color: var(--on-band); box-shadow: var(--lifted); }
-.toast p { overflow-wrap: anywhere; }
+.toast p, .toast blockquote { overflow-wrap: anywhere; }
+.toasts.kept { bottom: 84px; display: grid; gap: 8px; max-height: calc(100dvh - 110px); overflow-y: auto; }
+.toast .lost { max-height: 40dvh; overflow-y: auto; }
+.toast blockquote { margin: 6px 0 0; padding-left: 10px; border-left: 3px solid #eda24e; white-space: pre-wrap; }
+.toast .icon-button { flex: none; align-self: start; color: inherit; }
 .toast .button { border-color: transparent; background: #eda24e; color: #14213a; }
 .welcome { display: grid; justify-items: center; align-content: center; gap: 12px; height: 100%; padding: 24px; text-align: center; }
 .welcome h1 { font-size: 1.9rem; letter-spacing: -0.02em; text-wrap: balance; }

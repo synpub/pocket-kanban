@@ -15,7 +15,9 @@ export const LIMITS = {
   cards: 5_000,
   cardLabels: 20,
   cardPeople: 20,
-  checklist: 100,
+  checklists: 20,
+  /** In each checklist. */
+  checks: 100,
   comments: 500,
   files: 50,
   mentions: 20,

@@ -30,8 +30,16 @@ export interface Person {
   readonly name: string;
 }
 
-export interface ChecklistItem {
+export interface Checklist {
   readonly id: string;
+  readonly name: string;
+  readonly pos: string;
+}
+
+/** An item of a checklist. */
+export interface Check {
+  readonly id: string;
+  readonly list: string;
   readonly text: string;
   readonly done: boolean;
   readonly pos: string;
@@ -66,7 +74,9 @@ export interface Card {
   readonly due: string | null;
   readonly labels: readonly string[];
   readonly people: readonly string[];
-  readonly checklist: readonly ChecklistItem[];
+  readonly checklists: readonly Checklist[];
+  /** Of all its checklists. */
+  readonly checks: readonly Check[];
   readonly comments: readonly Comment[];
   readonly files: readonly FileRef[];
   readonly archived: boolean;

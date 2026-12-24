@@ -1,10 +1,11 @@
 import { dueStatus, formatDue } from '../board/dates';
 import { LIMITS } from '../model/limits';
-import type { BoardState, Card, Person } from '../model/types';
+import type { BoardState, Card } from '../model/types';
 import type { BoardCommands } from './commands';
 import { el } from './dom';
 import { editor } from './editor';
 import { icon, type IconName } from './icons';
+import { labelChip, personBadge, plural } from './parts';
 
 /** Everything a card's face depends on: if none of it changed, there is nothing to draw. */
 interface Face {
@@ -18,13 +19,8 @@ interface Face {
 const same = (a: Face, b: Face): boolean =>
   a.card === b.card && a.labels === b.labels && a.people === b.people && a.done === b.done && a.today === b.today;
 
-const initials = ({ name }: Person): string =>
-  name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]!.toUpperCase()).join('');
-
 const badge = (kind: string, name: IconName, text: string, label: string): HTMLElement =>
   el('span', { class: `badge ${kind}`, attrs: { title: label } }, icon(name), el('span', { text }));
-
-const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 function badges({ card, done, today }: Face): readonly HTMLElement[] {
   const list: HTMLElement[] = [];
@@ -33,9 +29,9 @@ function badges({ card, done, today }: Face): readonly HTMLElement[] {
     const label = { met: 'Due date', overdue: 'Overdue', today: 'Due today', later: 'Due date' }[status];
     list.push(badge(status, 'clock', formatDue(card.due, today), label));
   }
-  if (card.checklist.length) {
-    const ticked = card.checklist.filter((item) => item.done).length;
-    list.push(badge('checks', 'check', `${ticked}/${card.checklist.length}`, `${ticked} of ${plural(card.checklist.length, 'item')} done`));
+  if (card.checks.length) {
+    const ticked = card.checks.filter((item) => item.done).length;
+    list.push(badge('checks', 'check', `${ticked}/${card.checks.length}`, `${ticked} of ${plural(card.checks.length, 'item')} done`));
   }
   if (card.comments.length) list.push(badge('comments', 'comment', String(card.comments.length), plural(card.comments.length, 'comment')));
   if (card.files.length) list.push(badge('files', 'file', String(card.files.length), plural(card.files.length, 'file')));
@@ -67,7 +63,9 @@ export class CardItem {
     this.#id = id;
     this.#commands = commands;
     this.box.dataset.card = id;
-    this.box.addEventListener('dblclick', () => this.edit());
+    this.box.addEventListener('click', (event) => {
+      if (!this.#editing && !(event.target as Element).closest('button')) commands.openCard(id);
+    });
   }
 
   get editing(): boolean {
@@ -109,15 +107,11 @@ export class CardItem {
     const button = (name: IconName, label: string, run: () => void): HTMLElement =>
       el('button', { class: 'icon-button', attrs: { type: 'button', tabindex: -1, 'aria-label': `${label}: ${card.title}`, title: label }, on: { click: run } }, icon(name));
     const info = badges(face);
-    const faces = card.people.map((id) => el('span', { class: 'person', text: initials(people[id]!), attrs: { title: people[id]!.name } }));
+    const faces = card.people.map((id) => personBadge(people[id]!));
     this.box.classList.toggle('done', done);
     this.box.setAttribute('aria-label', spokenFace(face));
     this.box.replaceChildren(
-      ...(card.labels.length ? [el('div', { class: 'labels' }, ...card.labels.map((id) => {
-        const chip = el('span', { class: 'label', text: labels[id]!.name });
-        chip.dataset.color = labels[id]!.color;
-        return chip;
-      }))] : []),
+      ...(card.labels.length ? [el('div', { class: 'labels' }, ...card.labels.map((id) => labelChip(labels[id]!)))] : []),
       el('p', { class: 'card-title', text: card.title }),
       ...(info.length || faces.length ? [el('div', { class: 'card-info' }, ...info, el('span', { class: 'people' }, ...faces))] : []),
       el('div', { class: 'card-buttons' },

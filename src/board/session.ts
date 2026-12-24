@@ -1,6 +1,7 @@
 import { KanbanError } from '../errors';
 import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
+import type { PreparedFile } from '../storage/blobs';
 import { commit, loadBoard, openBoard, type Board } from '../storage/boards';
 import { watchBoards } from '../storage/channel';
 import { reuseEqual } from './reuse';
@@ -48,14 +49,14 @@ export class BoardSession {
    * `make` receives the board as the changes before this one have left it, so quick changes in a
    * row do not work on old data. Tells whether the change was saved.
    */
-  change(make: (state: BoardState) => readonly Op[]): Promise<boolean> {
+  change(make: (state: BoardState) => readonly Op[], files: readonly PreparedFile[] = []): Promise<boolean> {
     const board = this.state?.id;
     const run = async (): Promise<boolean> => {
       try {
         const state = this.state;
         if (!state || state.id !== board) return false;
         const ops = make(state);
-        if (ops.length) this.#show(await commit(state.id, ops));
+        if (ops.length) this.#show(await commit(state.id, ops, { files }));
         return true;
       } catch (error) {
         this.#events.onError(error);

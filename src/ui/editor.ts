@@ -1,3 +1,4 @@
+import { cleanLine } from '../board/text';
 import { el } from './dom';
 
 interface EditorOptions {
@@ -38,6 +39,3 @@ export function editor({ value, text: start = value, label, maxLength, onDone }:
   area.value = start;
   return area;
 }
-
-/** Pasted text may have more lines. */
-export const cleanLine = (text: string): string => text.replace(/\s+/g, ' ').trim();

@@ -27,7 +27,7 @@ export interface CommitOptions {
 function applyAll(state: BoardState, ops: readonly Op[], context: OpContext): BoardState {
   return ops.reduce((current, op) => {
     const result = tryApply(current, op, context);
-    if (!result.ok) throw new KanbanError('invalid-op', { cause: result.reason });
+    if (!result.ok) throw new KanbanError(result.reason === 'limit' ? 'limit' : 'invalid-op', { cause: result.reason });
     return result.state;
   }, state);
 }

@@ -1,0 +1,62 @@
+import { addLabel, addPerson } from '../../board/details';
+import type { BoardState, Card } from '../../model/types';
+import { el } from '../dom';
+import { labelChip, personBadge, textButton } from '../parts';
+import { Picker, type Choice } from './picker';
+import { sectionBox, type CardContext, type Section } from './section';
+
+/** What is on the card, with a button to open the list to choose from. */
+class ChoiceSection implements Section {
+  readonly element: HTMLElement;
+  readonly #chosen = el('div', { class: 'chosen' });
+
+  constructor(
+    name: string, readonly picker: Picker,
+    readonly read: (state: BoardState, card: Card) => { readonly chosen: readonly HTMLElement[]; readonly choices: readonly Choice[] },
+  ) {
+    const show = (open: boolean): void => {
+      picker.element.hidden = !open;
+      button.textContent = open ? 'Done' : 'Edit';
+      button.setAttribute('aria-expanded', String(open));
+      button.setAttribute('aria-label', `${open ? 'Done with' : 'Edit'} ${name.toLowerCase()}`);
+      if (open) picker.focus();
+    };
+    const button = textButton('Edit', () => show(button.getAttribute('aria-expanded') !== 'true'), 'small');
+    show(false);
+    this.element = sectionBox(name, [button], this.#chosen, picker.element);
+  }
+
+  update(state: BoardState, card: Card): void {
+    const { chosen, choices } = this.read(state, card);
+    this.#chosen.replaceChildren(...(chosen.length ? chosen : [el('span', { class: 'none', text: 'None' })]));
+    this.picker.update(choices);
+  }
+}
+
+const count = (state: BoardState, on: (card: Card) => boolean): number => Object.values(state.cards).filter(on).length;
+
+export const labelsSection = (card: CardContext): Section => new ChoiceSection('Labels', new Picker({
+  noun: 'label',
+  toggle: (label, on) => card.change(() => [{ t: 'card.label', id: card.id, label, on }]),
+  add: (name, color) => card.change(() => addLabel(card.id, name, color)),
+  change: (id, name, color) => card.change(() => [{ t: 'label.set', id, name, color }]),
+  remove: (id) => card.change(() => [{ t: 'label.remove', id }]),
+}), (state, { labels }) => ({
+  chosen: labels.map((id) => labelChip(state.labels[id]!)),
+  choices: Object.values(state.labels).map((label) => ({
+    ...label, on: labels.includes(label.id), used: count(state, (other) => other.labels.includes(label.id)),
+  })),
+}));
+
+export const peopleSection = (card: CardContext): Section => new ChoiceSection('Assigned to', new Picker({
+  noun: 'person',
+  toggle: (person, on) => card.change(() => [{ t: 'card.assign', id: card.id, person, on }]),
+  add: (name) => card.change((state) => addPerson(state, card.id, name)),
+  change: (id, name) => card.change(() => [{ t: 'person.set', id, name }]),
+  remove: (id) => card.change(() => [{ t: 'person.remove', id }]),
+}), (state, { people }) => ({
+  chosen: people.map((id) => el('span', { class: 'assignee' }, personBadge(state.people[id]!), state.people[id]!.name)),
+  choices: Object.values(state.people).map(({ id, name }) => ({
+    id, name, on: people.includes(id), used: count(state, (other) => other.people.includes(id)),
+  })),
+}));

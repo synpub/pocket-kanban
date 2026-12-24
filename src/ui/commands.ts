@@ -2,6 +2,7 @@
 export interface BoardCommands {
   /** These tell whether the text was saved: if not, it goes back where it was typed. */
   addCard(col: string, title: string): Promise<boolean>;
+  openCard(id: string): void;
   renameCard(id: string, title: string): Promise<boolean>;
   moveCard(id: string, col: string, index: number): void;
   /** One step from where it is by then, so that quick key presses add up. */

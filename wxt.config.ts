@@ -5,7 +5,11 @@ import { defineConfig } from 'wxt';
 
 /** Shipped with the extension, directly or through another library. */
 const BUNDLED = [
-  '@atlaskit/pragmatic-drag-and-drop', 'bind-event-listener', 'raf-schd', '@babel/runtime', 'fractional-indexing', 'idb', 'valibot', '@fontsource-variable/instrument-sans',
+  '@atlaskit/pragmatic-drag-and-drop', 'bind-event-listener', 'raf-schd', '@babel/runtime', 'fractional-indexing', 'idb', 'valibot',
+  'markdown-it', 'linkify-it', 'mdurl', 'uc.micro', 'entities', 'punycode.js',
+  'prosemirror-commands', 'prosemirror-history', 'prosemirror-inputrules', 'prosemirror-keymap', 'prosemirror-markdown', 'prosemirror-model',
+  'prosemirror-schema-list', 'prosemirror-state', 'prosemirror-transform', 'prosemirror-view', 'orderedmap', 'rope-sequence', 'w3c-keyname',
+  '@fontsource-variable/instrument-sans',
 ];
 
 /** The libraries and the font ask to keep their licenses with them. */

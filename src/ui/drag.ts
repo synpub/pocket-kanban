@@ -9,7 +9,7 @@ type Stop = () => void;
 interface Point { readonly clientX: number; readonly clientY: number }
 
 /** How many of these elements, sorted on the screen, have their middle before the pointer. */
-function countBefore(elements: readonly Element[], isBefore: (box: DOMRect) => boolean): number {
+export function countBefore(elements: readonly Element[], isBefore: (box: DOMRect) => boolean): number {
   let [low, high] = [0, elements.length];
   while (low < high) {
     const middle = (low + high) >> 1;
@@ -17,6 +17,28 @@ function countBefore(elements: readonly Element[], isBefore: (box: DOMRect) => b
     else high = middle;
   }
   return low;
+}
+
+/** Shows where what is being dragged would land. */
+export class DropLine {
+  readonly #element = el('div', { class: 'drop-line' });
+
+  show(parent: Element, style: { left: number; top: number; width: number; height: number }): void {
+    for (const [name, value] of Object.entries(style)) this.#element.style.setProperty(name, `${value}px`);
+    if (this.#element.parentElement !== parent) parent.append(this.#element);
+  }
+
+  /** In a vertical list, before one of its items, or at the end. */
+  showAbove(list: Element, before: Element | undefined): void {
+    const box = list.getBoundingClientRect();
+    const last = [...list.children].filter((child) => child !== this.#element).at(-1);
+    const edge = before ? before.getBoundingClientRect().top - 5 : (last?.getBoundingClientRect().bottom ?? box.top) + 2;
+    this.show(list, { left: 8, top: edge - box.top + list.scrollTop, width: box.width - 16, height: 3 });
+  }
+
+  remove(): void {
+    this.#element.remove();
+  }
 }
 
 export function dragCard(item: CardItem, id: string): Stop {
@@ -49,7 +71,7 @@ export function dragColumn(item: ColumnItem, id: string): Stop {
 
 /** Follows whatever is being dragged: shows where it would land, and moves it there. */
 export function followDrags(columns: HTMLElement, commands: BoardCommands): Stop {
-  const line = el('div', { class: 'drop-line' });
+  const line = new DropLine();
 
   const cardTarget = (col: HTMLElement, id: string, { clientY }: Point): { list: Element; index: number; before: Element | undefined } => {
     const list = col.querySelector('.cards')!;
@@ -62,30 +84,23 @@ export function followDrags(columns: HTMLElement, commands: BoardCommands): Stop
     const index = countBefore(others, (box) => box.left + box.width / 2 < clientX);
     return { index, before: others[index] };
   };
-  const place = (parent: Element, style: { left: number; top: number; width: number; height: number }): void => {
-    for (const [name, value] of Object.entries(style)) line.style.setProperty(name, `${value}px`);
-    if (line.parentElement !== parent) parent.append(line);
-  };
-
   return combine(
     dropTargetForElements({ element: columns, canDrop: ({ source }) => source.data.kind === 'column', getData: () => ({ board: true }) }),
     monitorForElements({
+      canMonitor: ({ source }) => source.data.kind === 'card' || source.data.kind === 'column',
       onDrag: ({ source, location }) => {
         const target = location.current.dropTargets[0];
         const id = String(source.data.id);
         if (!target) return line.remove();
         if (source.data.kind === 'card') {
           const { list, before } = cardTarget(target.element as HTMLElement, id, location.current.input);
-          const box = list.getBoundingClientRect();
-          const last = [...list.children].filter((child) => child !== line).at(-1);
-          const edge = before ? before.getBoundingClientRect().top - 5 : (last?.getBoundingClientRect().bottom ?? box.top) + 2;
-          return place(list, { left: 8, top: edge - box.top + list.scrollTop, width: box.width - 16, height: 3 });
+          return line.showAbove(list, before);
         }
         const { before } = columnTarget(id, location.current.input);
         const box = columns.getBoundingClientRect();
         const last = [...columns.querySelectorAll('.column')].at(-1);
         const edge = before ? before.getBoundingClientRect().left - 9 : (last?.getBoundingClientRect().right ?? box.left) + 6;
-        return place(columns, { left: edge - box.left + columns.scrollLeft, top: 16, width: 3, height: box.height - 32 });
+        return line.show(columns, { left: edge - box.left + columns.scrollLeft, top: 16, width: 3, height: box.height - 32 });
       },
       onDrop: ({ source, location }) => {
         line.remove();

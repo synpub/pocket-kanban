@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { addCards, card, chooseInMenu, column, createBoard, expect, expectCards, expectColumns, test } from './fixtures';
+import { addCards, answer, archiveColumn, card, chooseInMenu, column, createBoard, expect, expectCards, expectColumns, test } from './fixtures';
 
 test('creates a board, and finds it again after a reload', async ({ page }) => {
   await createBoard(page);
@@ -49,7 +49,7 @@ test('works with the keyboard only', async ({ page }) => {
   await expect(card(page, 'one')).toBeFocused();
   await expect(page.getByRole('status')).toHaveText('“one” moved to Doing, position 1 of 1');
 
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('F2');
   await page.keyboard.type('renamed');
   await page.keyboard.press('Enter');
   await expectCards(page, 'Doing', 'renamed');
@@ -63,6 +63,7 @@ test('works with the keyboard only', async ({ page }) => {
   await expect(card(page, 'renamed')).toBeFocused();
 
   await page.keyboard.press('Delete');
+  await answer(page, 'Archive');
   await expectCards(page, 'Doing', 'new');
   await expect(card(page, 'new')).toBeFocused();
   await page.keyboard.press('ControlOrMeta+z');
@@ -89,6 +90,14 @@ test('holding Delete archives one card only', async ({ page }) => {
   await addCards(page, 'To do', 'one', 'two', 'three');
   await card(page, 'one').focus();
   await page.keyboard.down('Delete');
+  await page.keyboard.down('Delete');
+  await expect(page.locator('.modal')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(card(page, 'one')).toBeFocused();
+  await expectCards(page, 'To do', 'one', 'two', 'three');
+  await page.keyboard.up('Delete');
+  await page.keyboard.down('Delete');
+  await page.keyboard.press('Enter');
   await expect(card(page, 'two')).toBeFocused();
   await page.keyboard.down('Delete');
   await page.keyboard.up('Delete');
@@ -103,9 +112,10 @@ test('gives the focus to what Undo brings back', async ({ page }) => {
   await addCards(page, 'To do', 'one', 'two');
   await card(page, 'one').focus();
   await page.keyboard.press('Delete');
+  await answer(page, 'Archive');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(card(page, 'one')).toBeFocused();
-  for (const name of ['To do', 'Doing', 'Done']) await chooseInMenu(page, `Column menu: ${name}`, 'Archive column');
+  for (const name of ['To do', 'Doing', 'Done']) await archiveColumn(page, name);
   await expect(page.getByRole('button', { name: 'Add a column' })).toBeFocused();
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.column-name', { hasText: 'Done' })).toBeFocused();
@@ -139,7 +149,7 @@ test('cancels an edit with Esc, and ignores an empty title', async ({ page }) =>
   await createBoard(page);
   await addCards(page, 'To do', 'one');
   for (const [text, key] of [['changed', 'Escape'], ['   ', 'Enter']] as const) {
-    await card(page, 'one').dblclick();
+    await card(page, 'one').press('F2');
     await page.getByRole('textbox', { name: 'Card title' }).fill(text);
     await page.keyboard.press(key);
     await expectCards(page, 'To do', 'one');
@@ -157,7 +167,7 @@ test('changes columns from their menu', async ({ page }) => {
   await expectColumns(page, 'In progress', 'To do', 'Done');
   await chooseInMenu(page, 'Column menu: In progress', 'Cards here are completed');
   await expect(column(page, 'In progress')).toHaveClass(/done/);
-  await chooseInMenu(page, 'Column menu: In progress', 'Archive column');
+  await archiveColumn(page, 'In progress');
   await expectColumns(page, 'To do', 'Done');
   await page.getByRole('button', { name: 'Undo' }).click();
   await expectColumns(page, 'In progress', 'To do', 'Done');
@@ -198,7 +208,7 @@ test('keeps two tabs the same, without taking away what is being typed', async (
   await addCards(page, 'To do', 'one', 'two');
   const other = await context.newPage();
   await other.goto(page.url());
-  await card(page, 'one').dblclick();
+  await card(page, 'one').press('F2');
   await page.keyboard.type('typing');
   await card(other, 'two').focus();
   await other.keyboard.press('Shift+ArrowRight');

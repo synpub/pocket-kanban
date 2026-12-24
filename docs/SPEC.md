@@ -38,7 +38,7 @@ The board always works on local data. Sharing adds a transport; it does not chan
 
 | # | Decision |
 | --- | --- |
-| D1 | Cards have assignees, due date, labels, checklist, comments and attachments from the first version |
+| D1 | Cards have assignees, due date, labels, named checklists, comments and attachments from the first version |
 | D2 | All members of a shared board have the same rights |
 | D3 | Which changes make Telegram ring is configurable per board |
 | D4 | The board opens in a full tab; a popup creates cards from the current page |
@@ -103,16 +103,17 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 | --- | --- |
 | **Board** | `id`, `name`, `notify` (see 6.8) |
 | **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
-| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklist[]`, `comments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
+| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
 | **Person** | `id`, `name` |
-| **Checklist item** | `id`, `text`, `done`, `pos` |
+| **Checklist** | `id`, `name`, `pos` |
+| **Checklist item** | `id`, `list`, `text`, `done`, `pos` |
 | **Comment** | `id`, `text`, `mentions[]`, `author`, `at`, `editedAt` |
 | **File** | `id`, `name`, `mime`, `size`, `sha` (SHA-256), `msg` (Telegram message ID, shared boards only) |
 
 - **C-10** `pos` is a fractional index: moving an item changes only that item. Items with equal `pos` are ordered by `id`. Before inserting between two items with equal `pos`, the client MUST give them distinct positions in the same batch. If a new position would exceed its limit, the client renumbers the whole list in the same batch.
 - **C-11** `due` is a calendar date, `YYYY-MM-DD`, with no time and no time zone.
-- **C-12** `desc` and comment text are plain text. Only `http` and `https` addresses become links.
+- **C-12** `desc` and comment text are Markdown (CommonMark, with tables, strikethrough and bare addresses as links; a line break is kept). They are stored as written, and formatted only when shown. HTML in them is shown as text. Only `http` and `https` addresses become links. Images become links too: loading them would tell their site who is reading. Tables of more than 1,000 cells are shown as written, and there are no link references.
 - **C-13** A person who is a Telegram member has the ID `tg:<Telegram user ID>`, so that two clients never create the same person twice, and the link to the account cannot be faked. The first time a member changes a board, or is assigned or mentioned, the client adds a `person.add` for them to the same batch.
 
 ### 3.2 Limits
@@ -121,7 +122,7 @@ Limits are part of the protocol: an op that exceeds them is invalid. Lengths are
 
 | Item | Limit |
 | --- | --- |
-| Board, column, label or person name | 80 |
+| Board, column, label, checklist or person name | 80 |
 | Card title | 200 |
 | Card description | 10,000 |
 | Comment | 4,000 |
@@ -131,7 +132,8 @@ Limits are part of the protocol: an op that exceeds them is invalid. Lengths are
 | Position (`pos`), only `A–Z a–z 0–9` | 100 |
 | File size | 20 MB |
 | Per board: columns / labels / people / cards | 50 / 50 / 200 / 5,000 |
-| Per card: labels / assignees / checklist items / comments / files | 20 / 20 / 100 / 500 / 50 |
+| Per card: labels / assignees / checklists / comments / files | 20 / 20 / 20 / 500 / 50 |
+| Per checklist: items | 100 |
 | Per comment: mentions | 20 |
 
 Archived cards and columns count toward the limits.
@@ -159,8 +161,11 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `person.set` | `id`, `name` |
 | `person.merge` | `from`, `to` |
 | `person.remove` | `id` |
-| `check.add` | `card`, `id`, `text`, `pos` |
-| `check.set` | `card`, `id`, `text?`, `done?`, `pos?` |
+| `list.add` | `card`, `id`, `name`, `pos` |
+| `list.set` | `card`, `id`, `name?`, `pos?` |
+| `list.remove` | `card`, `id` (with its items) |
+| `check.add` | `card`, `list`, `id`, `text`, `pos` |
+| `check.set` | `card`, `id`, `list?`, `text?`, `done?`, `pos?` |
 | `check.remove` | `card`, `id` |
 | `comment.add` | `card`, `id`, `text`, `mentions?` |
 | `comment.set` | `card`, `id`, `text`, `mentions?` |
@@ -193,12 +198,13 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `sync` (F2) | Group ID, last message read, snapshot base |
 | Session (F2) | A separate database managed by mtcute |
 
+- **C-37** Texts not saved yet are kept in `localStorage`, which writes at once even while the page is closing. Each tab has its own; when a tab is closed, reloaded or crashes, another tab, or the next one, takes them over.
 - **C-31** An op and the state it produces MUST be written in the same transaction.
 - **C-32** Boards open in several tabs MUST stay aligned, through `BroadcastChannel`. A board is read, changed and written within one IndexedDB transaction, which Chrome serializes across tabs.
 - **C-33** On local boards the log MAY be trimmed to the last 1,000 ops.
 - **C-34** The extension MUST request persistent storage, and tell the user when a write fails for lack of space. No change may be lost silently.
 - **C-35** The database has a version number and forward migrations, each with a test.
-- **C-36** Preferences (theme, last column used) are stored in `chrome.storage.local`.
+- **C-36** Preferences (the settings in 5.9, last column used) are stored in `chrome.storage.local`.
 
 ## 5. Phase 1: offline board
 
@@ -213,13 +219,24 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **F1-10** Clicking **Open board** in the popup opens the last board used in a full tab. If that board is already open, its tab is brought to the front.
 - **F1-11** Columns scroll horizontally, and each column scrolls vertically on its own.
 - **F1-12** Cards and columns can be moved by dragging, and with the keyboard alone. Moves are announced to screen readers.
-- **F1-13** A card in the board shows its title, labels, due date, assignees, checklist progress, and the number of comments and files. Overdue cards not in a `done` column are highlighted.
-- **F1-14** Clicking a card opens its detail panel, where every field can be edited. Text is saved when the field loses focus or after 2 seconds without typing.
-- **F1-15** The user can search text in titles and descriptions, and filter by label, assignee and due date (overdue, next 7 days, none).
-- **F1-16** The archive lists archived cards and columns, with **Restore** and **Delete forever**. Archiving also shows an **Undo** message.
+- **F1-13** A card in the board shows its title, labels, due date, assignees, the progress of all its checklists together, and the number of comments and files. Overdue cards not in a `done` column are highlighted.
+- **F1-14** Clicking a card opens its detail panel, in the middle of the window with the board dimmed behind it, where every field can be edited. Text is saved when the field loses focus or after 2 seconds without typing. Comments and new checklist items are added only when the user says so.
+- **F1-15** The user can search text in titles and descriptions, and filter the cards, from a button in the board's bar. A card is shown when it matches at least one choice in every group used:
+  - assignee: any of the people, or nobody;
+  - due date: overdue, due today, in the next 7 days, in the next 30 days, none;
+  - label: any of the labels, or none;
+  - state: in a `done` column or not.
+
+  The bar shows how many filters are on, with a button to clear them, and each column how many of its cards are shown. Filters are not part of the board: they belong to the tab, and survive a reload. Cards keep their number (F1-17), and can still be moved.
+- **F1-16** The archive lists archived cards and columns, with **Restore** and **Delete forever**. Archiving a card or a column always asks for confirmation, from wherever it is done, and then shows an **Undo** message.
+- **F1-17** Each card shows its place in its column, from 1 at the top (highest priority) to N at the bottom (lowest). The number is computed from the order and never stored, so it is always right after a move, in every tab. Archived cards are not counted.
+- **F1-18** When a card moves, by dragging, from the keyboard, or because another tab moved it, an animation shows where it goes and how the others make room. It lasts under 300 ms, never delays the next action, and is replaced by a simple highlight for people who ask their system for reduced motion.
 
 ### 5.3 People, comments and attachments
 
+- **F1-26** Descriptions and comments are written in a small visual editor, already formatted while typing, with buttons and shortcuts for bold, italic, strikethrough, code, heading, lists, quote, code block and link. The user never needs to know Markdown, but typing or pasting it works. Opening and saving a text MUST NOT lose anything in it, also what has no button, such as tables and images. A text opened and not changed is not saved again.
+- **F1-24** A card has any number of checklists, each with its own name and items. Items can be moved within a checklist and from one to another. Removing an item or a checklist asks for confirmation, and can be undone from the message that follows.
+- **F1-25** What is being typed in the title, the description, a comment or a checklist is kept until it is saved: it survives a reload, a failed save, and closing the card. If what it belongs to is deleted in another tab, or changed there while this one was closed, the text is shown until the user closes the message. A comment changed in another tab is never replaced without asking.
 - **F1-20** Assignees are names typed by the user, kept in the board's people list.
 - **F1-21** Comments on a local board are by "You".
 - **F1-22** Files are added by dropping, pasting or choosing them. PNG, JPEG, GIF and WebP images have a preview. Every other type, SVG and HTML included, can only be downloaded.
@@ -251,6 +268,35 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 4. Closing Chrome at any moment never loses a change shown as saved, nor leaves a board that cannot be opened.
 5. A card created from the popup appears in an open board within 500 ms.
 6. Every action can be done with the keyboard; automated accessibility checks report no serious issue.
+
+### 5.8 History
+
+Every change is already recorded as an op (C-1), and the ops of one action share a batch. History shows those batches.
+
+- **F1-60** The user can read the history of a board, newest first: what was done, on which card or column, when and, on shared boards, by whom.
+- **F1-61** Every action on a board can be undone and redone, one step at a time, with Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac) and with buttons.
+- **F1-62** Undoing and redoing MUST add new ops that bring back the previous values. The log is never rewritten: other tabs, and in phase 2 other members, only ever see new ops.
+- **F1-63** Undoing an action MUST NOT overwrite a later change by someone else to the same field: the user is told instead.
+- **F1-64** A new action after some undos clears what could be redone.
+- **F1-65** At the bottom of the card's detail, a timeline lists everything that happened to that card, newest first: creation, moves between columns, and every change to its fields, checklists, files and comments, each with its time and author. On a local board the author is "You". Changes to a text say that it changed, and show the two versions on request. It loads the older entries a few at a time.
+
+To decide before starting this step, one at a time:
+
+- How much history to keep. Today it is the last 1,000 ops (C-33); keeping it all takes more space, mainly for the files that were removed.
+- What undoing does for **Delete forever** (C-23) and for deleted comments, which today cannot come back with their original author and time.
+- Whether undo works after closing and reopening the board.
+
+### 5.9 Settings
+
+A view of its own, opened from the board, for the main aspects of the extension. Changes apply at once, in every open tab.
+
+- **F1-70** Appearance: theme (light, dark, or as the system) and accent color. Every combination MUST keep the contrast required by WCAG AA.
+- **F1-71** Defaults: the columns of a new board, which of them is for completed cards, and whether new cards go at the top or at the bottom.
+- **F1-72** Behavior: whether to ask before archiving or removing something that can be undone, and whether to animate moves.
+- **F1-73** Data: the space used by each board (F1-23), export and import.
+- **F1-74** A button brings everything back to the initial values. It never touches the boards.
+
+To decide before starting this step: which other aspects can be configured, and whether each board can have its own color.
 
 ## 6. Phase 2: shared boards
 
@@ -444,9 +490,12 @@ A throwaway prototype, with two Chrome profiles and a test group, MUST answer th
 | --- | --- | --- |
 | **1.1** | Data model, reducer, storage | Unit and property tests pass |
 | **1.2** | Board tab: columns, cards, drag and drop, keyboard | A board can be used from start to finish |
-| **1.3** | Card detail: people, dates, labels, checklist, comments, files | D1 complete |
-| **1.4** | Popup, search, filters, archive, export and import | Criteria in 5.7 met |
-| **1.5** | Help, privacy policy, store listing | **1.0.0 on the Chrome Web Store** |
+| **1.3** | Card detail: people, dates, labels, checklists, comments, files | D1 complete |
+| **1.4** | Card numbers and move animation | F1-17 and F1-18 |
+| **1.5** | History, with undo and redo of every action, and the timeline of each card | 5.8 complete |
+| **1.6** | Popup, search, filters (F1-15), archive, export and import | Criteria in 5.7 met |
+| **1.7** | Settings: appearance, defaults, behavior, data | 5.9 complete |
+| **1.8** | Help, privacy policy, store listing | **1.0.0 on the Chrome Web Store** |
 | **2.0** | Prototype for the risks in section 8 | Go/no-go decided |
 | **2.1** | Sync engine on a simulated group | Criterion 2 of 6.12 met |
 | **2.2** | Telegram module: sign-in, sending, receiving, catching up | Two profiles in sync |
@@ -459,7 +508,7 @@ A throwaway prototype, with two Chrome profiles and a test group, MUST answer th
 Confirmed on December 24, 2026.
 
 1. Due dates have no time, and there are no reminders.
-2. Descriptions and comments are plain text with links, without formatting.
+2. Descriptions and comments are Markdown (changed on December 24, 2026; at first, plain text with links).
 3. Attachments are at most 20 MB each.
 4. Only its author can edit a comment; anyone can delete it.
 5. The interface is in English only.

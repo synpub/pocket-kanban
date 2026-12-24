@@ -4,6 +4,7 @@ import { KanbanError, messageFor } from '../src/errors';
 import { newId } from '../src/model/ids';
 import type { Op } from '../src/model/schema';
 import { columnsOf } from '../src/model/select';
+import { emptyState } from '../src/model/state';
 import type { BoardState } from '../src/model/types';
 import { apply } from '../src/reducer';
 import { collectBlobs, prepareFile, readBlob, requestPersistence } from '../src/storage/blobs';
@@ -214,6 +215,40 @@ describe('database', () => {
       expect([...upgraded.objectStoreNames]).toEqual([...STORES].toSorted());
       upgraded.close();
     }
+  });
+  it('gives a name to the checklist of the boards made with version 1', async () => {
+    const card = 'card00000000';
+    const old = await openDatabase('checklists', () => undefined, MIGRATIONS.slice(0, 1));
+    const item = { id: 'item00000000', text: 'Step', done: true, pos: 'a3' };
+    const saved = (id: string, checklist: unknown) => ({ id, seq: 1, state: { ...emptyState(id), cards: { [card]: { id: card, title: 'Kept', checklist } } } }) as never;
+    await old.put('states', saved('one', [item]));
+    await old.put('states', saved('two', []));
+    const op = { t: 'check.add', card, id: item.id, text: 'Step', pos: 'a3' };
+    const entry = { board: 'one', batch: 'b', author: null, at: 1 };
+    await old.put('ops', { ...entry, seq: 1, op } as never);
+    await old.put('ops', { ...entry, seq: 2, op: { t: 'board.set', name: 'X' } });
+    old.close();
+    const upgraded = await openDatabase('checklists', () => undefined);
+    expect((await upgraded.get('states', 'one'))!.state.cards[card]).toEqual({
+      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }],
+    });
+    expect((await upgraded.get('states', 'two'))!.state.cards[card]).toMatchObject({ checklists: [], checks: [] });
+    expect((await upgraded.getAll('ops')).map((logged) => logged.op)).toEqual([{ ...op, list: card }, { t: 'board.set', name: 'X' }]);
+    upgraded.close();
+  });
+  it('leaves everything as it was if a migration fails', async () => {
+    const old = await openDatabase('failing', () => undefined, MIGRATIONS.slice(0, 1));
+    await old.put('boards', { id: 'b', name: 'Kept', createdAt: 1, openedAt: 1 });
+    old.close();
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(openDatabase('failing', () => undefined, [MIGRATIONS[0]!, async (_, tx) => {
+      await tx.objectStore('boards').clear();
+      throw new Error('broken');
+    }])).rejects.toThrow();
+    expect(log).toHaveBeenCalledOnce();
+    const again = await openDatabase('failing', () => undefined, MIGRATIONS.slice(0, 1));
+    expect(await again.get('boards', 'b')).toMatchObject({ name: 'Kept' });
+    again.close();
   });
   it('runs only the new migrations, keeps the data, and makes older tabs let go', async () => {
     const lost = vi.fn();

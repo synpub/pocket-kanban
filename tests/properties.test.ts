@@ -13,6 +13,7 @@ const card = pick('card1', 'card2');
 const label = pick('label1', 'label2');
 const person = fc.oneof(pick('anna', 'luca'), fc.constantFrom('tg:1'));
 const item = pick('item1', 'item2');
+const list = pick('list1', 'list2');
 const pos = fc.constantFrom('a0', 'a1', 'a2', 'Zz');
 const text = fc.constantFrom('one', 'two', 'three');
 const on = fc.boolean();
@@ -41,8 +42,11 @@ const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
   'person.set': fc.record({ t: t('person.set'), id: person, name: text }),
   'person.merge': fc.record({ t: t('person.merge'), from: person, to: person }),
   'person.remove': fc.record({ t: t('person.remove'), id: person }),
-  'check.add': fc.record({ t: t('check.add'), card, id: item, text, pos }),
-  'check.set': fc.record({ t: t('check.set'), card, id: item, done: on }),
+  'list.add': fc.record({ t: t('list.add'), card, id: list, name: text, pos }),
+  'list.set': fc.record({ t: t('list.set'), card, id: list, name: text }),
+  'list.remove': fc.record({ t: t('list.remove'), card, id: list }),
+  'check.add': fc.record({ t: t('check.add'), card, list, id: item, text, pos }),
+  'check.set': fc.record({ t: t('check.set'), card, id: item, done: on, list }, opt),
   'check.remove': fc.record({ t: t('check.remove'), card, id: item }),
   'comment.add': fc.record({ t: t('comment.add'), card, id: item, text, mentions: fc.array(person, { maxLength: 3 }) }),
   'comment.set': fc.record({ t: t('comment.set'), card, id: item, text }),
@@ -63,7 +67,8 @@ const START: readonly Step[] = [
   { t: 'card.add', id: id('card1'), col: id('col1'), pos: 'a0', title: 'One' },
   { t: 'label.add', id: id('label1'), name: 'L', color: 'red' }, { t: 'person.add', id: id('anna'), name: 'Anna' },
   { t: 'card.label', id: id('card1'), label: id('label1'), on: true }, { t: 'card.assign', id: id('card1'), person: id('anna'), on: true },
-  { t: 'check.add', card: id('card1'), id: id('item1'), text: 'one', pos: 'a0' },
+  { t: 'list.add', card: id('card1'), id: id('list1'), name: 'one', pos: 'a0' },
+  { t: 'check.add', card: id('card1'), list: id('list1'), id: id('item1'), text: 'one', pos: 'a0' },
   { t: 'comment.add', card: id('card1'), id: id('item1'), text: 'one', mentions: [id('anna')] },
   { t: 'file.add', card: id('card1'), id: id('item1'), name: 'one', mime: 'text/plain', size: 1, sha: SHA },
 ].map((op) => [op, { author: null, at: 0, msg: null }]);
@@ -79,7 +84,8 @@ function expectConsistent(state: BoardState): void {
     expect(c.labels.every((l) => state.labels[l])).toBe(true);
     expect(c.people.every((p) => people.has(p))).toBe(true);
     expect(c.comments.flatMap((m) => m.mentions).every((p) => people.has(p))).toBe(true);
-    for (const list of [c.labels, c.people, c.files.map((f) => f.id), c.comments.map((m) => m.id), c.checklist.map((i) => i.id)]) {
+    expect(c.checks.every((check) => c.checklists.some((l) => l.id === check.list))).toBe(true);
+    for (const list of [c.labels, c.people, c.files.map((f) => f.id), c.comments.map((m) => m.id), c.checklists.map((l) => l.id), c.checks.map((i) => i.id)]) {
       expect(new Set(list).size).toBe(list.length);
     }
   }

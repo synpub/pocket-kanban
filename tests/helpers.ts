@@ -44,7 +44,8 @@ export const sample = (): BoardState => run(emptyState(BOARD), [
   { t: 'card.add', id: id('card'), col: id('todo'), pos: 'a0', title: 'Fix login', desc: 'Steps', due: '2026-12-31' },
   { t: 'card.label', id: id('card'), label: id('bug'), on: true },
   { t: 'card.assign', id: id('card'), person: id('anna'), on: true },
-  { t: 'check.add', card: id('card'), id: id('step'), text: 'Write a test', pos: 'a0' },
+  { t: 'list.add', card: id('card'), id: id('list'), name: 'Plan', pos: 'a0' },
+  { t: 'check.add', card: id('card'), list: id('list'), id: id('step'), text: 'Write a test', pos: 'a0' },
   { t: 'comment.add', card: id('card'), id: id('note'), text: 'See this, Luca', mentions: [id('luca')] },
   { t: 'file.add', card: id('card'), id: id('shot'), name: 'shot.png', mime: 'image/png', size: 10, sha: SHA },
 ]);

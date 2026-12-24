@@ -17,6 +17,11 @@ const formatter = (year?: 'numeric'): Intl.DateTimeFormat =>
 const SAME_YEAR = formatter();
 const OTHER_YEAR = formatter('numeric');
 
+const MOMENT = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** Date and time where the user is. */
+export const formatMoment = (at: number): string => MOMENT.format(at);
+
 export function formatDue(due: string, today: string): string {
   return (due.slice(0, 4) === today.slice(0, 4) ? SAME_YEAR : OTHER_YEAR).format(new Date(`${due}T00:00:00Z`));
 }

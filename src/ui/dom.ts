@@ -50,4 +50,24 @@ export function reconcile(parent: Element, wanted: readonly Element[]): void {
 }
 
 export const isTyping = (target: EventTarget | null): boolean =>
-  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  (target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'radio')
+  || target instanceof HTMLTextAreaElement
+  || (target instanceof HTMLElement && target.isContentEditable);
+
+let pressing = false;
+addEventListener('pointerdown', () => { pressing = true; }, true);
+for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, () => { pressing = false; }, true);
+
+/** Now, or as soon as the button of the mouse is up and its click has arrived. */
+export function afterPress(run: () => void): void {
+  if (!pressing) return run();
+  const stop = new AbortController();
+  const later = (): void => { stop.abort(); setTimeout(run); };
+  for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, later, { signal: stop.signal });
+}
+
+/** Whether `box` may take the focus after a wait: not if the user has gone on to something else. */
+export const mayFocus = (box: Element): boolean => {
+  const { activeElement } = document;
+  return !activeElement || activeElement === document.body || activeElement instanceof HTMLDialogElement || box.contains(activeElement);
+};

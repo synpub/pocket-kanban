@@ -4,7 +4,7 @@ import { addItem, removeItem, setItem, updateCard, type Handlers, type Outcome, 
 import { currentPerson } from './people';
 
 /** The parts of a card that are lists of items with an ID. */
-type ListName = 'checklist' | 'comments' | 'files';
+type ListName = 'checklists' | 'checks' | 'comments' | 'files';
 
 function updateList<K extends ListName>(
   state: BoardState, id: string, list: K, change: (items: Card[K]) => Card[K] | Rejection,
@@ -15,20 +15,37 @@ function updateList<K extends ListName>(
   });
 }
 
+function noRoomIn({ checklists, checks }: Card, list: string): Rejection | null {
+  if (!checklists.some(({ id }) => id === list)) return 'missing';
+  return checks.filter((check) => check.list === list).length >= LIMITS.checks ? 'limit' : null;
+}
+
 function mentioned(state: BoardState, ids: readonly string[]): readonly string[] | Rejection {
   const people = [...new Set(ids.map((id) => currentPerson(state, id)))];
   return people.every((id) => state.people[id]) ? people : 'missing';
 }
 
 export const detailHandlers: Handlers<
-  | 'check.add' | 'check.set' | 'check.remove' | 'comment.add' | 'comment.set' | 'comment.remove'
+  | 'list.add' | 'list.set' | 'list.remove' | 'check.add' | 'check.set' | 'check.remove' | 'comment.add' | 'comment.set' | 'comment.remove'
   | 'file.add' | 'file.remove'
 > = {
-  'check.add': (state, { card, id, text, pos }) =>
-    updateList(state, card, 'checklist', (items) => addItem(items, { id, text, pos, done: false }, LIMITS.checklist)),
-  'check.set': (state, { t: _, card, id, ...change }) =>
-    updateList(state, card, 'checklist', (items) => setItem(items, id, (item) => ({ ...item, ...change }))),
-  'check.remove': (state, { card, id }) => updateList(state, card, 'checklist', (items) => removeItem(items, id)),
+  'list.add': (state, { t: _, card, ...list }) => updateList(state, card, 'checklists', (lists) => addItem(lists, list, LIMITS.checklists)),
+  'list.set': (state, { t: _, card, id, ...change }) =>
+    updateList(state, card, 'checklists', (lists) => setItem(lists, id, (list) => ({ ...list, ...change }))),
+  'list.remove': (state, { card, id }) => updateCard(state, card, (now) => {
+    const checklists = removeItem(now.checklists, id);
+    return typeof checklists === 'string' ? checklists : { ...now, checklists, checks: now.checks.filter((check) => check.list !== id) };
+  }),
+  'check.add': (state, { t: _, card, ...check }) => updateCard(state, card, (now) => {
+    if (now.checks.some(({ id }) => id === check.id)) return 'duplicate';
+    return noRoomIn(now, check.list) ?? { ...now, checks: [...now.checks, { ...check, done: false }] };
+  }),
+  'check.set': (state, { t: _, card, id, ...change }) => updateCard(state, card, (now) => {
+    const checks = setItem(now.checks, id, (check) =>
+      (change.list === undefined || change.list === check.list ? null : noRoomIn(now, change.list)) ?? { ...check, ...change });
+    return typeof checks === 'string' ? checks : { ...now, checks };
+  }),
+  'check.remove': (state, { card, id }) => updateList(state, card, 'checks', (checks) => removeItem(checks, id)),
 
   'comment.add': (state, { card, id, text, mentions = [] }, { author, at }) => {
     const people = mentioned(state, mentions);

@@ -168,7 +168,8 @@ export class BoardView {
     // Holding a key down must not archive one card after the other.
     if (repeat) return key === 'Delete' || key === 'Backspace';
     if (key === 'n' || key === 'N') this.#columns.get(column.id)!.item.composer.open();
-    else if (card !== null && key === 'Enter') this.#cards.get(card)!.item.edit();
+    else if (card !== null && key === 'Enter') this.#commands.openCard(card);
+    else if (card !== null && key === 'F2') this.#cards.get(card)!.item.edit();
     else if (card !== null && (key === 'Delete' || key === 'Backspace')) this.#commands.archiveCard(card);
     else return false;
     return true;

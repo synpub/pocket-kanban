@@ -56,7 +56,7 @@ describe('cards', () => {
     const state = run(sample(), [{ t: 'card.add', id: id('new'), col: id('done'), pos: 'a1', title: 'New' }], ctx({ author: 'tg:7', at: 42 }));
     expect(cardOf(state, 'new')).toEqual({
       id: id('new'), col: id('done'), pos: 'a1', title: 'New', desc: '', due: null, labels: [], people: [],
-      checklist: [], comments: [], files: [], archived: false, createdAt: 42, createdBy: 'tg:7',
+      checklists: [], checks: [], comments: [], files: [], archived: false, createdAt: 42, createdBy: 'tg:7',
     });
   });
   it('keep changes made to different fields', () => {
@@ -87,7 +87,11 @@ describe('cards', () => {
     { t: 'card.move', id: id('card'), col: id('nope'), pos: 'a0' },
     { t: 'card.set', id: id('nope'), title: 'X' },
     { t: 'card.archive', id: id('nope') },
-    { t: 'check.add', card: id('nope'), id: id('x'), text: 'X', pos: 'a0' },
+    { t: 'check.add', card: id('nope'), list: id('list'), id: id('x'), text: 'X', pos: 'a0' },
+    { t: 'check.add', card: id('card'), list: id('nope'), id: id('x'), text: 'X', pos: 'a0' },
+    { t: 'check.set', card: id('card'), id: id('step'), list: id('nope') },
+    { t: 'list.set', card: id('card'), id: id('nope'), name: 'X' },
+    { t: 'list.remove', card: id('card'), id: id('nope') },
     { t: 'check.set', card: id('card'), id: id('nope'), done: true },
     { t: 'comment.remove', card: id('card'), id: id('nope') },
     { t: 'file.remove', card: id('card'), id: id('nope') },
@@ -100,20 +104,36 @@ describe('cards', () => {
     { t: 'card.add', id: id('card'), col: id('todo'), pos: 'a0', title: 'X' },
     { t: 'label.add', id: id('bug'), name: 'X', color: 'blue' },
     { t: 'person.add', id: id('anna'), name: 'X' },
-    { t: 'check.add', card: id('card'), id: id('step'), text: 'X', pos: 'a0' },
+    { t: 'list.add', card: id('card'), id: id('list'), name: 'X', pos: 'a0' },
+    { t: 'check.add', card: id('card'), list: id('list'), id: id('step'), text: 'X', pos: 'a0' },
     { t: 'comment.add', card: id('card'), id: id('note'), text: 'X' },
     { t: 'file.add', card: id('card'), id: id('shot'), name: 'X', mime: 'text/plain', size: 1, sha: SHA },
   ])('refuse $t with an ID already in use', (op) => expect(rejection(sample(), op)).toBe('duplicate'));
 });
 
 describe('checklist, comments and files', () => {
+  const add = (n: number | string, list = 'list'): Op => ({ t: 'check.add', card: id('card'), list: id(list), id: id(`s${n}x`), text: 'S', pos: 'a0' });
+  const second: Op = { t: 'list.add', card: id('card'), id: id('list2'), name: 'Later', pos: 'a1' };
   it('changes and removes checklist items', () => {
     const done = run(sample(), [{ t: 'check.set', card: id('card'), id: id('step'), done: true }]);
-    expect(cardOf(done).checklist).toEqual([{ id: id('step'), text: 'Write a test', done: true, pos: 'a0' }]);
-    expect(cardOf(run(done, [{ t: 'check.remove', card: id('card'), id: id('step') }])).checklist).toEqual([]);
-    expect(rejection(run(sample(), Array.from({ length: 99 }, (_, n): Op => (
-      { t: 'check.add', card: id('card'), id: id(`s${n}x`), text: 'S', pos: 'a0' }))),
-    { t: 'check.add', card: id('card'), id: id('last'), text: 'S', pos: 'a0' })).toBe('limit');
+    expect(cardOf(done).checks).toEqual([{ id: id('step'), list: id('list'), text: 'Write a test', done: true, pos: 'a0' }]);
+    expect(cardOf(run(done, [{ t: 'check.remove', card: id('card'), id: id('step') }])).checks).toEqual([]);
+  });
+  it('keeps the checklists of a card apart', () => {
+    const two = run(sample(), [second, add(1, 'list2'), { t: 'list.set', card: id('card'), id: id('list2'), name: 'Much later' }]);
+    expect(cardOf(two).checklists.map((list) => list.name)).toEqual(['Plan', 'Much later']);
+    const moved = run(two, [{ t: 'check.set', card: id('card'), id: id('step'), list: id('list2') }]);
+    expect(cardOf(moved).checks.every((check) => check.list === id('list2'))).toBe(true);
+    expect(cardOf(run(two, [{ t: 'list.remove', card: id('card'), id: id('list') }])).checks.map((check) => check.id)).toEqual([id('s1x')]);
+  });
+  it('limits the items of each checklist, and the checklists', () => {
+    const full = run(sample(), [second, ...Array.from({ length: 99 }, (_, n) => add(n))]);
+    expect(rejection(full, add('last'))).toBe('limit');
+    const other = run(full, [add('other', 'list2')]);
+    expect(rejection(other, { t: 'check.set', card: id('card'), id: id('sotherx'), list: id('list') })).toBe('limit');
+    run(other, [{ t: 'check.set', card: id('card'), id: id('s1x'), list: id('list'), text: 'Same place' }]);
+    const lists = run(sample(), Array.from({ length: 19 }, (_, n): Op => ({ ...second, id: id(`l${n}x`) }) as Op));
+    expect(rejection(lists, second)).toBe('limit');
   });
   it('lets only the author edit a comment, and anyone remove it', () => {
     const anna = ctx({ author: 'tg:1', at: 5 });

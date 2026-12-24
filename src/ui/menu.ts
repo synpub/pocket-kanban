@@ -27,6 +27,9 @@ function itemView(item: MenuItem, close: () => void): HTMLElement {
   return button;
 }
 
+/** The last one opened by each button. */
+const menus = new WeakMap<HTMLElement, HTMLElement>();
+
 /** Opens a menu under a button. Closing it gives the focus back to the button. */
 export function openMenu(anchor: HTMLElement, label: string, items: readonly MenuItem[]): void {
   const menu = el('div', { class: 'menu', attrs: { role: 'menu', popover: 'auto', 'aria-label': label } });
@@ -45,12 +48,14 @@ export function openMenu(anchor: HTMLElement, label: string, items: readonly Men
   });
   menu.addEventListener('toggle', (event) => {
     if ((event as ToggleEvent).newState === 'open') return;
-    anchor.setAttribute('aria-expanded', 'false');
+    // This comes late: the button may have opened another one.
+    if (menus.get(anchor) === menu) anchor.setAttribute('aria-expanded', 'false');
     menu.remove();
   });
 
   // Next to its button for assistive technology; the header of a column would make it draggable.
-  (anchor.closest('section, .top') ?? document.body).append(menu);
+  (anchor.closest('section, .top, dialog') ?? document.body).append(menu);
+  menus.set(anchor, menu);
   menu.showPopover();
   anchor.setAttribute('aria-expanded', 'true');
   const from = anchor.getBoundingClientRect();

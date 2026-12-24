@@ -1,4 +1,5 @@
 import { el } from './dom';
+import { iconButton } from './parts';
 
 const SHOWN_FOR = 8000;
 
@@ -11,7 +12,8 @@ export interface ToastAction {
 export class Messages {
   readonly #spoken = el('p', { class: 'visually-hidden', attrs: { role: 'status' } });
   readonly #toasts = el('div', { class: 'toasts', attrs: { role: 'region', 'aria-label': 'Messages' } });
-  readonly element = el('div', {}, this.#spoken, this.#toasts);
+  readonly #kept = el('div', { class: 'toasts kept', attrs: { role: 'region', 'aria-label': 'Texts not saved' } });
+  readonly element = el('div', {}, this.#spoken, this.#kept, this.#toasts);
 
   say(text: string): void {
     // The same words twice in a row would not be read again.
@@ -34,6 +36,14 @@ export class Messages {
     this.#toasts.replaceChildren(toast);
     this.say(text);
     start();
+  }
+
+  /** With words of the user that are nowhere else: it stays until they close it. */
+  keep(text: string, words: readonly string[], onClose: () => void): void {
+    const toast = el('div', { class: 'toast' }, el('div', { class: 'lost', attrs: { tabindex: 0, role: 'group', 'aria-label': text } },
+      el('p', { text }), ...words.map((word) => el('blockquote', { text: word }))), iconButton('close', 'Close', () => { toast.remove(); onClose(); }));
+    this.#kept.append(toast);
+    this.say(text);
   }
 
   clear(): void {
