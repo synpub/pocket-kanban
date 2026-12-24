@@ -123,6 +123,8 @@ describe('from Markdown to the editor and back', () => {
     expect(inline(' **a** ')).toBe(' a ');
     expect(inline(' **a** ', true)).toBe(' **a** ');
     expect(pastedText(' ', false).openStart).toBe(0);
+    // From PDF files and word processors.
+    for (const text of ['a\u2028b', 'a\u2029b']) for (const plain of [true, false]) expect(inline(text, plain)).toBe(text);
   });
   it('pastes text into the line, and blocks of their own kind outside', () => {
     expect(pasted('a', pastedText(' b\n\nc', false)).split('\n\n')).toHaveLength(2);
@@ -142,7 +144,7 @@ describe('from Markdown to the editor and back', () => {
   });
 
   it('writes addresses next to something else so that they are read as they were', () => {
-    for (const text of ['[a](https://a.it/)https://a.it/x_y(<1)&amp;*', '~~https://a.it\\-~~', '[`*[a](https://a.it/)`*`\\[a](https://a.it/)', '<https://a.it&amp;>_*_', '*```*<https://a.it>https://a.it*']) {
+    for (const text of ['[a](https://a.it/)https://a.it/x_y(<1)&amp;*', '~~https://a.it\\-~~', '[`*[a](https://a.it/)`*`\\[a](https://a.it/)', '<https://a.it&amp;>_*_', '*```*<https://a.it>https://a.it*', '!()http://x.io_!a@b.co_']) {
       expect(shown(again(text))).toBe(shown(text));
     }
   });

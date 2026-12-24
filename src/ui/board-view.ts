@@ -7,6 +7,8 @@ import { ColumnItem } from './column-item';
 import type { BoardCommands } from './commands';
 import { Composer } from './composer';
 import { adopt, el, isTyping, reconcile } from './dom';
+import { Motion } from './motion';
+import type { Layout } from './moved';
 import { dragCard, dragColumn, followDrags } from './drag';
 
 interface Kept<T> {
@@ -31,8 +33,8 @@ export class BoardView {
   readonly #cards = new Map<string, Kept<CardItem>>();
   readonly #composer: Composer;
   readonly element: HTMLElement;
-  /** The IDs on the screen, in order. */
-  #layout: readonly { readonly id: string; readonly cards: readonly string[] }[] = [];
+  readonly #motion = new Motion((id) => this.#cards.get(id)?.item.box);
+  #layout: Layout = [];
   /** The one card reached by Tab; the arrows go to the others. */
   #current: string | null = null;
   readonly #stop: () => void;
@@ -44,11 +46,12 @@ export class BoardView {
     });
     this.#composer.element.classList.add('new-column');
     this.element = el('main', { class: 'board', on: { keydown: (event) => this.#onKey(event), focusin: (event) => this.#onFocus(event) } });
-    this.#stop = followDrags(this.element, commands);
+    this.#stop = followDrags(this.element, commands, (id, corner) => this.#motion.dropped(id, corner));
   }
 
   destroy(): void {
     this.#stop();
+    this.#motion.stop();
     const drafts = [...this.#columns.values()].map(({ item }) => item.composer.draft).filter(Boolean);
     for (const { stop } of [...this.#columns.values(), ...this.#cards.values()]) stop();
     this.element.remove();
@@ -61,12 +64,14 @@ export class BoardView {
     const today = dayOf(new Date());
     const columns = columnsOf(state);
     const layout = columns.map((col) => ({ col, cards: cardsIn(state, col.id) }));
+    const before = this.#layout;
     this.#layout = layout.map(({ col, cards }) => ({ id: col.id, cards: cards.map((card) => card.id) }));
+    const showMoves = this.#motion.start(before, this.#layout, focused?.closest<HTMLElement>('[data-card]')?.dataset.card ?? null);
 
     const items = layout.map(({ col }) => this.#keep(this.#columns, col.id, () => new ColumnItem(col, this.#commands), dragColumn));
-    const cardElements = layout.map(({ col, cards }) => cards.map((card) => {
+    const cardElements = layout.map(({ col, cards }) => cards.map((card, index) => {
       const view = this.#keep(this.#cards, card.id, () => new CardItem(card.id, this.#commands), dragCard);
-      view.update({ card, labels: state.labels, people: state.people, done: col.done, today });
+      view.update({ card, labels: state.labels, people: state.people, done: col.done, today }, index + 1, cards.length);
       return view.element;
     }));
     const elements = [...items.map((item) => item.element), this.#composer.element];
@@ -80,6 +85,7 @@ export class BoardView {
     this.#drop(this.#cards, new Set(this.#layout.flatMap(({ cards }) => cards)));
     this.#setCurrent(this.#current);
     if (focused) this.#followFocus(focused, place);
+    showMoves();
     if (lost.length) this.#commands.showLostText(lost.join('”, “'));
   }
 

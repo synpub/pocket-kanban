@@ -69,9 +69,14 @@ export function dragColumn(item: ColumnItem, id: string): Stop {
   );
 }
 
-/** Follows whatever is being dragged: shows where it would land, and moves it there. */
-export function followDrags(columns: HTMLElement, commands: BoardCommands): Stop {
+/**
+ * Follows whatever is being dragged: shows where it would land, and moves it there. `onCardDrop` is
+ * told where the corner of the card is when it is dropped.
+ */
+export function followDrags(columns: HTMLElement, commands: BoardCommands, onCardDrop: (id: string, corner: { left: number; top: number }) => void): Stop {
   const line = new DropLine();
+  /** From the corner of the card to the pointer. */
+  let grip = { x: 0, y: 0 };
 
   const cardTarget = (col: HTMLElement, id: string, { clientY }: Point): { list: Element; index: number; before: Element | undefined } => {
     const list = col.querySelector('.cards')!;
@@ -88,6 +93,11 @@ export function followDrags(columns: HTMLElement, commands: BoardCommands): Stop
     dropTargetForElements({ element: columns, canDrop: ({ source }) => source.data.kind === 'column', getData: () => ({ board: true }) }),
     monitorForElements({
       canMonitor: ({ source }) => source.data.kind === 'card' || source.data.kind === 'column',
+      onDragStart: ({ source, location }) => {
+        const { left, top } = source.element.getBoundingClientRect();
+        const { clientX, clientY } = location.initial.input;
+        grip = { x: clientX - left, y: clientY - top };
+      },
       onDrag: ({ source, location }) => {
         const target = location.current.dropTargets[0];
         const id = String(source.data.id);
@@ -109,7 +119,11 @@ export function followDrags(columns: HTMLElement, commands: BoardCommands): Stop
         if (!target) return;
         if (source.data.kind === 'card') {
           const col = target.element as HTMLElement;
-          commands.moveCard(id, col.dataset.column!, cardTarget(col, id, location.current.input).index);
+          const { clientX, clientY } = location.current.input;
+          const { index } = cardTarget(col, id, location.current.input);
+          const now = [...col.querySelectorAll<HTMLElement>('.card')].findIndex((card) => card.dataset.card === id);
+          if (index !== now) onCardDrop(id, { left: clientX - grip.x, top: clientY - grip.y });
+          commands.moveCard(id, col.dataset.column!, index);
         } else {
           commands.moveColumn(id, columnTarget(id, location.current.input).index);
         }

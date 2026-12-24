@@ -83,12 +83,18 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .count { color: var(--ink); font-variant-numeric: tabular-nums; }
 .cards { position: relative; flex: 0 1 auto; min-height: 14px; padding: 10px 12px 2px; overflow-y: auto; scrollbar-width: thin; }
 .cards > li { padding-bottom: 8px; }
+/* While cards move: those on their way are not cut, and no scrollbar comes and goes. */
+.cards.roomy { overflow: visible; }
 
 /* Cards */
-.card { position: relative; padding: 9px 11px; border-radius: 8px; background: var(--card); box-shadow: var(--shadow); cursor: grab; }
+:is(.card, .ghost) { padding: 9px 11px; border-radius: 8px; background: var(--card); box-shadow: var(--shadow); }
+.card { position: relative; cursor: grab; }
+.ghost { position: fixed; z-index: 4; outline: 2px solid var(--thread); box-shadow: var(--lifted); pointer-events: none; }
 .card:focus-visible { outline-offset: -1px; }
-.card-title { overflow-wrap: anywhere; }
-.card.done .card-title { color: var(--muted); }
+.card-head { display: flex; gap: 7px; }
+.number { flex: none; min-width: 1ch; color: var(--muted); font-size: 0.82rem; font-variant-numeric: tabular-nums; line-height: 1.7; }
+.card-title { min-width: 0; overflow-wrap: anywhere; }
+:is(.card, .ghost).done .card-title { color: var(--muted); }
 .card-buttons { position: absolute; top: 4px; right: 4px; display: flex; border-radius: 7px; background: var(--card); opacity: 0; }
 .card:hover .card-buttons, .card-buttons:focus-within { opacity: 1; }
 .labels { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }

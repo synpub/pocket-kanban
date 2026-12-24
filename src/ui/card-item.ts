@@ -56,6 +56,9 @@ export class CardItem {
   readonly element = el('li', {}, this.box);
   readonly #id: string;
   readonly #commands: BoardCommands;
+  /** Its place in the column. Kept apart from the face, as it changes also when only the others move. */
+  readonly #number = el('span', { class: 'number', attrs: { title: 'Its place in the column' } });
+  #place = '';
   #face: Face | null = null;
   #editing = false;
 
@@ -72,7 +75,12 @@ export class CardItem {
     return this.#editing;
   }
 
-  update(face: Face): void {
+  update(face: Face, number: number, total: number): void {
+    this.#number.textContent = String(number);
+    const place = `number ${number} of ${total}`;
+    const moved = place !== this.#place;
+    this.#place = place;
+    if (moved && this.#face) this.#describe(this.#face);
     if (this.#face && same(this.#face, face)) return;
     this.#face = face;
     // The new face is drawn when the editor closes: nobody loses what they are typing.
@@ -102,6 +110,10 @@ export class CardItem {
     area.focus();
   }
 
+  #describe(face: Face): void {
+    this.box.setAttribute('aria-label', `${spokenFace(face)}, ${this.#place}`);
+  }
+
   #draw(face: Face): void {
     const { card, labels, people, done } = face;
     const button = (name: IconName, label: string, run: () => void): HTMLElement =>
@@ -109,10 +121,10 @@ export class CardItem {
     const info = badges(face);
     const faces = card.people.map((id) => personBadge(people[id]!));
     this.box.classList.toggle('done', done);
-    this.box.setAttribute('aria-label', spokenFace(face));
+    this.#describe(face);
     this.box.replaceChildren(
       ...(card.labels.length ? [el('div', { class: 'labels' }, ...card.labels.map((id) => labelChip(labels[id]!)))] : []),
-      el('p', { class: 'card-title', text: card.title }),
+      el('div', { class: 'card-head' }, this.#number, el('p', { class: 'card-title', text: card.title })),
       ...(info.length || faces.length ? [el('div', { class: 'card-info' }, ...info, el('span', { class: 'people' }, ...faces))] : []),
       el('div', { class: 'card-buttons' },
         button('edit', 'Edit title', () => this.edit()),

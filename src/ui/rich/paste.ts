@@ -18,7 +18,7 @@ function openDepth({ content }: Slice, depth: number, whole: readonly NodeType[]
 export function pastedText(text: string, plain: boolean): Slice {
   const read = (part: string): Fragment => (plain ? plainDoc(part) : fromMarkdown(part)).content;
   if (/[\r\n]/.test(text)) return Slice.maxOpen(read(text));
-  const [, before = '', line = '', after = ''] = /^(\s*)(.*?)(\s*)$/.exec(text)!;
+  const [, before = '', line = '', after = ''] = /^(\s*)(.*?)(\s*)$/s.exec(text)!;
   const content = read(line);
   const only = content.childCount === 1 && content.firstChild!.type === schema.nodes.paragraph ? content.firstChild! : null;
   if (!only) return Slice.maxOpen(content);
