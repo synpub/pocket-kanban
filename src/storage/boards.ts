@@ -1,6 +1,7 @@
 import { generateNKeysBetween } from 'fractional-indexing';
 import { KanbanError } from '../errors';
 import { newBoardId, newId } from '../model/ids';
+import { LIMITS } from '../model/limits';
 import type { Op } from '../model/schema';
 import { emptyState } from '../model/state';
 import type { BoardState, OpContext } from '../model/types';
@@ -68,6 +69,23 @@ export async function createBoard(name: string, now = Date.now()): Promise<Board
     ], { now });
   });
   announce({ type: 'changed', board: id, seq: board.seq });
+  return board;
+}
+
+/** The copy starts with no history: only the board as it is now. */
+export async function duplicateBoard(id: string, now = Date.now()): Promise<Board> {
+  const copyId = newBoardId();
+  const board = await write(ALL_STORES, async (tx) => {
+    const saved = await tx.objectStore('states').get(id);
+    if (!saved) throw new KanbanError('not-found');
+    // Cutting may leave half a character at the end.
+    const name = `Copy of ${saved.state.name}`.slice(0, LIMITS.name).replace(/[\uD800-\uDBFF]$/, '');
+    const copy = { id: copyId, seq: 0, state: { ...saved.state, id: copyId, name } };
+    await tx.objectStore('states').put(copy);
+    await tx.objectStore('boards').put({ id: copyId, name, createdAt: now, openedAt: now });
+    return { state: copy.state, seq: copy.seq };
+  });
+  announce({ type: 'changed', board: copyId, seq: board.seq });
   return board;
 }
 

@@ -241,6 +241,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 
 - **F1-50** Permissions: `storage`, `unlimitedStorage`, `activeTab`. No host permissions.
 - **F1-51** The content security policy MUST block every network connection, so that "nothing leaves your computer" is enforced by Chrome and not just promised.
+- **F1-52** Chrome 133 or later is required: earlier versions cannot move a card on the page without closing what is open in it, such as a title being edited while another tab moves cards.
 
 ### 5.7 Acceptance criteria
 

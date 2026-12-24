@@ -1,0 +1,19 @@
+/** What the user can do to the board. The views only ask: they change when the board does. */
+export interface BoardCommands {
+  /** These tell whether the text was saved: if not, it goes back where it was typed. */
+  addCard(col: string, title: string): Promise<boolean>;
+  renameCard(id: string, title: string): Promise<boolean>;
+  moveCard(id: string, col: string, index: number): void;
+  /** One step from where it is by then, so that quick key presses add up. */
+  nudgeCard(id: string, dx: number, dy: number): void;
+  archiveCard(id: string): void;
+  addColumn(name: string): Promise<boolean>;
+  renameColumn(id: string, name: string): Promise<boolean>;
+  setColumnDone(id: string, done: boolean): void;
+  moveColumn(id: string, index: number): void;
+  nudgeColumn(id: string, dx: number): void;
+  archiveColumn(id: string): void;
+  undo(): void;
+  /** Its column is gone while it was being typed. */
+  showLostText(text: string): void;
+}

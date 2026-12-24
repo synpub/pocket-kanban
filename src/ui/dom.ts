@@ -1,0 +1,53 @@
+interface Props {
+  readonly class?: string;
+  readonly text?: string;
+  /** `true` adds an attribute without a value, `false` leaves it out. */
+  readonly attrs?: Readonly<Record<string, string | number | boolean>>;
+  readonly on?: { readonly [E in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[E]) => void };
+}
+
+/** Text only ever goes in as text, never as HTML. */
+export function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K, props: Props = {}, ...children: readonly (Node | string)[]
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  if (props.class) element.className = props.class;
+  if (props.text !== undefined) element.textContent = props.text;
+  for (const [name, value] of Object.entries(props.attrs ?? {})) {
+    if (value !== false) element.setAttribute(name, value === true ? '' : String(value));
+  }
+  for (const [type, listener] of Object.entries(props.on ?? {})) element.addEventListener(type, listener as EventListener);
+  element.append(...children);
+  return element;
+}
+
+/** Unlike `insertBefore`, keeps focus, scroll, open menus and text being composed. */
+function move(parent: Element, child: Element, before: Element | null): void {
+  if (child.isConnected && parent.isConnected) parent.moveBefore(child, before);
+  else parent.insertBefore(child, before);
+}
+
+/** Takes in the elements that are now elsewhere on the page, before anybody removes them from there. */
+export function adopt(parent: Element, wanted: readonly Element[]): void {
+  for (const child of wanted) if (child.parentElement !== parent) move(parent, child, null);
+}
+
+/** Makes `wanted` the children of `parent`, touching only what differs. */
+export function reconcile(parent: Element, wanted: readonly Element[]): void {
+  const keep = new Set(wanted);
+  for (const child of [...parent.children]) if (!keep.has(child)) child.remove();
+  let next = parent.firstElementChild;
+  for (const child of wanted) {
+    if (child !== next && next && next.nextElementSibling === child) {
+      // The one in the way has gone further down: moving it is less work than moving all the others.
+      const passed: Element = next;
+      next = child;
+      move(parent, passed, null);
+    }
+    if (child === next) next = next.nextElementSibling;
+    else move(parent, child, next);
+  }
+}
+
+export const isTyping = (target: EventTarget | null): boolean =>
+  target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
