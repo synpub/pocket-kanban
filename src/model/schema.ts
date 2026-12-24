@@ -1,0 +1,90 @@
+import * as v from 'valibot';
+import { COLORS, LIMITS } from './limits';
+import { isPosition } from './positions';
+
+function isCalendarDay(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const day = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(text);
+}
+
+// Half a surrogate pair would not survive the trip through UTF-8, and boards would differ.
+const wellFormed = v.check<string, string>((s) => s.isWellFormed(), 'broken text');
+const text = (max: number) => v.pipe(v.string(), v.maxLength(max), v.regex(/\S/), wellFormed);
+
+const id = v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{12}$/));
+const person = v.pipe(v.string(), v.regex(/^(?:[A-Za-z0-9]{12}|tg:[1-9]\d{0,15})$/));
+const name = text(LIMITS.name);
+const title = text(LIMITS.title);
+const desc = v.pipe(v.string(), v.maxLength(LIMITS.description), wellFormed);
+const due = v.nullable(v.pipe(v.string(), v.check(isCalendarDay, 'not a day')));
+const pos = v.pipe(v.string(), v.check(isPosition, 'not a position'));
+const color = v.picklist(COLORS);
+const flag = v.boolean();
+const itemText = text(LIMITS.checklistText);
+const comment = text(LIMITS.comment);
+const mentions = v.pipe(v.array(person), v.maxLength(LIMITS.mentions));
+const notify = v.strictObject({
+  assigned: v.exactOptional(flag),
+  mentioned: v.exactOptional(flag),
+  completed: v.exactOptional(flag),
+  created: v.exactOptional(flag),
+  commented: v.exactOptional(flag),
+});
+
+const op = <T extends string, E extends v.ObjectEntries>(type: T, entries: E) =>
+  v.strictObject({ t: v.literal(type), ...entries });
+const may = v.exactOptional;
+
+const OPS = [
+  op('board.set', { name: may(name), notify: may(notify) }),
+  op('col.add', { id, name, pos, done: may(flag) }),
+  op('col.set', { id, name: may(name), pos: may(pos), done: may(flag) }),
+  op('col.archive', { id }),
+  op('col.restore', { id }),
+  op('col.purge', { id }),
+  op('card.add', { id, col: id, pos, title, desc: may(desc), due: may(due) }),
+  op('card.set', { id, title: may(title), desc: may(desc), due: may(due) }),
+  op('card.move', { id, col: id, pos }),
+  op('card.archive', { id }),
+  op('card.restore', { id }),
+  op('card.purge', { id }),
+  op('card.label', { id, label: id, on: flag }),
+  op('card.assign', { id, person, on: flag }),
+  op('label.add', { id, name, color }),
+  op('label.set', { id, name: may(name), color: may(color) }),
+  op('label.remove', { id }),
+  op('person.add', { id: person, name }),
+  op('person.set', { id: person, name }),
+  op('person.merge', { from: person, to: person }),
+  op('person.remove', { id: person }),
+  op('check.add', { card: id, id, text: itemText, pos }),
+  op('check.set', { card: id, id, text: may(itemText), done: may(flag), pos: may(pos) }),
+  op('check.remove', { card: id, id }),
+  op('comment.add', { card: id, id, text: comment, mentions: may(mentions) }),
+  op('comment.set', { card: id, id, text: comment, mentions: may(mentions) }),
+  op('comment.remove', { card: id, id }),
+  op('file.add', {
+    card: id,
+    id,
+    name: text(LIMITS.fileName),
+    mime: v.pipe(v.string(), v.maxLength(LIMITS.mime), v.regex(/^[\w.+-]+\/[\w.+-]+$/)),
+    size: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(LIMITS.fileSize)),
+    sha: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
+  }),
+  op('file.remove', { card: id, id }),
+] as const;
+
+const OpSchema = v.variant('t', OPS);
+
+export type Op = v.InferOutput<typeof OpSchema>;
+export type OpType = Op['t'];
+export type OpOf<T extends OpType> = Extract<Op, { t: T }>;
+
+export const OP_TYPES: readonly OpType[] = OPS.map((schema) => schema.entries.t.literal);
+
+/** Ops may come from files and from other people: null if this is not a well-formed one. */
+export function parseOp(input: unknown): Op | null {
+  const result = v.safeParse(OpSchema, input, { abortEarly: true });
+  return result.success ? result.output : null;
+}

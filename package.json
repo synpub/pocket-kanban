@@ -1,0 +1,34 @@
+{
+  "name": "pocket-kanban",
+  "description": "A kanban board that lives in Chrome. Everything stays on your computer.",
+  "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "homepage": "https://github.com/synpub/pocket-kanban",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "fractional-indexing": "^4.0.0",
+    "idb": "^8.0.4",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fake-indexeddb": "^6.2.9",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

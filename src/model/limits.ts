@@ -1,0 +1,24 @@
+/** Part of the protocol: every client must refuse the same ops. Lengths are in UTF-16 code units. */
+export const LIMITS = {
+  name: 80,
+  title: 200,
+  description: 10_000,
+  comment: 4_000,
+  checklistText: 200,
+  fileName: 120,
+  mime: 100,
+  position: 100,
+  fileSize: 20 * 1024 * 1024,
+  columns: 50,
+  labels: 50,
+  people: 200,
+  cards: 5_000,
+  cardLabels: 20,
+  cardPeople: 20,
+  checklist: 100,
+  comments: 500,
+  files: 50,
+  mentions: 20,
+} as const;
+
+export const COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'gray'] as const;
