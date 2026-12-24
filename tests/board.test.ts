@@ -5,7 +5,6 @@ import { dayOf, dueStatus, formatDue } from '../src/board/dates';
 import { reuseEqual } from '../src/board/reuse';
 import { BoardSession } from '../src/board/session';
 import type { Op } from '../src/model/schema';
-import { undoArchiveCard, undoArchiveColumn, undoMoveCard, undoMoveColumn } from '../src/board/undo';
 import { cardsIn, columnsOf } from '../src/model/select';
 import { emptyState } from '../src/model/state';
 import type { BoardState } from '../src/model/types';
@@ -71,33 +70,6 @@ describe('actions', () => {
     const state = run(board(), [{ t: 'card.archive', id: id('c1') }]);
     expect(indexInColumn(state, id('c3'))).toBe(1);
     expect(indexInColumn(state, id('c1'))).toBe(-1);
-  });
-});
-
-describe('undo', () => {
-  const after = (before: BoardState, ops: readonly Op[]) => run(before, ops);
-  it('takes back moves and archives', () => {
-    const before = board();
-    const moved = after(before, moveCard(before, id('c1'), B, 0));
-    expect(titles(run(moved, undoMoveCard(before, moved, id('c1'))(moved)), A)).toEqual(['c1', 'c2', 'c3']);
-    const swapped = after(before, moveColumn(before, A, 1));
-    expect(names(run(swapped, undoMoveColumn(before, swapped, A)(swapped)))).toEqual(['A', 'B']);
-    const card = after(before, [{ t: 'card.archive', id: id('c1') }]);
-    expect(titles(run(card, undoArchiveCard(id('c1'))(card)), A)).toEqual(['c1', 'c2', 'c3']);
-    const col = after(before, [{ t: 'col.archive', id: A }]);
-    expect(names(run(col, undoArchiveColumn(A)(col)))).toEqual(['A', 'B']);
-  });
-  it('refuses when somebody changed the same thing since', () => {
-    const before = board();
-    const moved = after(before, moveCard(before, id('c1'), B, 0));
-    const undo = undoMoveCard(before, moved, id('c1'));
-    for (const op of [{ t: 'card.archive', id: id('c1') }, { t: 'col.archive', id: A }, { t: 'card.move', id: id('c1'), col: B, pos: 'a5' }] as const) {
-      expect(() => undo(after(moved, [op]))).toThrow('no longer possible');
-    }
-    const swapped = after(before, moveColumn(before, A, 1));
-    expect(() => undoMoveColumn(before, swapped, A)(before)).toThrow('no longer possible');
-    expect(() => undoArchiveCard(id('c1'))(before)).toThrow('no longer possible');
-    expect(() => undoArchiveColumn(A)(before)).toThrow('no longer possible');
   });
 });
 

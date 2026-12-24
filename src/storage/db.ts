@@ -1,8 +1,8 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import { KanbanError } from '../errors';
-import type { Op } from '../model/schema';
+import type { LoggedOp } from '../history/entry';
 import type { BoardState } from '../model/types';
-import { nameChecklist, splitChecklist } from './upgrade';
+import { keepDeletedComments, nameChecklist, splitChecklist, withHistory } from './upgrade';
 
 export interface BoardInfo {
   readonly id: string;
@@ -16,23 +16,17 @@ export interface SavedState {
   /** Number of the last op applied. */
   readonly seq: number;
   readonly state: BoardState;
-}
-
-export interface LoggedOp {
-  readonly board: string;
-  readonly seq: number;
-  /** The ops saved together share it. */
-  readonly batch: string;
-  readonly author: string | null;
-  readonly at: number;
-  readonly op: Op;
+  /** The last op of the action to be undone next. Those before it follow from there. */
+  readonly undo: number | null;
+  /** The same, for what can be redone. */
+  readonly redo: number | null;
 }
 
 export interface Schema extends DBSchema {
   boards: { key: string; value: BoardInfo };
   /** Kept apart from `boards` so that listing the boards stays light. */
   states: { key: string; value: SavedState };
-  ops: { key: [string, number]; value: LoggedOp };
+  ops: { key: [string, number]; value: LoggedOp; indexes: { card: [string, string, number]; sha: string } };
   /** By SHA-256, so the same file in more cards or boards is saved once. */
   blobs: { key: string; value: Blob };
 }
@@ -54,6 +48,14 @@ export const MIGRATIONS: readonly Migration[] = [
       const logged = nameChecklist(cursor.value);
       if (logged !== cursor.value) await cursor.update(logged);
     }
+  },
+  async (_, tx) => {
+    const states = tx.objectStore('states');
+    const ops = tx.objectStore('ops');
+    for (const saved of await states.getAll()) await states.put(keepDeletedComments(saved));
+    for (let cursor = await ops.openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(withHistory(cursor.value));
+    ops.createIndex('card', 'cards', { multiEntry: true });
+    ops.createIndex('sha', 'sha');
   },
 ];
 

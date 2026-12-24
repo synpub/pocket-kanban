@@ -10,7 +10,7 @@ export const cardHandlers: Handlers<
     if (!state.cols[col]) return 'missing';
     if (size(state.cards) >= LIMITS.cards) return 'limit';
     const card = {
-      id, col, pos, title, desc, due, labels: [], people: [], checklists: [], checks: [], comments: [], files: [],
+      id, col, pos, title, desc, due, labels: [], people: [], checklists: [], checks: [], comments: [], deletedComments: [], files: [],
       archived: false, createdAt: at, createdBy: author,
     };
     return { ...state, cards: { ...state.cards, [id]: card } };

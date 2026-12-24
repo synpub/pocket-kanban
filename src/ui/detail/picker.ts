@@ -128,6 +128,6 @@ export class Picker {
     const choice = this.#choices.find((other) => other.id === this.#editing);
     if (!choice) return;
     const where = choice.used ? `It will be taken off ${plural(choice.used, 'card')}.` : 'It is not on any card.';
-    if (await confirmAction(`Delete “${choice.name}”?`, `${where} This cannot be undone.`, 'Delete') && await this.#options.remove(choice.id) && mayFocus(this.element)) this.#name.focus();
+    if (await confirmAction(`Delete “${choice.name}”?`, where, 'Delete') && await this.#options.remove(choice.id) && mayFocus(this.element)) this.#name.focus();
   }
 }

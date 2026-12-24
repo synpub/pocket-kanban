@@ -45,23 +45,17 @@ describe('checklists', () => {
     const state = run(sample(), [{ t: 'check.set', card: CARD, id: id('step'), text: 'a' }, { t: 'check.add', card: CARD, list: LIST, id: id('zz'), text: 'b', pos: 'a0' }, { t: 'check.add', card: CARD, list: LIST, id: id('zzz'), text: 'c', pos: 'a1' }]);
     expect(texts(run(state, moveCheck(state, CARD, id('zzz'), LIST, 1)))).toBe('Plan: a c b');
   });
-  it('puts back what was removed', () => {
-    const state = run(withChecks(), [{ t: 'check.set', card: CARD, id: id('step'), done: true }]);
-    for (const removed of [removeChecklist(state, CARD, LIST)!, removeCheck(state, CARD, id('step'))!]) {
-      const without = run(state, removed.ops);
-      expect(texts(without)).not.toBe(texts(state));
-      const back = run(without, removed.undo);
-      expect(texts(back)).toBe(texts(state));
-      expect(back.cards[CARD]!.checks.filter((check) => check.done)).toHaveLength(1);
-    }
+  it('removes an item, or a checklist with all of its items', () => {
+    expect(texts(run(withChecks(), removeCheck(withChecks(), CARD, id('step'))))).not.toContain('Write a test');
+    expect(run(withChecks(), removeChecklist(withChecks(), CARD, LIST)).cards[CARD]!.checks.filter((check) => check.list === LIST)).toEqual([]);
   });
   it('does nothing for what is gone', () => {
     expect(moveCheck(sample(), CARD, id('gone'), LIST, 0)).toEqual([]);
     expect(moveCheck(sample(), CARD, id('step'), id('gone'), 0)).toEqual([]);
     expect(moveCheck(sample(), id('gone'), id('step'), LIST, 0)).toEqual([]);
     expect(nudgeCheck(sample(), CARD, id('gone'), 1)).toEqual([]);
-    expect(removeCheck(sample(), CARD, id('gone'))).toBeNull();
-    expect(removeChecklist(sample(), CARD, id('gone'))).toBeNull();
+    expect(removeCheck(sample(), CARD, id('gone'))).toEqual([]);
+    expect(removeChecklist(sample(), CARD, id('gone'))).toEqual([]);
     expect(() => addCheck(sample(), id('gone'), LIST, 'x')).toThrow('no longer possible');
   });
 });

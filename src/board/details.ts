@@ -26,23 +26,12 @@ export function addChecklist(state: BoardState, id: string, name: string): { rea
   return { id: list, ops: [...moved.map((other): Op => ({ t: 'list.set', card: id, ...other })), { t: 'list.add', card: id, id: list, name, pos }] };
 }
 
-/** Puts back what was removed, with the same IDs: they are free again. */
-const restoreChecks = (card: string, checks: readonly Check[]): Ops => checks.flatMap(({ id, list, text, pos, done }): Op[] => [
-  { t: 'check.add', card, list, id, text, pos }, ...(done ? [{ t: 'check.set', card, id, done } as const] : []),
-]);
+/** Nothing if it is already gone. */
+export const removeCheck = (state: BoardState, card: string, id: string): Ops =>
+  (state.cards[card]?.checks.some((check) => check.id === id) ? [{ t: 'check.remove', card, id }] : []);
 
-/** Null if it is already gone. */
-export function removeCheck(state: BoardState, card: string, id: string): { readonly ops: Ops; readonly undo: Ops } | null {
-  const check = state.cards[card]?.checks.find((other) => other.id === id);
-  return check ? { ops: [{ t: 'check.remove', card, id }], undo: restoreChecks(card, [check]) } : null;
-}
-
-export function removeChecklist(state: BoardState, card: string, id: string): { readonly ops: Ops; readonly undo: Ops } | null {
-  const now = state.cards[card];
-  const list = now?.checklists.find((other) => other.id === id);
-  if (!now || !list) return null;
-  return { ops: [{ t: 'list.remove', card, id }], undo: [{ t: 'list.add', card, ...list }, ...restoreChecks(card, checksOf(now, id))] };
-}
+export const removeChecklist = (state: BoardState, card: string, id: string): Ops =>
+  (state.cards[card]?.checklists.some((list) => list.id === id) ? [{ t: 'list.remove', card, id }] : []);
 
 export function addCheck(state: BoardState, id: string, list: string, text: string): Ops {
   const { pos, ops } = place(cardOf(state, id), list, Infinity);

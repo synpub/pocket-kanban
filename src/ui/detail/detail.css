@@ -56,7 +56,6 @@
 .rich-top { position: sticky; top: 60px; z-index: 1; border-bottom: 1px solid var(--line); border-radius: 9px 9px 0 0; background: var(--card); }
 .rich-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; }
 .rich-tools .icon-button[aria-pressed='true'] { background: var(--action); color: var(--on-action); }
-.rich-tools .icon-button[aria-disabled='true'] { opacity: 0.4; cursor: default; }
 /* A line between the kinds of buttons. */
 .rich-tools .icon-button:is(:nth-child(5), :nth-child(10)) { margin-left: 11px; }
 .rich-tools .icon-button { position: relative; }
@@ -120,3 +119,16 @@
 .viewer::backdrop { background: rgb(8 14 28 / 0.85); }
 .viewer img { display: block; max-width: 92vw; max-height: 90dvh; border-radius: 6px; background: #fff; }
 .viewer .icon-button { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; background: rgb(8 14 28 / 0.75); color: #fff; }
+
+/* What was done: a thread, with a stitch for each action. */
+.history-box { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 10px; }
+.history { display: grid; gap: 14px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.history > li { position: relative; padding-left: 22px; overflow-wrap: anywhere; }
+.history > li::before { content: ''; position: absolute; top: 0.4em; left: 1px; width: 9px; height: 9px; border-radius: 50%; background: var(--thread); }
+.history > li:not(:last-child)::after { content: ''; position: absolute; top: 1.3em; bottom: -14px; left: 5px; border-left: 1.5px dashed var(--thread); }
+.history .step { margin-left: 8px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 5px; font-weight: 600; }
+.history summary { width: fit-content; color: var(--muted); font-size: 0.86rem; cursor: pointer; }
+.versions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; margin: 6px 0; }
+.version { min-width: 0; max-height: 300px; overflow-y: auto; padding: 8px 11px; border-radius: 8px; background: var(--card); }
+.history-panel { width: min(620px, 100vw - 32px); }
+.panel-head h2 { flex: 1; align-self: center; font-size: 1.15rem; font-weight: 650; }

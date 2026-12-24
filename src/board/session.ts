@@ -3,6 +3,7 @@ import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
 import type { PreparedFile } from '../storage/blobs';
 import { commit, loadBoard, openBoard, type Board } from '../storage/boards';
+import { stepBoard, type StepResult } from '../storage/steps';
 import { watchBoards } from '../storage/channel';
 import { reuseEqual } from './reuse';
 
@@ -25,12 +26,22 @@ export class BoardSession {
     this.#stop = watchBoards((event) => {
       if (event.board !== this.#board?.state.id) return;
       if (event.type === 'deleted') this.#forget();
-      else if (event.seq > this.#board.seq) void this.refresh();
+      // With the same number, only what can be undone may have changed.
+      else if (event.seq >= this.#board.seq) void this.refresh();
     });
   }
 
   get state(): BoardState | null {
     return this.#board?.state ?? null;
+  }
+
+  /** The number of the last change. */
+  get seq(): number {
+    return this.#board?.seq ?? 0;
+  }
+
+  get can(): { readonly undo: boolean; readonly redo: boolean } {
+    return { undo: this.#board?.canUndo ?? false, redo: this.#board?.canRedo ?? false };
   }
 
   /** Changes already made are saved first, in the board they belong to. */
@@ -69,6 +80,27 @@ export class BoardSession {
     return result;
   }
 
+  /** Undoes, or redoes, the last action: with `only`, just that one. `onDone` runs before the board is shown. Null if it failed. */
+  step(kind: 'undo' | 'redo', only?: number, onDone?: () => void): Promise<StepResult | null> {
+    const board = this.state?.id;
+    const run = async (): Promise<StepResult | null> => {
+      try {
+        if (board === undefined || this.state?.id !== board) return null;
+        const result = await stepBoard(board, kind, only === undefined ? {} : { only });
+        if (result.outcome === 'done') onDone?.();
+        this.#show(result.board);
+        return result;
+      } catch (error) {
+        this.#events.onError(error);
+        await this.refresh();
+        return null;
+      }
+    };
+    const result = this.#queue.then(run);
+    this.#queue = result;
+    return result;
+  }
+
   /** Reads the board again, in case something was missed. */
   async refresh(): Promise<void> {
     const id = this.#board?.state.id;
@@ -89,9 +121,10 @@ export class BoardSession {
   /** Reads and writes may finish out of order: an older board never replaces a newer one, or a different one. */
   #show(board: Board): void {
     const shown = this.#board;
-    if (shown && (shown.state.id !== board.state.id || shown.seq >= board.seq)) return;
+    const steps = shown?.canUndo !== board.canUndo || shown.canRedo !== board.canRedo;
+    if (shown && (shown.state.id !== board.state.id || shown.seq > board.seq || (shown.seq === board.seq && !steps))) return;
     const state = reuseEqual(shown?.state, board.state);
-    this.#board = { state, seq: board.seq };
+    this.#board = { ...board, state };
     this.#events.onChange(state);
   }
 

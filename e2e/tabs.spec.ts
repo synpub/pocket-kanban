@@ -68,15 +68,19 @@ test('shows what was being typed in a column that another tab archives', async (
   await expect(page.locator('.toast')).toContainText('precious words');
 });
 
-test('undo does not hide a card in a column archived by another tab', async ({ page }) => {
+test('undo goes back through what was done in every tab, in order', async ({ page }) => {
   const other = await twoTabs(page);
   await press(page, 'one', 'Shift+ArrowRight');
   await archiveColumn(other, 'To do');
   await expectColumns(page, 'Doing', 'Done');
   await card(page, 'one').focus();
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.locator('.toast')).toContainText('no longer possible');
+  await expect(page.locator('.toast')).toContainText('Undone: Archived the column “To do”.');
+  await expectColumns(page, 'To do', 'Doing', 'Done');
   await expectCards(page, 'Doing', 'one');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expectCards(other, 'Doing');
+  await expect(card(other, 'one')).toBeVisible();
 });
 
 test('a board created in another tab replaces the welcome page', async ({ page, context, address }) => {

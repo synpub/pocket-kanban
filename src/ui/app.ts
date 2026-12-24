@@ -3,8 +3,8 @@ import { adoptDrafts, drafted, Drafts, draftTabs, pendingOps, takeLost } from '.
 import { adoptRescued, forget, rescue, rescuedTabs, type Rescued } from '../board/rescued';
 import { BoardSession } from '../board/session';
 import { ClosedTabs, holdTab } from '../board/tabs';
-import { undoArchiveCard, undoArchiveColumn, undoMoveCard, undoMoveColumn, type Undo } from '../board/undo';
 import { messageFor } from '../errors';
+import { cardOf } from '../history/names';
 import type { Op } from '../model/schema';
 import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState } from '../model/types';
@@ -16,8 +16,11 @@ import { plural } from './parts';
 import { askName, confirmArchive, confirmDelete, showShortcuts } from './dialogs';
 import { el, isTyping } from './dom';
 import { CardPanel } from './detail/panel';
+import { HistoryDialog } from './history-dialog';
 import { icon } from './icons';
 import { openMenu } from './menu';
+import { StepButtons } from './step-buttons';
+import { stepMessage } from './step-message';
 import { Messages } from './messages';
 
 type Change = (state: BoardState) => readonly Op[];
@@ -33,8 +36,12 @@ export class App implements BoardCommands {
   #view: BoardView | null = null;
   #panel: CardPanel | null = null;
   readonly #closedTabs = new ClosedTabs(() => [...new Set([...draftTabs(), ...rescuedTabs()])], (tab) => this.#takeOver(tab));
-  /** How to take back the last move or archive. */
-  #undo: { readonly id: string; readonly run: Undo } | null = null;
+  #history: HistoryDialog | null = null;
+  readonly #steps = new StepButtons((kind) => void this.#step(kind));
+  readonly #tools = el('div', { class: 'row', attrs: { hidden: true } }, ...this.#steps.elements,
+    el('button', { class: 'button quiet', text: 'History', attrs: { type: 'button', 'aria-haspopup': 'dialog' }, on: { click: () => this.#openHistory() } }));
+  /** While undoing: what disappears then is not the work of another tab. */
+  #stepping = 0;
 
   readonly #root: Element;
 
@@ -46,7 +53,7 @@ export class App implements BoardCommands {
     }, this.#boardName, icon('chevron'));
     this.#heading = el('h1', { attrs: { hidden: true } }, this.#boardButton);
     root.replaceChildren(
-      el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#heading,
+      el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#heading, this.#tools,
         el('button', { class: 'button quiet', text: 'Shortcuts', attrs: { type: 'button' }, on: { click: showShortcuts } })),
       this.#content, this.#messages.element,
       el('p', { text: 'Press Enter to open, F2 to edit the title, Shift and an arrow to move, Delete to archive.', attrs: { id: 'card-help', hidden: true } }),
@@ -78,10 +85,11 @@ export class App implements BoardCommands {
       });
     }
     document.addEventListener('keydown', (event) => {
-      if (event.key.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-      if (isTyping(event.target) || document.querySelector('dialog[open], [role=menu]')) return;
+      const key = event.key.toLowerCase();
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey))) return;
+      if (isTyping(event.target) || !this.#session.state || document.querySelector('dialog[open]:not(.panel), [role=menu]')) return;
       event.preventDefault();
-      this.undo();
+      void this.#step(key === 'y' || event.shiftKey ? 'redo' : 'undo', { focus: true });
     });
   }
 
@@ -115,6 +123,7 @@ export class App implements BoardCommands {
       change: (make, files) => this.#session.change(make, files),
       say: (text) => this.#messages.say(text),
       show: (text, action) => this.#messages.show(text, action),
+      offerUndo: (text, before) => this.#offerUndo(text, before),
       keep: (why, words) => this.#keep(why, words),
     }, {
       onMove: (col) => this.moveCard(id, col, Infinity),
@@ -170,12 +179,40 @@ export class App implements BoardCommands {
     void this.#archiveColumn(id);
   }
 
-  undo(): void {
-    const undo = this.#undo;
-    if (!undo) return;
-    this.#undo = null;
-    this.#messages.clear();
-    void this.#change(undo.run, () => 'Undone').then((done) => { if (done) this.#view?.focusOn(undo.id); });
+  /** `only` is the last op of the one action that may be undone. `focus` goes to what has changed. `onDone` runs before it is shown. */
+  async #step(kind: 'undo' | 'redo', { only, focus = false, onDone }: { readonly only?: number; readonly focus?: boolean; readonly onDone?: (() => void) | undefined } = {}): Promise<void> {
+    const panel = this.#panel;
+    this.#stepping += 1;
+    const result = await this.#session.step(kind, only, onDone);
+    // Closed by this, but it will say so only later.
+    if (panel && this.#panel === panel && !panel.dialog.open) await new Promise((done) => { panel.dialog.addEventListener('close', done, { once: true }); });
+    this.#stepping -= 1;
+    if (!result) return;
+    const { seq, state } = result.board;
+    const again = kind === 'undo' ? 'redo' : 'undo';
+    this.#messages.show(stepMessage(kind, result), result.outcome === 'done'
+      ? { label: kind === 'undo' ? 'Redo' : 'Undo', run: () => void this.#step(again, { only: seq, focus: true }) } : undefined);
+    if (!focus) return;
+    const box = (this.#panel ?? this.#history)?.dialog;
+    // The button of the message is gone.
+    if (box) return box.contains(document.activeElement) ? undefined : box.querySelector<HTMLElement>('[autofocus]')?.focus();
+    const op = result.action.findLast((entry) => !entry.quiet)?.op;
+    if (!op || this.#session.state?.id !== state.id) return;
+    this.#view?.focusOn(cardOf(op) ?? ('id' in op ? op.id : ''));
+  }
+
+  #openHistory(): void {
+    const state = this.#session.state;
+    if (!state || this.#history) return;
+    const buttons = new StepButtons((kind) => void this.#step(kind));
+    buttons.update(this.#session.can);
+    this.#history = new HistoryDialog(buttons, () => {
+      const inside = this.#history?.dialog.contains(this.#messages.element);
+      this.#history = null;
+      if (inside) this.#root.append(this.#messages.element);
+    });
+    this.#history.open(state);
+    this.#history.dialog.append(this.#messages.element);
   }
 
   showLostText(text: string): void {
@@ -198,7 +235,7 @@ export class App implements BoardCommands {
     const card = this.#session.state?.cards[id];
     if (!card || card.archived) return;
     before?.();
-    if (await this.#change(() => [{ t: 'card.archive', id }])) this.#offerUndo(`“${title}” archived`, id, undoArchiveCard(id));
+    if (await this.#change(() => [{ t: 'card.archive', id }])) this.#offerUndo(`“${title}” archived`);
   }
 
   async #archiveColumn(id: string): Promise<void> {
@@ -209,39 +246,35 @@ export class App implements BoardCommands {
     if (!await confirmArchive(`Archive the column “${name}”?`, text)) return;
     const col = this.#session.state?.cols[id];
     if (!col || col.archived) return;
-    if (await this.#change(() => [{ t: 'col.archive', id }])) this.#offerUndo(`Column “${name}” archived, with its cards`, id, undoArchiveColumn(id));
+    if (await this.#change(() => [{ t: 'col.archive', id }])) this.#offerUndo(`Column “${name}” archived, with its cards`);
   }
 
   #moveCard(id: string, make: Change): Promise<void> {
-    return this.#move(id, make, undoMoveCard, (state) => {
+    return this.#move(make, (state) => {
       const { title, col } = state.cards[id]!;
       return `“${title}” moved to ${state.cols[col]!.name}, position ${indexInColumn(state, id) + 1} of ${cardsIn(state, col).length}`;
     });
   }
 
   #moveColumn(id: string, make: Change): Promise<void> {
-    return this.#move(id, make, undoMoveColumn, (state) => {
+    return this.#move(make, (state) => {
       const columns = columnsOf(state);
       return `Column “${state.cols[id]!.name}” moved, position ${columns.findIndex((col) => col.id === id) + 1} of ${columns.length}`;
     });
   }
 
-  async #move(id: string, make: Change, undo: typeof undoMoveCard, say: (state: BoardState) => string): Promise<void> {
-    let before: BoardState | null = null;
+  async #move(make: Change, say: (state: BoardState) => string): Promise<void> {
+    let moved = false;
     await this.#change((state) => {
       const ops = make(state);
-      if (ops.length) before = state;
+      moved = ops.length > 0;
       return ops;
-    }, (state) => {
-      if (!before) return null;
-      this.#undo = { id, run: undo(before, state, id) };
-      return say(state);
-    });
+    }, (state) => (moved ? say(state) : null));
   }
 
-  #offerUndo(text: string, id: string, run: Undo): void {
-    this.#undo = { id, run };
-    this.#messages.show(text, { label: 'Undo', run: () => this.undo() });
+  #offerUndo(text: string, before?: () => void): void {
+    const only = this.#session.seq;
+    this.#messages.show(text, { label: 'Undo', run: () => void this.#step('undo', { only, focus: true, onDone: before }) });
   }
 
   #closed(drafts: Drafts, gone: boolean): void {
@@ -253,7 +286,7 @@ export class App implements BoardCommands {
     const card = this.#session.state?.cards[drafts.card];
     // Those of an archived card stay with it, too.
     const words = card ? drafts.all().map(([, { text }]) => text) : takeLost(drafts, undefined);
-    const text = `This card was ${card ? 'archived' : 'deleted'} in another tab`;
+    const text = `This card was ${card ? 'archived' : 'deleted'}${this.#stepping ? '' : ' in another tab'}`;
     if (words.length) this.#keep(`${text}, before this was saved:`, words);
     else this.#messages.show(`${text}.`);
   }
@@ -299,9 +332,12 @@ export class App implements BoardCommands {
     document.title = `${state.name} · Pocket Kanban`;
     this.#boardName.textContent = state.name;
     this.#heading.hidden = false;
+    this.#tools.hidden = false;
+    this.#steps.update(this.#session.can);
+    this.#history?.buttons.update(this.#session.can);
+    this.#history?.update(state);
     if (this.#view?.board !== state.id) {
       this.#tidyDrafts();
-      this.#undo = null;
       this.#messages.clear();
       this.#view?.destroy();
       this.#view = new BoardView(state.id, this);
@@ -313,7 +349,7 @@ export class App implements BoardCommands {
     const { drafts } = this.#panel;
     const card = drafts.board === state.id ? state.cards[drafts.card] : undefined;
     const lost = card ? takeLost(drafts, card) : [];
-    if (lost.length) this.#keep('What this belonged to was removed in another tab:', lost);
+    if (lost.length) this.#keep(`What this belonged to was removed${this.#stepping ? '' : ' in another tab'}:`, lost);
   }
 
   #catchUp(): void {
@@ -328,6 +364,7 @@ export class App implements BoardCommands {
   async #open(id: string): Promise<void> {
     // Saves the title being edited, if any, while its board is still the open one.
     this.#panel?.close();
+    this.#history?.dialog.close();
     if (isTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
     await this.#session.open(id);
     // Not a new step in the history: Back leaves the board instead of going through all those opened.
@@ -349,12 +386,13 @@ export class App implements BoardCommands {
 
   #welcome(): void {
     this.#panel?.close();
-    this.#undo = null;
+    this.#history?.dialog.close();
     this.#view?.destroy();
     this.#view = null;
     document.title = 'Pocket Kanban';
     history.replaceState(null, '', location.pathname + location.search);
     this.#heading.hidden = true;
+    this.#tools.hidden = true;
     this.#content.replaceChildren(el('main', { class: 'welcome' },
       el('h1', { text: 'Your board, in your pocket' }),
       el('p', { text: 'Cards and columns stay in this browser, on this computer. No account needed.' }),

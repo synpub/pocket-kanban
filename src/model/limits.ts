@@ -19,6 +19,8 @@ export const LIMITS = {
   /** In each checklist. */
   checks: 100,
   comments: 500,
+  /** In each card, those that can still come back. */
+  deletedComments: 500,
   files: 50,
   mentions: 20,
 } as const;

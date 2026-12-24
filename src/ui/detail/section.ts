@@ -15,6 +15,8 @@ export interface CardContext {
   /** Only for screen readers. */
   say(text: string): void;
   show(text: string, action?: ToastAction): void;
+  /** Says what has just been done, with a button to undo it. `before` runs when it is undone, before the card shows it. */
+  offerUndo(text: string, before?: () => void): void;
   /** Shows words of the user that have no place any more, until the user closes the message. */
   keep(why: string, words: readonly string[]): void;
 }

@@ -3,7 +3,8 @@ import { addCheck, nudgeCheck, removeCheck, removeChecklist } from '../../board/
 import { FIELD } from '../../board/drafts';
 import { cleanLine } from '../../board/text';
 import { LIMITS } from '../../model/limits';
-import type { Check, Checklist } from '../../model/types';
+import type { Op } from '../../model/schema';
+import type { BoardState, Check, Checklist } from '../../model/types';
 import { confirmAction } from '../dialogs';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
@@ -164,12 +165,10 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     if (!removed) for (const [field, draft] of kept) if (draft) drafts.set(field, draft);
   }
 
-  async #removeWithUndo(make: (state: Parameters<typeof removeCheck>[0]) => ReturnType<typeof removeCheck>, text: string, onUndo?: () => void): Promise<boolean> {
-    const card = this.#card;
-    let undo: ReturnType<typeof removeCheck> = null;
-    const saved = await card.change((state) => { undo = make(state); return undo?.ops ?? []; });
-    const ops = (undo as ReturnType<typeof removeCheck>)?.undo;
-    if (saved && ops) card.show(text, { label: 'Undo', run: () => { onUndo?.(); void card.change(() => ops); } });
+  async #removeWithUndo(make: (state: BoardState) => readonly Op[], text: string, onUndo?: () => void): Promise<boolean> {
+    let removed = false;
+    const saved = await this.#card.change((state) => { const ops = make(state); removed = ops.length > 0; return ops; });
+    if (saved && removed) this.#card.offerUndo(text, onUndo);
     return saved;
   }
 }

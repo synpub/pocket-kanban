@@ -78,6 +78,8 @@ export interface Card {
   /** Of all its checklists. */
   readonly checks: readonly Check[];
   readonly comments: readonly Comment[];
+  /** Kept so that they can come back with their author and time, which an op cannot tell. The last one deleted is the last. */
+  readonly deletedComments: readonly Comment[];
   readonly files: readonly FileRef[];
   readonly archived: boolean;
   readonly createdAt: number;

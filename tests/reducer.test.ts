@@ -56,7 +56,7 @@ describe('cards', () => {
     const state = run(sample(), [{ t: 'card.add', id: id('new'), col: id('done'), pos: 'a1', title: 'New' }], ctx({ author: 'tg:7', at: 42 }));
     expect(cardOf(state, 'new')).toEqual({
       id: id('new'), col: id('done'), pos: 'a1', title: 'New', desc: '', due: null, labels: [], people: [],
-      checklists: [], checks: [], comments: [], files: [], archived: false, createdAt: 42, createdBy: 'tg:7',
+      checklists: [], checks: [], comments: [], deletedComments: [], files: [], archived: false, createdAt: 42, createdBy: 'tg:7',
     });
   });
   it('keep changes made to different fields', () => {
@@ -194,5 +194,30 @@ describe('labels and people', () => {
     expect(rejection(state, { t: 'person.merge', from: id('anna'), to: id('anna') })).toBe('not-allowed');
     // Otherwise a member could take over the comments of another.
     expect(rejection(state, { t: 'person.merge', from: 'tg:2', to: 'tg:1' })).toBe('not-allowed');
+  });
+});
+
+describe('deleted comments', () => {
+  const removed = () => run(sample(), [{ t: 'comment.remove', card: id('card'), id: id('note') }]);
+  const comments = (state: BoardState) => state.cards[id('card')]!.comments;
+  it('come back with their author and time, in their place', () => {
+    const first = comments(sample())[0]!;
+    const state = run(removed(), [{ t: 'comment.add', card: id('card'), id: id('later'), text: 'Later' }], ctx({ at: 2000 }));
+    const back = run(state, [{ t: 'comment.restore', card: id('card'), id: id('note') }], ctx({ author: 'tg:9', at: 9000 }));
+    expect(comments(back).map((comment) => comment.id)).toEqual([id('note'), id('later')]);
+    expect(comments(back)[0]).toEqual(first);
+    expect(back.cards[id('card')]!.deletedComments).toEqual([]);
+  });
+  it('cannot come back twice, nor give their ID to another', () => {
+    expect(rejection(sample(), { t: 'comment.restore', card: id('card'), id: id('note') })).toBe('duplicate');
+    expect(rejection(sample(), { t: 'comment.restore', card: id('card'), id: id('gone') })).toBe('missing');
+    expect(rejection(removed(), { t: 'comment.add', card: id('card'), id: id('note'), text: 'x' })).toBe('duplicate');
+  });
+  it('are kept up to a limit', () => {
+    const state = Array.from({ length: 501 }, (_, n) => id(`c${n}x`)).reduce((now, note) => run(now, [
+      { t: 'comment.add', card: id('card'), id: note, text: 'x' }, { t: 'comment.remove', card: id('card'), id: note }]), sample());
+    const { deletedComments } = state.cards[id('card')]!;
+    expect(deletedComments).toHaveLength(500);
+    expect(deletedComments[0]!.id).toBe(id('c1x'));
   });
 });

@@ -120,3 +120,6 @@ export async function archiveColumn(page: Page, name: string): Promise<void> {
   await chooseInMenu(page, `Column menu: ${name}`, 'Archive column');
   await answer(page, 'Archive');
 }
+
+/** The button of the message, not the one at the top. */
+export const undoInMessage = (page: Page): Locator => page.getByRole('region', { name: 'Messages' }).getByRole('button', { name: 'Undo' });

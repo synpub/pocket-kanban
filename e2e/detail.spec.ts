@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { addCards, addChecklist, answer, card, chooseInMenu, column, createBoard, expect, expectCards, expectChecks, openCard, panel, part, paste, reopen, test } from './fixtures';
+import { addCards, addChecklist, answer, card, chooseInMenu, column, createBoard, expect, expectCards, expectChecks, openCard, panel, part, paste, reopen, test, undoInMessage } from './fixtures';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const chooser = (page: Page) => panel(page).locator('input[type=file]');
@@ -138,7 +138,7 @@ test('adds, ticks, renames, moves, removes and restores checklist items', async 
   await answer(page, 'Remove');
   await expectChecks(page, 'Plan', 'a last');
   await expect(list.getByRole('textbox', { name: 'Add an item' })).toBeFocused();
-  await panel(page).getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expectChecks(page, 'Plan', 'a b last');
   await expect(list.getByRole('checkbox', { name: 'b', exact: true })).toBeChecked();
   await expect(card(page, 'one').locator('.badge.checks')).toHaveText('1/3');
@@ -171,7 +171,7 @@ test('has more checklists, each with its own name and items', async ({ page }) =
   await answer(page, 'Remove');
   await expect(part(page, 'Preparation')).toHaveCount(0);
   await expectChecks(page, 'After', 'b');
-  await panel(page).getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expectChecks(page, 'Preparation', 'a x');
 });
 
@@ -460,7 +460,7 @@ test('archives from the panel, with Undo', async ({ page }) => {
   await answer(page, 'Archive');
   await expect(panel(page)).toHaveCount(0);
   await expect(card(page, 'one')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expectCards(page, 'To do', 'one');
 });
 

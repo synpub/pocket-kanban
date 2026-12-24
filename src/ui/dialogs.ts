@@ -85,7 +85,8 @@ const SHORTCUTS: readonly (readonly [string, string])[] = [
   ['F2', 'Edit the title of the card'],
   ['N', 'Add a card to this column'],
   ['Delete', 'Archive the card'],
-  ['Ctrl + Z, ⌘Z', 'Undo the last move or archive'],
+  ['Ctrl + Z, ⌘Z', 'Undo the last action'],
+  ['Ctrl + Shift + Z, ⌘⇧Z', 'Redo what was undone'],
 ];
 
 export function showShortcuts(): void {

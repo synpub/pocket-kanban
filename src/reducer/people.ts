@@ -1,5 +1,5 @@
 import { LIMITS } from '../model/limits';
-import type { BoardState, Card } from '../model/types';
+import type { BoardState, Card, Comment } from '../model/types';
 import { mapCards, size, without, type Handlers } from './common';
 
 /**
@@ -13,9 +13,10 @@ function replacePerson(card: Card, from: string, to: string | null): Card {
   const swap = (ids: readonly string[]): readonly string[] =>
     (ids.includes(from) ? [...new Set(ids.flatMap((id) => (id === from ? to ?? [] : id)))] : ids);
   const people = swap(card.people);
-  const mentions = card.comments.some((comment) => comment.mentions.includes(from));
+  const mentions = [...card.comments, ...card.deletedComments].some((comment) => comment.mentions.includes(from));
   if (people === card.people && !mentions) return card;
-  return { ...card, people, comments: card.comments.map((comment) => ({ ...comment, mentions: swap(comment.mentions) })) };
+  const inComments = (comments: readonly Comment[]): readonly Comment[] => comments.map((comment) => ({ ...comment, mentions: swap(comment.mentions) }));
+  return { ...card, people, comments: inComments(card.comments), deletedComments: inComments(card.deletedComments) };
 }
 
 export const peopleHandlers: Handlers<

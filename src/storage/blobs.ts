@@ -27,15 +27,24 @@ export async function readBlob(sha: string): Promise<Blob | null> {
   return (await (await db()).get('blobs', sha)) ?? null;
 }
 
-export async function sweepBlobs(tx: FullTx): Promise<void> {
+/** How long the content of a file is kept after it was removed, so that it can come back. */
+export const KEPT_FOR = 30 * 24 * 60 * 60_000;
+
+/** The log knows when a content was last added or removed, by any board. */
+async function isRecent(tx: FullTx, sha: string, now: number): Promise<boolean> {
+  const entries = await tx.objectStore('ops').index('sha').getAll(sha);
+  return entries.some(({ at }) => now - at < KEPT_FOR);
+}
+
+export async function sweepBlobs(tx: FullTx, now = Date.now()): Promise<void> {
   const blobs = tx.objectStore('blobs');
   const [saved, shas] = await Promise.all([tx.objectStore('states').getAll(), blobs.getAllKeys()]);
   const used = new Set(saved.flatMap(({ state }) => Object.values(state.cards).flatMap((card) => card.files.map((file) => file.sha))));
-  await Promise.all(shas.filter((sha) => !used.has(sha)).map((sha) => blobs.delete(sha)));
+  await Promise.all(shas.filter((sha) => !used.has(sha)).map(async (sha) => { if (!await isRecent(tx, sha, now)) await blobs.delete(sha); }));
 }
 
-/** Deletes the content of files that no card has any more. */
-export const collectBlobs = (): Promise<void> => write(ALL_STORES, sweepBlobs);
+/** Deletes the content of the files that no card has had for a while. */
+export const collectBlobs = (now = Date.now()): Promise<void> => write(ALL_STORES, (tx) => sweepBlobs(tx, now));
 
 /** Asks Chrome not to delete the boards when the disk is nearly full. */
 export async function requestPersistence(): Promise<boolean> {

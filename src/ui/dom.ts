@@ -54,6 +54,16 @@ export const isTyping = (target: EventTarget | null): boolean =>
   || target instanceof HTMLTextAreaElement
   || (target instanceof HTMLElement && target.isContentEditable);
 
+/** Closes a dialog with a click outside of it. Selecting text and letting go outside must not close it. */
+export function closeFromOutside(dialog: HTMLDialogElement, close: () => void): void {
+  let pressedOutside = false;
+  dialog.addEventListener('pointerdown', (event) => { pressedOutside = event.target === dialog; });
+  dialog.addEventListener('click', (event) => {
+    // The second click of a double one on what opened it is not for this.
+    if (pressedOutside && event.target === dialog && event.detail < 2) close();
+  });
+}
+
 let pressing = false;
 addEventListener('pointerdown', () => { pressing = true; }, true);
 for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, () => { pressing = false; }, true);

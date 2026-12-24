@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { addCards, answer, archiveColumn, card, chooseInMenu, column, createBoard, expect, expectCards, expectColumns, test } from './fixtures';
+import { addCards, answer, archiveColumn, card, chooseInMenu, column, createBoard, expect, expectCards, expectColumns, test, undoInMessage } from './fixtures';
 
 test('creates a board, and finds it again after a reload', async ({ page }) => {
   await createBoard(page);
@@ -113,11 +113,11 @@ test('gives the focus to what Undo brings back', async ({ page }) => {
   await card(page, 'one').focus();
   await page.keyboard.press('Delete');
   await answer(page, 'Archive');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expect(card(page, 'one')).toBeFocused();
   for (const name of ['To do', 'Doing', 'Done']) await archiveColumn(page, name);
   await expect(page.getByRole('button', { name: 'Add a column' })).toBeFocused();
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expect(page.locator('.column-name', { hasText: 'Done' })).toBeFocused();
 });
 
@@ -169,7 +169,7 @@ test('changes columns from their menu', async ({ page }) => {
   await expect(column(page, 'In progress')).toHaveClass(/done/);
   await archiveColumn(page, 'In progress');
   await expectColumns(page, 'To do', 'Done');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expectColumns(page, 'In progress', 'To do', 'Done');
   await expectCards(page, 'In progress', 'one');
   await page.getByRole('button', { name: 'Add a column' }).click();

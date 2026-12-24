@@ -132,7 +132,8 @@ export class Comments implements Section {
       return opened;
     };
     const remove = async (): Promise<void> => {
-      if (await confirmAction('Delete this comment?', 'This cannot be undone.', 'Delete')) await card.change(() => [{ t: 'comment.remove', card: card.id, id }]);
+      if (!await confirmAction('Delete this comment?', 'It will be removed from the card.', 'Delete')) return;
+      if (await card.change(() => [{ t: 'comment.remove', card: card.id, id }])) card.offerUndo('Comment deleted');
     };
     return {
       destroy: drop,

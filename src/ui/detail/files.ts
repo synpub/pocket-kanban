@@ -98,7 +98,8 @@ export class Files implements Section {
       preview.replaceWith(button);
     };
     const remove = async (): Promise<void> => {
-      if (await confirmAction(`Remove “${name}”?`, 'This cannot be undone.', 'Remove')) await card.change(() => [{ t: 'file.remove', card: card.id, id }]);
+      if (!await confirmAction(`Remove “${name}”?`, 'You can undo this for 30 days. Then its content is deleted.', 'Remove')) return;
+      if (await card.change(() => [{ t: 'file.remove', card: card.id, id }])) card.offerUndo(`“${name}” removed`);
     };
     const report = (error: unknown): void => card.show(messageFor(error));
     if (isPreviewable(mime)) showPreview().catch(report);

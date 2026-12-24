@@ -1,3 +1,7 @@
+import type { LoggedOp } from '../history/entry';
+import { cardOf } from '../history/names';
+import type { SavedState } from './db';
+
 type Data = Readonly<Record<string, unknown>>;
 interface OldState { readonly cards: Readonly<Record<string, Data>> }
 
@@ -20,4 +24,20 @@ export function splitChecklist<T extends { readonly state: unknown }>(saved: T):
 export function nameChecklist<T extends { readonly op: unknown }>(logged: T): T {
   const op = logged.op as Data;
   return op.t === 'check.add' && !op.list ? { ...logged, op: { ...op, list: op.card } } : logged;
+}
+
+/** Version 3: comments can come back, and there is something to undo. */
+export function keepDeletedComments(saved: SavedState): SavedState {
+  const cards = Object.entries(saved.state.cards).map(([id, card]) => [id, { ...card, deletedComments: [] }] as const);
+  return { ...saved, undo: null, redo: null, state: { ...saved.state, cards: Object.fromEntries(cards) } };
+}
+
+/** What was done before is in the history of its card, but it cannot be undone: nobody wrote down how things were. */
+export function withHistory(logged: LoggedOp): LoggedOp {
+  const { op, board, seq } = logged;
+  const card = op && cardOf(op);
+  return {
+    ...logged, undo: [], names: {}, kind: 'do', prev: null, quiet: false, cards: card ? [[board, card, seq]] : [],
+    ...(op?.t === 'file.add' ? { sha: op.sha } : {}),
+  };
 }

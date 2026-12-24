@@ -103,7 +103,7 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 | --- | --- |
 | **Board** | `id`, `name`, `notify` (see 6.8) |
 | **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
-| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
+| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
 | **Person** | `id`, `name` |
 | **Checklist** | `id`, `name`, `pos` |
@@ -135,6 +135,7 @@ Limits are part of the protocol: an op that exceeds them is invalid. Lengths are
 | Per card: labels / assignees / checklists / comments / files | 20 / 20 / 20 / 500 / 50 |
 | Per checklist: items | 100 |
 | Per comment: mentions | 20 |
+| Per card: deleted comments that can come back | the last 500 |
 
 Archived cards and columns count toward the limits.
 
@@ -169,7 +170,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `check.remove` | `card`, `id` |
 | `comment.add` | `card`, `id`, `text`, `mentions?` |
 | `comment.set` | `card`, `id`, `text`, `mentions?` |
-| `comment.remove` | `card`, `id` |
+| `comment.remove`, `comment.restore` | `card`, `id` |
 | `file.add` | `card`, `id`, `name`, `mime`, `size`, `sha` |
 | `file.remove` | `card`, `id` |
 
@@ -181,7 +182,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **C-23** `purge` deletes for good and is valid only on an archived item. Purging a column purges the cards in it. Purged IDs are remembered, and cannot be used again.
 - **C-24** Removing a label or a person removes it from every card.
 - **C-25** `person.merge` replaces `from` with `to` everywhere, in earlier and later ops alike. Renaming or removing `from` after the merge is invalid, so that it cannot affect `to`. `from` must be a local person: a Telegram member cannot be merged into anyone, or another member could take over their comments.
-- **C-26** `comment.set` is valid only when its author wrote the comment. Anyone may remove a comment.
+- **C-26** `comment.set` is valid only when its author wrote the comment. Anyone may remove a comment, or restore it. The state keeps the comments removed from a card, so that `comment.restore` brings one back with its author and time: the op cannot carry them (C-27).
 - **C-27** The author and the time of an op come from the context, never from the op itself.
 
 ## 4. Storage
@@ -193,7 +194,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `boards` | Board list, last opened, sync status |
 | `states` | Current state of each board |
 | `ops` | Op log of each board |
-| `blobs` | Attachment content, by SHA-256 |
+| `blobs` | Attachment content, by SHA-256 (C-38) |
 | `outbox` (F2) | Batches not confirmed yet |
 | `sync` (F2) | Group ID, last message read, snapshot base |
 | Session (F2) | A separate database managed by mtcute |
@@ -201,7 +202,8 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **C-37** Texts not saved yet are kept in `localStorage`, which writes at once even while the page is closing. Each tab has its own; when a tab is closed, reloaded or crashes, another tab, or the next one, takes them over.
 - **C-31** An op and the state it produces MUST be written in the same transaction.
 - **C-32** Boards open in several tabs MUST stay aligned, through `BroadcastChannel`. A board is read, changed and written within one IndexedDB transaction, which Chrome serializes across tabs.
-- **C-33** On local boards the log MAY be trimmed to the last 1,000 ops.
+- **C-33** The log is kept whole. The exception is `purge`: what the log says about the purged items is erased, on this computer, and only the purge itself is left, without names. With each op, the client also saves what depends on the state it found: the ops that take it back, and the names of what it was about. They are not part of the protocol.
+- **C-38** The content of a file is kept while a card has the file, and for 30 days after it was last removed. After that, the history still names the file, but undoing its removal is refused. Purging a card or deleting a board erases its files at once, unless another card uses them.
 - **C-34** The extension MUST request persistent storage, and tell the user when a write fails for lack of space. No change may be lost silently.
 - **C-35** The database has a version number and forward migrations, each with a test.
 - **C-36** Preferences (the settings in 5.9, last column used) are stored in `chrome.storage.local`.
@@ -276,15 +278,12 @@ Every change is already recorded as an op (C-1), and the ops of one action share
 - **F1-60** The user can read the history of a board, newest first: what was done, on which card or column, when and, on shared boards, by whom.
 - **F1-61** Every action on a board can be undone and redone, one step at a time, with Ctrl+Z and Ctrl+Shift+Z (⌘ on a Mac) and with buttons.
 - **F1-62** Undoing and redoing MUST add new ops that bring back the previous values. The log is never rewritten: other tabs, and in phase 2 other members, only ever see new ops.
-- **F1-63** Undoing an action MUST NOT overwrite a later change by someone else to the same field: the user is told instead.
+- **F1-63** Undoing an action MUST NOT overwrite a later change by someone else to the same field: the user is told instead, and the next undo goes on to the action before it.
 - **F1-64** A new action after some undos clears what could be redone.
+- **F1-66** Undo and redo still work after closing and reopening the board, and in all its tabs. A message always says what was undone.
+- **F1-67** What cannot be undone: creating the board, deleting it, and merging people, and **Delete forever**. Undo passes over what was about items deleted forever. Undoing the creation of a card or a column puts it in the archive, since other changes may have been made to it. A file that comes back goes to the end of the list, and a comment whose edit is undone still says that it was edited.
+- **F1-68** A text saves itself while it is written (F1-25): the saves of the same text made one after the other, less than 5 minutes apart, are one action in the history and for undo.
 - **F1-65** At the bottom of the card's detail, a timeline lists everything that happened to that card, newest first: creation, moves between columns, and every change to its fields, checklists, files and comments, each with its time and author. On a local board the author is "You". Changes to a text say that it changed, and show the two versions on request. It loads the older entries a few at a time.
-
-To decide before starting this step, one at a time:
-
-- How much history to keep. Today it is the last 1,000 ops (C-33); keeping it all takes more space, mainly for the files that were removed.
-- What undoing does for **Delete forever** (C-23) and for deleted comments, which today cannot come back with their original author and time.
-- Whether undo works after closing and reopening the board.
 
 ### 5.9 Settings
 

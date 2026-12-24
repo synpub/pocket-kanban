@@ -8,7 +8,7 @@ import { emptyState } from '../src/model/state';
 import type { BoardState } from '../src/model/types';
 import { apply } from '../src/reducer';
 import { collectBlobs, prepareFile, readBlob, requestPersistence } from '../src/storage/blobs';
-import { commit, createBoard, deleteBoard, KEPT_OPS, listBoards, loadBoard, openBoard } from '../src/storage/boards';
+import { commit, createBoard, deleteBoard, listBoards, loadBoard, openBoard } from '../src/storage/boards';
 import { watchBoards, type BoardEvent } from '../src/storage/channel';
 import { db, MIGRATIONS, openDatabase } from '../src/storage/db';
 
@@ -90,15 +90,11 @@ describe('commit', () => {
     expect(Object.values(after.cards).map((c) => c.title).toSorted()).toEqual(Array.from({ length: 40 }, (_, n) => `Card ${n}`).toSorted());
     expect(seq).toBe(44);
   });
-  it('keeps only the latest ops, without touching other boards', async () => {
-    const other = (await createBoard('Other')).state;
+  it('keeps the whole log', async () => {
     const { state } = await createBoard('Work');
-    const rename = Array.from({ length: KEPT_OPS + 10 }, (_, n): Op => ({ t: 'board.set', name: `N${n}` }));
-    const { seq } = await commit(state.id, rename);
-    const log = await logOf(state.id);
-    expect(log).toHaveLength(KEPT_OPS);
-    expect(log.at(-1)!.seq).toBe(seq);
-    expect(await logOf(other.id)).toHaveLength(4);
+    const { seq } = await commit(state.id, Array.from({ length: 1500 }, (_, n): Op => ({ t: 'board.set', name: `N${n}` })));
+    expect(seq).toBe(1504);
+    expect(await logOf(state.id)).toHaveLength(1504);
   });
   it('says when the disk is full, and keeps what was there', async () => {
     const { state } = await createBoard('Work');
@@ -226,14 +222,17 @@ describe('database', () => {
     const op = { t: 'check.add', card, id: item.id, text: 'Step', pos: 'a3' };
     const entry = { board: 'one', batch: 'b', author: null, at: 1 };
     await old.put('ops', { ...entry, seq: 1, op } as never);
-    await old.put('ops', { ...entry, seq: 2, op: { t: 'board.set', name: 'X' } });
+    await old.put('ops', { ...entry, seq: 2, op: { t: 'board.set', name: 'X' } } as never);
     old.close();
     const upgraded = await openDatabase('checklists', () => undefined);
     expect((await upgraded.get('states', 'one'))!.state.cards[card]).toEqual({
-      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }],
+      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [],
     });
+    expect(await upgraded.get('states', 'one')).toMatchObject({ undo: null, redo: null });
     expect((await upgraded.get('states', 'two'))!.state.cards[card]).toMatchObject({ checklists: [], checks: [] });
     expect((await upgraded.getAll('ops')).map((logged) => logged.op)).toEqual([{ ...op, list: card }, { t: 'board.set', name: 'X' }]);
+    // It is in the history of its card, but it cannot be undone.
+    expect(await upgraded.getAllFromIndex('ops', 'card')).toMatchObject([{ seq: 1, undo: [], kind: 'do', cards: [['one', card, 1]] }]);
     upgraded.close();
   });
   it('leaves everything as it was if a migration fails', async () => {

@@ -1,5 +1,5 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { addChecklist, answer, card, expect, expectChecks, openCard, panel, part, reopen, test } from './fixtures';
+import { addChecklist, answer, card, expect, expectChecks, openCard, panel, part, reopen, test, undoInMessage } from './fixtures';
 
 const commentBox = (page: Page) => part(page, 'Comments').getByRole('textbox', { name: 'Write a comment' });
 const kept = (page: Page) => page.locator('.kept .toast');
@@ -113,7 +113,7 @@ test('undoing the removal of a checklist brings back the item not added yet', as
   await part(page, 'Plan').getByRole('textbox', { name: 'Add an item' }).fill('half');
   await part(page, 'Plan').getByRole('button', { name: 'Remove the checklist Plan' }).click();
   await answer(page, 'Remove');
-  await panel(page).getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expectChecks(page, 'Plan', 'step');
   await expect(part(page, 'Plan').getByRole('textbox', { name: 'Add an item' })).toHaveValue('half');
 });

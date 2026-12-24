@@ -67,6 +67,7 @@ const OPS = [
   op('comment.add', { card: id, id, text: comment, mentions: may(mentions) }),
   op('comment.set', { card: id, id, text: comment, mentions: may(mentions) }),
   op('comment.remove', { card: id, id }),
+  op('comment.restore', { card: id, id }),
   op('file.add', {
     card: id,
     id,

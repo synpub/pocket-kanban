@@ -26,7 +26,7 @@ function mentioned(state: BoardState, ids: readonly string[]): readonly string[]
 }
 
 export const detailHandlers: Handlers<
-  | 'list.add' | 'list.set' | 'list.remove' | 'check.add' | 'check.set' | 'check.remove' | 'comment.add' | 'comment.set' | 'comment.remove'
+  | 'list.add' | 'list.set' | 'list.remove' | 'check.add' | 'check.set' | 'check.remove' | 'comment.add' | 'comment.set' | 'comment.remove' | 'comment.restore'
   | 'file.add' | 'file.remove'
 > = {
   'list.add': (state, { t: _, card, ...list }) => updateList(state, card, 'checklists', (lists) => addItem(lists, list, LIMITS.checklists)),
@@ -51,6 +51,7 @@ export const detailHandlers: Handlers<
     const people = mentioned(state, mentions);
     if (typeof people === 'string') return people;
     const comment = { id, text, mentions: people, author, at, editedAt: null };
+    if (state.cards[card]?.deletedComments.some((other) => other.id === id)) return 'duplicate';
     return updateList(state, card, 'comments', (items) => addItem(items, comment, LIMITS.comments));
   },
   'comment.set': (state, { card, id, text, mentions }, { author, at }) =>
@@ -59,7 +60,25 @@ export const detailHandlers: Handlers<
       const people = mentions ? mentioned(state, mentions) : comment.mentions;
       return typeof people === 'string' ? people : { ...comment, text, mentions: people, editedAt: at };
     })),
-  'comment.remove': (state, { card, id }) => updateList(state, card, 'comments', (items) => removeItem(items, id)),
+  'comment.remove': (state, { card, id }) => updateCard(state, card, (now) => {
+    const comment = now.comments.find((other) => other.id === id);
+    if (!comment) return 'missing';
+    return {
+      ...now, comments: now.comments.filter((other) => other !== comment),
+      deletedComments: [...now.deletedComments, comment].slice(-LIMITS.deletedComments),
+    };
+  }),
+  'comment.restore': (state, { card, id }) => updateCard(state, card, (now) => {
+    if (now.comments.some((other) => other.id === id)) return 'duplicate';
+    const comment = now.deletedComments.find((other) => other.id === id);
+    if (!comment) return 'missing';
+    if (now.comments.length >= LIMITS.comments) return 'limit';
+    const next = now.comments.findIndex((other) => other.at > comment.at);
+    return {
+      ...now, comments: now.comments.toSpliced(next < 0 ? now.comments.length : next, 0, comment),
+      deletedComments: now.deletedComments.filter((other) => other !== comment),
+    };
+  }),
 
   'file.add': (state, { t: _, card, ...file }, { msg }) =>
     updateList(state, card, 'files', (items) => addItem(items, { ...file, msg }, LIMITS.files)),

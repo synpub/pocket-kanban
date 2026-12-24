@@ -3,7 +3,7 @@ import { FIELD, type Drafts } from '../../board/drafts';
 import { LIMITS } from '../../model/limits';
 import { columnsOf } from '../../model/select';
 import type { BoardState, Card } from '../../model/types';
-import { el } from '../dom';
+import { closeFromOutside, el } from '../dom';
 import { iconButton } from '../parts';
 import { Checklists } from './checklists';
 import { labelsSection, peopleSection } from './choices';
@@ -14,6 +14,7 @@ import { Due } from './due';
 import { Files } from './files';
 import type { CardContext, Section } from './section';
 import { TextField } from './text-field';
+import { Timeline } from './timeline';
 
 export interface PanelEvents {
   readonly onMove: (col: string) => void;
@@ -48,6 +49,7 @@ export class CardPanel {
     const files = new Files(context);
     this.#sections = [
       new Due(context), labelsSection(context), peopleSection(context), new Description(context), new Checklists(context), files, new Comments(context),
+      new Timeline(context),
     ];
     const close = iconButton('close', 'Close', () => this.close());
     const archive = iconButton('archive', 'Archive', () => events.onArchive());
@@ -100,13 +102,7 @@ export class CardPanel {
 
   #listen(files: Files, events: PanelEvents): void {
     const { dialog } = this;
-    let pressedOutside = false;
-    // Selecting text and letting go outside must not close it.
-    dialog.addEventListener('pointerdown', (event) => { pressedOutside = event.target === dialog; });
-    dialog.addEventListener('click', (event) => {
-      // The second click of a double one on the card that opened it is not for this.
-      if (pressedOutside && event.target === dialog && event.detail < 2) this.close();
-    });
+    closeFromOutside(dialog, () => this.close());
     dialog.addEventListener('cancel', (event) => { if (event.target === dialog) this.flush(); });
     dialog.addEventListener('close', (event) => {
       // A dialog opened on top of this one says so here too.

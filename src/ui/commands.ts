@@ -14,7 +14,6 @@ export interface BoardCommands {
   moveColumn(id: string, index: number): void;
   nudgeColumn(id: string, dx: number): void;
   archiveColumn(id: string): void;
-  undo(): void;
   /** Its column is gone while it was being typed. */
   showLostText(text: string): void;
 }

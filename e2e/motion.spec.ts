@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { addCards, answer, card, column, createBoard, expect, expectCards, openCard, panel, test } from './fixtures';
+import { addCards, answer, card, column, createBoard, expect, expectCards, openCard, panel, test, undoInMessage } from './fixtures';
 
 const numbers = (page: Page, col: string): Locator => column(page, col).locator('.card .number');
 
@@ -42,7 +42,7 @@ test('numbers the cards of each column from the top, always right', async ({ pag
   await page.keyboard.press('Delete');
   await answer(page, 'Archive');
   await expect(card(page, 'two').locator('.number')).toHaveText('1');
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await undoInMessage(page).click();
   await expect(card(page, 'two').locator('.number')).toHaveText('2');
 });
 
