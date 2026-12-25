@@ -102,7 +102,7 @@ export const hardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
 });
 
 export interface Action {
-  readonly name: string;
+  /** Also its name among the texts of the interface. */
   readonly icon: 'bold' | 'italic' | 'strike' | 'code' | 'heading' | 'bullets' | 'numbers' | 'quote' | 'codeBlock';
   /** For prosemirror-keymap. */
   readonly key: string;
@@ -110,23 +110,23 @@ export interface Action {
   readonly isOn: (state: EditorState) => boolean;
 }
 
-function markAction(name: string, icon: Action['icon'], key: string, type: MarkType | undefined): Action {
+function markAction(icon: Action['icon'], key: string, type: MarkType | undefined): Action {
   const isOn = (state: EditorState): boolean => {
     const { from, to, empty, $from } = state.selection;
     return empty ? !!type!.isInSet(state.storedMarks ?? $from.marks()) : state.doc.rangeHasMark(from, to, type!);
   };
-  return { name, icon, key, run: toggleMark(type!), isOn };
+  return { icon, key, run: toggleMark(type!), isOn };
 }
 
 /** What the buttons do, in order. */
 export const ACTIONS: readonly Action[] = [
-  markAction('Bold', 'bold', 'Mod-b', marks.strong),
-  markAction('Italic', 'italic', 'Mod-i', marks.em),
-  markAction('Strikethrough', 'strike', 'Mod-Shift-x', marks.strike),
-  markAction('Code', 'code', 'Mod-e', marks.code),
-  { name: 'Heading', icon: 'heading', key: 'Mod-Alt-2', run: toggleBlock(nodes.heading, { level: 2 }), isOn: (state) => isIn(nodes.heading, state) },
-  { name: 'Bulleted list', icon: 'bullets', key: 'Mod-Shift-8', run: toggleList(nodes.bullet_list), isOn: (state) => around(state, nodes.bullet_list, nodes.ordered_list)?.node.type === nodes.bullet_list },
-  { name: 'Numbered list', icon: 'numbers', key: 'Mod-Shift-7', run: toggleList(nodes.ordered_list), isOn: (state) => around(state, nodes.bullet_list, nodes.ordered_list)?.node.type === nodes.ordered_list },
-  { name: 'Quote', icon: 'quote', key: 'Mod-Shift-9', run: toggleQuote, isOn: (state) => around(state, nodes.blockquote) !== null },
-  { name: 'Code block', icon: 'codeBlock', key: 'Mod-Alt-c', run: toggleBlock(nodes.code_block), isOn: (state) => isIn(nodes.code_block, state) },
+  markAction('bold', 'Mod-b', marks.strong),
+  markAction('italic', 'Mod-i', marks.em),
+  markAction('strike', 'Mod-Shift-x', marks.strike),
+  markAction('code', 'Mod-e', marks.code),
+  { icon: 'heading', key: 'Mod-Alt-2', run: toggleBlock(nodes.heading, { level: 2 }), isOn: (state) => isIn(nodes.heading, state) },
+  { icon: 'bullets', key: 'Mod-Shift-8', run: toggleList(nodes.bullet_list), isOn: (state) => around(state, nodes.bullet_list, nodes.ordered_list)?.node.type === nodes.bullet_list },
+  { icon: 'numbers', key: 'Mod-Shift-7', run: toggleList(nodes.ordered_list), isOn: (state) => around(state, nodes.bullet_list, nodes.ordered_list)?.node.type === nodes.ordered_list },
+  { icon: 'quote', key: 'Mod-Shift-9', run: toggleQuote, isOn: (state) => around(state, nodes.blockquote) !== null },
+  { icon: 'codeBlock', key: 'Mod-Alt-c', run: toggleBlock(nodes.code_block), isOn: (state) => isIn(nodes.code_block, state) },
 ];

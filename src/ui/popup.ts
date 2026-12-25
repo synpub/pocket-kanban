@@ -5,6 +5,7 @@ import { openLastBoard } from '../capture/open-board';
 import { NO_PAGE, pageOf, webAddress, type Page } from '../capture/page';
 import { lastPlace, type CardPlace } from '../capture/place';
 import { messageFor } from '../errors';
+import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import { columnsOf } from '../model/select';
 import { listBoards, loadBoard } from '../storage/boards';
@@ -34,13 +35,14 @@ export class Popup {
   readonly #link = el('input', { attrs: { type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', placeholder: 'https://' }, on: { input: () => this.#link.setCustomValidity('') } });
   readonly #board = el('select', { on: { change: () => void this.#try(() => this.#showColumns()) } });
   readonly #column = el('select');
-  readonly #add = el('button', { class: 'button primary', text: 'Add card', attrs: { type: 'submit' } });
+  readonly #add = el('button', { class: 'button primary', text: t.popup.add, attrs: { type: 'submit' } });
   readonly #message = el('p', { class: 'popup-message', attrs: { role: 'alert' } });
   #saving = false;
 
   constructor(root: Element, close: () => void) {
     this.#root = root;
     this.#close = close;
+    document.title = t.popup.page;
     applyAppearance(settings());
     watchSettings((next) => applyAppearance(next));
   }
@@ -58,14 +60,14 @@ export class Popup {
   }
 
   #draw(hasBoards: boolean): void {
-    const open = textButton(hasBoards ? 'Open board' : 'Create a board', () => void this.#try(async () => {
+    const open = textButton(hasBoards ? t.popup.openBoard : t.popup.createBoard, () => void this.#try(async () => {
       await openLastBoard();
       this.#close();
     }), hasBoards ? 'quiet' : 'primary');
-    const head = el('header', { class: 'popup-head' }, el('span', { class: 'brand' }, icon('logo')), el('h1', { text: hasBoards ? 'New card' : 'Pocket Kanban' }), ...(hasBoards ? [open] : []));
+    const head = el('header', { class: 'popup-head' }, el('span', { class: 'brand' }, icon('logo')), el('h1', { text: hasBoards ? t.popup.title : 'Pocket Kanban' }), ...(hasBoards ? [open] : []));
     const form = el('form', { attrs: { novalidate: true }, on: { submit: (event) => { event.preventDefault(); void this.#save(); } } },
-      field('Title', this.#title), field('Link', this.#link), el('div', { class: 'popup-place' }, field('Board', this.#board), field('Column', this.#column)), this.#message, this.#add);
-    this.#root.replaceChildren(head, hasBoards ? form : el('div', { class: 'popup-empty' }, el('p', { text: 'Create your first board, then add cards to it from any page.' }), open));
+      field(t.popup.cardTitle, this.#title), field(t.popup.link, this.#link), el('div', { class: 'popup-place' }, field(t.popup.board, this.#board), field(t.popup.column, this.#column)), this.#message, this.#add);
+    this.#root.replaceChildren(head, hasBoards ? form : el('div', { class: 'popup-empty' }, el('p', { text: t.popup.noBoards }), open));
     if (!hasBoards) return open.focus();
     this.#title.focus();
     this.#title.select();
@@ -76,15 +78,15 @@ export class Popup {
     this.#column.replaceChildren(...columns.map(({ id, name }) => el('option', { text: name, attrs: { value: id } })));
     if (columns.some(({ id }) => id === place?.col)) this.#column.value = place!.col;
     this.#add.disabled = !columns.length;
-    this.#message.textContent = columns.length ? '' : 'This board has no columns: open it and add one.';
+    this.#message.textContent = columns.length ? '' : t.popup.noColumns;
   }
 
   async #save(): Promise<void> {
     const title = cleanLine(this.#title.value);
     const written = this.#link.value.trim();
     const link = written ? webAddress(written) : '';
-    this.#title.setCustomValidity(title ? '' : 'Write a title.');
-    this.#link.setCustomValidity(link === null ? 'This is not the address of a web page.' : '');
+    this.#title.setCustomValidity(title ? '' : t.popup.writeTitle);
+    this.#link.setCustomValidity(link === null ? t.popup.wrongLink : '');
     const wrong = [this.#title, this.#link].find((input) => !input.checkValidity());
     if (wrong) return void wrong.reportValidity();
     if (this.#saving || this.#add.disabled) return;

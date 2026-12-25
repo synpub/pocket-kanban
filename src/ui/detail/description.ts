@@ -1,4 +1,5 @@
 import { FIELD } from '../../board/drafts';
+import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
 import type { BoardState, Card } from '../../model/types';
 import { afterPress, el } from '../dom';
@@ -6,7 +7,7 @@ import { markdown } from '../markdown';
 import { textButton } from '../parts';
 import { RichText } from '../rich/rich-text';
 import { SavedText } from './saved-text';
-import { sectionBox, tooLong, type CardContext, type Section } from './section';
+import { sectionBox, type CardContext, type Section } from './section';
 
 /** Shown as it is; a click turns it into an editor. */
 export class Description implements Section {
@@ -14,28 +15,28 @@ export class Description implements Section {
   readonly #editor: RichText;
   readonly #field: SavedText;
   readonly #editing: HTMLElement;
-  readonly #edit = textButton('Edit', () => this.#open(), 'small');
-  readonly #empty = el('button', { class: 'placeholder', text: 'Add a description…', attrs: { type: 'button' }, on: { click: () => this.#open() } });
+  readonly #edit = textButton(t.buttons.edit, () => this.#open(), 'small');
+  readonly #empty = el('button', { class: 'placeholder', text: t.detail.addDescription, attrs: { type: 'button' }, on: { click: () => this.#open() } });
   readonly #shown = el('div', { class: 'written', on: { click: (event) => this.#onClick(event) } });
   /** What is shown, to format it only when it changes. */
   #text: string | null = null;
 
   constructor(card: CardContext) {
     this.#editor = new RichText({
-      label: 'Description', placeholder: 'Write a description', maxLength: LIMITS.description,
+      label: t.detail.description, placeholder: t.detail.writeDescription, maxLength: LIMITS.description,
       onInput: () => this.#field.typed(),
       onLeave: () => {
         // Closing makes what is below move: not under a button being pressed, or it would miss the click.
         if (this.#field.leave()) afterPress(() => { if (!this.#editor.focused) this.#close(); });
       },
-      onTooLong: () => card.show(tooLong(LIMITS.description)),
+      onTooLong: () => card.show(t.tooLong(LIMITS.description)),
     });
     this.#field = new SavedText({
       input: this.#editor, drafts: card.drafts, field: FIELD.desc, clean: (text) => text.toWellFormed(),
       save: (desc) => card.change(() => [{ t: 'card.set', id: card.id, desc }]),
     });
     this.#editing = el('div', { class: 'editing', attrs: { hidden: true } }, this.#editor.element);
-    this.element = sectionBox('Description', [this.#edit], this.#shown, this.#empty, this.#editing);
+    this.element = sectionBox(t.detail.description, [this.#edit], this.#shown, this.#empty, this.#editing);
   }
 
   update(_: BoardState, { desc }: Card): void {

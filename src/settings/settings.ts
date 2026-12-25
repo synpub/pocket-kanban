@@ -1,7 +1,10 @@
 import * as v from 'valibot';
+import { LANGUAGES } from '../i18n/language';
 import { COLORS, LIMITS } from '../model/limits';
 import type { Color } from '../model/types';
 
+/** `chrome` follows the browser. */
+export const LANGUAGE_CHOICES = ['chrome', ...LANGUAGES] as const;
 export const THEMES = ['system', 'light', 'dark'] as const;
 export const DENSITIES = ['comfortable', 'compact'] as const;
 export const WIDTHS = ['narrow', 'normal', 'wide'] as const;
@@ -19,6 +22,7 @@ export interface NewColumn { readonly name: string; readonly done: boolean }
 
 /** The preferences of whoever uses this browser. They are not part of any board. */
 export interface Settings {
+  readonly language: (typeof LANGUAGE_CHOICES)[number];
   readonly theme: (typeof THEMES)[number];
   readonly color: Color;
   readonly density: (typeof DENSITIES)[number];
@@ -26,7 +30,8 @@ export interface Settings {
   readonly hidden: readonly CardPart[];
   readonly dates: DateFormat;
   readonly week: WeekStart;
-  readonly columns: readonly NewColumn[];
+  /** Null for the usual ones, whose names depend on the language. */
+  readonly columns: readonly NewColumn[] | null;
   readonly newCards: (typeof PLACES)[number];
   /** Before what can be undone. */
   readonly confirm: boolean;
@@ -34,9 +39,8 @@ export interface Settings {
 }
 
 export const INITIAL: Settings = {
-  theme: 'system', color: 'blue', density: 'comfortable', width: 'normal', hidden: [], dates: 'language', week: 'language',
-  columns: [{ name: 'To do', done: false }, { name: 'Doing', done: false }, { name: 'Done', done: true }],
-  newCards: 'bottom', confirm: true, animate: true,
+  language: 'chrome', theme: 'system', color: 'blue', density: 'comfortable', width: 'normal', hidden: [], dates: 'language', week: 'language',
+  columns: null, newCards: 'bottom', confirm: true, animate: true,
 };
 
 const NewColumns = v.pipe(
@@ -46,6 +50,7 @@ const NewColumns = v.pipe(
 
 /** Each one on its own: one that cannot be read, or that this version does not have, must not lose the others. */
 const SettingsSchema = v.object({
+  language: v.fallback(v.picklist(LANGUAGE_CHOICES), INITIAL.language),
   theme: v.fallback(v.picklist(THEMES), INITIAL.theme),
   color: v.fallback(v.picklist(COLORS), INITIAL.color),
   density: v.fallback(v.picklist(DENSITIES), INITIAL.density),
@@ -53,7 +58,7 @@ const SettingsSchema = v.object({
   hidden: v.fallback(v.array(v.picklist(CARD_PARTS)), []),
   dates: v.fallback(v.picklist(DATE_FORMATS), INITIAL.dates),
   week: v.fallback(v.picklist(WEEK_STARTS), INITIAL.week),
-  columns: v.fallback(NewColumns, [...INITIAL.columns]),
+  columns: v.fallback(v.nullable(NewColumns), null),
   newCards: v.fallback(v.picklist(PLACES), INITIAL.newCards),
   confirm: v.fallback(v.boolean(), INITIAL.confirm),
   animate: v.fallback(v.boolean(), INITIAL.animate),

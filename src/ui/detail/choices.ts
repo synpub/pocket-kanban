@@ -1,4 +1,5 @@
 import { addLabel, addPerson } from '../../board/details';
+import { t } from '../../i18n';
 import type { Op } from '../../model/schema';
 import type { BoardState, Card } from '../../model/types';
 import { el } from '../dom';
@@ -12,24 +13,24 @@ class ChoiceSection implements Section {
   readonly #chosen = el('div', { class: 'chosen' });
 
   constructor(
-    name: string, readonly picker: Picker,
+    readonly words: Readonly<Record<'title' | 'edit' | 'done' | 'none', string>>, readonly picker: Picker,
     readonly read: (state: BoardState, card: Card) => { readonly chosen: readonly HTMLElement[]; readonly choices: readonly Choice[] },
   ) {
     const show = (open: boolean): void => {
       picker.element.hidden = !open;
-      button.textContent = open ? 'Done' : 'Edit';
+      button.textContent = open ? t.buttons.done : t.buttons.edit;
       button.setAttribute('aria-expanded', String(open));
-      button.setAttribute('aria-label', `${open ? 'Done with' : 'Edit'} ${name.toLowerCase()}`);
+      button.setAttribute('aria-label', open ? words.done : words.edit);
       if (open) picker.focus();
     };
-    const button = textButton('Edit', () => show(button.getAttribute('aria-expanded') !== 'true'), 'small');
+    const button = textButton(t.buttons.edit, () => show(button.getAttribute('aria-expanded') !== 'true'), 'small');
     show(false);
-    this.element = sectionBox(name, [button], this.#chosen, picker.element);
+    this.element = sectionBox(words.title, [button], this.#chosen, picker.element);
   }
 
   update(state: BoardState, card: Card): void {
     const { chosen, choices } = this.read(state, card);
-    this.#chosen.replaceChildren(...(chosen.length ? chosen : [el('span', { class: 'none', text: 'None' })]));
+    this.#chosen.replaceChildren(...(chosen.length ? chosen : [el('span', { class: 'none', text: this.words.none })]));
     this.picker.update(choices);
   }
 }
@@ -38,11 +39,11 @@ const count = (state: BoardState, on: (card: Card) => boolean): number => Object
 
 async function removeWithUndo(card: CardContext, op: Op, name: string): Promise<boolean> {
   const removed = await card.change(() => [op]);
-  if (removed) card.offerUndo(`“${name}” deleted`);
+  if (removed) card.offerUndo(t.picker.deleted(name));
   return removed;
 }
 
-export const labelsSection = (card: CardContext): Section => new ChoiceSection('Labels', new Picker({
+export const labelsSection = (card: CardContext): Section => new ChoiceSection(t.labels, new Picker({
   noun: 'label',
   toggle: (label, on) => card.change(() => [{ t: 'card.label', id: card.id, label, on }]),
   add: (name, color) => card.change(() => addLabel(card.id, name, color)),
@@ -55,7 +56,7 @@ export const labelsSection = (card: CardContext): Section => new ChoiceSection('
   })),
 }));
 
-export const peopleSection = (card: CardContext): Section => new ChoiceSection('Assigned to', new Picker({
+export const peopleSection = (card: CardContext): Section => new ChoiceSection(t.people, new Picker({
   noun: 'person',
   toggle: (person, on) => card.change(() => [{ t: 'card.assign', id: card.id, person, on }]),
   add: (name) => card.change((state) => addPerson(state, card.id, name)),

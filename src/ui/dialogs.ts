@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { COLORS, LIMITS } from '../model/limits';
 import type { Color } from '../model/types';
 import { settings } from '../settings/settings';
@@ -19,7 +20,7 @@ function ask(title: string, body: readonly Node[], confirm: HTMLButtonElement, r
         },
       },
     }, el('h2', { text: title, attrs: { id: 'dialog-title' } }), ...body, el('div', { class: 'dialog-buttons' },
-      el('button', { class: 'button', text: 'Cancel', attrs: { type: 'button' }, on: { click: () => dialog.close() } }), confirm));
+      el('button', { class: 'button', text: t.buttons.cancel, attrs: { type: 'button' }, on: { click: () => dialog.close() } }), confirm));
     const dialog = el('dialog', { class: 'modal', attrs: { 'aria-labelledby': 'dialog-title' } }, form);
     dialog.addEventListener('close', () => {
       dialog.remove();
@@ -39,7 +40,7 @@ export function askName(title: string, confirmText: string, value = ''): Promise
   const input = el('input', { attrs: { id: 'board-name', type: 'text', maxlength: LIMITS.name, autocomplete: 'off', autofocus: true }, on: { input: update } });
   input.value = value;
   update();
-  const answer = ask(title, [el('label', { text: 'Name', attrs: { for: 'board-name' } }), input], confirm, () => cleanLine(input.value));
+  const answer = ask(title, [el('label', { text: t.boards.name, attrs: { for: 'board-name' } }), input], confirm, () => cleanLine(input.value));
   input.select();
   return answer;
 }
@@ -54,8 +55,8 @@ export async function askColor(name: string, current: Color | null): Promise<Col
     input.checked = input.value === current;
     input.autofocus = input.checked;
   }
-  const answer = await ask(`Color of “${name}”`, [el('div', { class: 'color-choice', attrs: { role: 'radiogroup', 'aria-labelledby': 'dialog-title' } },
-    el('label', { class: 'check-field' }, none, el('span', { text: 'As in the settings' })), el('div', { class: 'swatches' }, ...swatches))], submit('Save'), () => name);
+  const answer = await ask(t.boards.colorOf(name), [el('div', { class: 'color-choice', attrs: { role: 'radiogroup', 'aria-labelledby': 'dialog-title' } },
+    el('label', { class: 'check-field' }, none, el('span', { text: t.boards.colorOfSettings })), el('div', { class: 'swatches' }, ...swatches))], submit(t.buttons.save), () => name);
   return answer === null ? undefined : chosen;
 }
 
@@ -73,14 +74,14 @@ export const confirmRemoval = async (title: string, text: string, confirmText: s
 /** The same, before something that is easy to take back: Enter is enough to go on. */
 export async function confirmArchive(title: string, text: string): Promise<boolean> {
   if (!settings().confirm) return true;
-  const button = submit('Archive');
+  const button = submit(t.archiving.button);
   button.autofocus = true;
   return confirm(title, text, button);
 }
 
 export function showImage(name: string, address: string): void {
   const dialog = el('dialog', { class: 'viewer', attrs: { 'aria-label': name }, on: { click: () => dialog.close() } },
-    el('img', { attrs: { src: address, alt: name } }), iconButton('close', 'Close', () => dialog.close()));
+    el('img', { attrs: { src: address, alt: name } }), iconButton('close', t.buttons.close, () => dialog.close()));
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
@@ -88,53 +89,41 @@ export function showImage(name: string, address: string): void {
 
 /** Whoever gets the file can read more than what is on the board. */
 export async function confirmExport(name: string): Promise<boolean> {
-  const button = submit('Export');
+  const button = submit(t.boards.exportButton);
   button.autofocus = true;
-  return (await ask(`Export “${name}”`, [
-    el('p', { text: 'You get a ZIP file with the whole board and its attachments. Import it to have the same board here again, or on another computer.' }),
-    el('p', { text: 'It also has the archive and the history: anyone you give it to can read texts that were changed, and comments that were deleted.' }),
+  return (await ask(t.boards.export(name), [
+    el('p', { text: t.boards.exportText }),
+    el('p', { text: t.boards.exportWarning }),
   ], button, () => name)) !== null;
 }
 
 /** Deleting a board cannot be undone, so its name must be typed. Null if the user goes back. */
 export function confirmDelete(name: string): Promise<string | null> {
-  const confirm = submit('Delete forever', true);
+  const confirm = submit(t.buttons.deleteForever, true);
   confirm.disabled = true;
   const input = el('input', {
     attrs: { id: 'board-name', type: 'text', autocomplete: 'off', autofocus: true },
     on: { input: () => { confirm.disabled = cleanLine(input.value) !== cleanLine(name); } },
   });
   let result: 'delete' | 'export' = 'delete';
-  const first = el('button', { class: 'button small', text: 'Export it first', attrs: { type: 'button' }, on: { click: () => {
+  const first = el('button', { class: 'button small', text: t.boards.exportFirst, attrs: { type: 'button' }, on: { click: () => {
     result = 'export';
     confirm.disabled = false;
     confirm.form!.requestSubmit();
   } } });
-  return ask(`Delete “${name}”?`, [
-    el('p', { text: 'All its columns, cards and attachments will be deleted. This cannot be undone.' }),
-    el('p', {}, 'You may want a copy: ', first),
-    el('label', { attrs: { for: 'board-name' } }, 'Type ', el('strong', { text: name }), ' to confirm'), input,
+  return ask(t.boards.delete(name), [
+    el('p', { text: t.boards.deleteText }),
+    el('p', {}, t.boards.copyFirst, first),
+    el('label', { attrs: { for: 'board-name' } }, t.boards.typeToConfirm[0], el('strong', { text: name }), t.boards.typeToConfirm[1]), input,
   ], confirm, () => result);
 }
 
-const SHORTCUTS: readonly (readonly [string, string])[] = [
-  ['Arrows', 'Go to another card'],
-  ['Shift + arrows', 'Move the card, or the column when its name is selected'],
-  ['Enter', 'Open the card, or rename the column'],
-  ['F2', 'Edit the title of the card'],
-  ['N', 'Add a card to this column'],
-  ['Delete', 'Archive the card'],
-  ['F', 'Search and filter the cards'],
-  ['Ctrl + Z, ⌘Z', 'Undo the last action'],
-  ['Ctrl + Shift + Z, ⌘⇧Z', 'Redo what was undone'],
-];
-
 export function showShortcuts(): void {
   const dialog = el('dialog', { class: 'modal shortcuts', attrs: { 'aria-labelledby': 'dialog-title' } },
-    el('h2', { text: 'Keyboard shortcuts', attrs: { id: 'dialog-title' } }),
-    el('p', { text: 'They work once a card or a column name is selected: press Tab to reach the board.' }),
-    el('dl', {}, ...SHORTCUTS.flatMap(([keys, what]) => [el('dt', { text: keys }), el('dd', { text: what })])),
-    el('div', { class: 'dialog-buttons' }, el('button', { class: 'button primary', text: 'Close', attrs: { type: 'button', autofocus: true }, on: { click: () => dialog.close() } })));
+    el('h2', { text: t.shortcuts.title, attrs: { id: 'dialog-title' } }),
+    el('p', { text: t.shortcuts.text }),
+    el('dl', {}, ...t.shortcuts.keys.flatMap(([keys, what]) => [el('dt', { text: keys }), el('dd', { text: what })])),
+    el('div', { class: 'dialog-buttons' }, el('button', { class: 'button primary', text: t.buttons.close, attrs: { type: 'button', autofocus: true }, on: { click: () => dialog.close() } })));
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();

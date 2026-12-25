@@ -1,35 +1,36 @@
 import { formatMoment } from '../board/dates';
 import { describe, type Line } from '../history/describe';
+import { t } from '../i18n';
 import type { BoardState } from '../model/types';
 import { readHistory, type Action } from '../storage/history';
 import { el } from './dom';
 import { KeyedList, type ItemView } from './keyed';
 import { markdown } from './markdown';
-import { plural, textButton } from './parts';
+import { textButton } from './parts';
 
 const PAGE = 15;
 /** An action may be made of thousands of ops. */
 const MAX_LINES = 5;
 
 const version = (name: string, text: string): HTMLElement =>
-  el('div', { class: 'version' }, el('p', { class: 'when', text: name }), text.trim() ? el('div', { class: 'written' }, markdown(text)) : el('p', { class: 'none', text: 'Empty' }));
+  el('div', { class: 'version' }, el('p', { class: 'when', text: name }), text.trim() ? el('div', { class: 'written' }, markdown(text)) : el('p', { class: 'none', text: t.history.emptyText }));
 
 /** Built only when it is opened: the texts may be long. */
 function versionsView({ before, after }: NonNullable<Line['versions']>): HTMLElement {
   const details = el('details', { on: { toggle: () => {
-    if (details.open && details.childElementCount === 1) details.append(el('div', { class: 'versions' }, version('Before', before), version('After', after)));
-  } } }, el('summary', { text: 'Compare the two versions' }));
+    if (details.open && details.childElementCount === 1) details.append(el('div', { class: 'versions' }, version(t.history.before, before), version(t.history.after, after)));
+  } } }, el('summary', { text: t.history.compare }));
   return details;
 }
 
-const authorOf = (state: BoardState, author: string | null): string => (author === null ? 'You' : state.people[author]?.name ?? 'Somebody');
+const authorOf = (state: BoardState, author: string | null): string => (author === null ? t.history.you : state.people[author]?.name ?? t.history.somebody);
 
 /** What was done to a board, or to one of its cards, from the last action. */
 export class HistoryList {
   readonly element: HTMLElement;
   readonly #card: string | undefined;
   readonly #list: KeyedList<Action>;
-  readonly #older = textButton('Show older', () => void this.#showOlder(), 'small');
+  readonly #older = textButton(t.history.showOlder, () => void this.#showOlder(), 'small');
   readonly #empty: HTMLElement;
   #state: BoardState | null = null;
   #count = PAGE;
@@ -57,7 +58,7 @@ export class HistoryList {
     } catch (error) {
       console.error('[Pocket Kanban]', error);
       if (reading !== this.#reading) return;
-      this.#empty.textContent = 'The history could not be read.';
+      this.#empty.textContent = t.history.failed;
       this.#empty.hidden = false;
     }
   }
@@ -79,9 +80,9 @@ export class HistoryList {
     const when = el('span');
     const element = el('li', { attrs: { tabindex: -1 } },
       ...lines.flatMap(({ element: line, versions }) => [line, ...(versions ? [versionsView(versions)] : [])]),
-      ...(left ? [el('p', { text: `And ${plural(left, 'other change')}` })] : []),
+      ...(left ? [el('p', { text: t.history.more(left) })] : []),
       el('p', { class: 'when' }, when,
-        ...(kind === 'do' ? [] : [el('span', { class: 'step', text: kind === 'undo' ? 'Undo' : 'Redo' })])));
+        ...(kind === 'do' ? [] : [el('span', { class: 'step', text: t.history[kind] })])));
     // What was done does not change, but the format of the dates may.
     return { element, update: () => {
       when.textContent = `${authorOf(state, author)} · ${formatMoment(at)}`;

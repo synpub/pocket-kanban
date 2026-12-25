@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { el } from './dom';
 import { iconButton } from './parts';
 
@@ -11,8 +12,8 @@ export interface ToastAction {
 /** Messages at the bottom of the page, and words only for screen readers. */
 export class Messages {
   readonly #spoken = el('p', { class: 'visually-hidden', attrs: { role: 'status' } });
-  readonly #toasts = el('div', { class: 'toasts', attrs: { role: 'region', 'aria-label': 'Messages' } });
-  readonly #kept = el('div', { class: 'toasts kept', attrs: { role: 'region', 'aria-label': 'Texts not saved' } });
+  readonly #toasts = el('div', { class: 'toasts', attrs: { role: 'region', 'aria-label': t.page.messages } });
+  readonly #kept = el('div', { class: 'toasts kept', attrs: { role: 'region', 'aria-label': t.page.notSaved } });
   readonly element = el('div', {}, this.#spoken, this.#kept, this.#toasts);
 
   say(text: string): void {
@@ -41,7 +42,7 @@ export class Messages {
   /** With words of the user that are nowhere else: it stays until they close it. */
   keep(text: string, words: readonly string[], onClose: () => void): void {
     const toast = el('div', { class: 'toast' }, el('div', { class: 'lost', attrs: { tabindex: 0, role: 'group', 'aria-label': text } },
-      el('p', { text }), ...words.map((word) => el('blockquote', { text: word }))), iconButton('close', 'Close', () => { toast.remove(); onClose(); }));
+      el('p', { text }), ...words.map((word) => el('blockquote', { text: word }))), iconButton('close', t.buttons.close, () => { toast.remove(); onClose(); }));
     this.#kept.append(toast);
     this.say(text);
   }

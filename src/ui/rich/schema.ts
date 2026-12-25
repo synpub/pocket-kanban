@@ -1,4 +1,5 @@
 import { Schema, type DOMOutputSpec, type Node, type TagParseRule } from 'prosemirror-model';
+import { t } from '../../i18n';
 import { isWebAddress } from '../markdown';
 
 const block = (tag: string, content: string) => ({ content, group: 'block', defining: true, parseDOM: [{ tag }], toDOM: (): DOMOutputSpec => [tag, 0] });
@@ -56,7 +57,7 @@ export const schema = new Schema({
       content: 'text*', marks: '', group: 'block', code: true, defining: true,
       // Before the blocks of code.
       parseDOM: [{ tag: 'pre.table-source', preserveWhitespace: 'full', priority: 60 }],
-      toDOM: () => ['pre', { class: 'table-source', title: 'Table' }, ['code', 0]],
+      toDOM: () => ['pre', { class: 'table-source', title: t.detail.table }, ['code', 0]],
     },
     horizontal_rule: { group: 'block', parseDOM: [{ tag: 'hr' }], toDOM: () => ['hr'] },
     text: { group: 'inline' },

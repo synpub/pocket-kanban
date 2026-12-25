@@ -1,6 +1,7 @@
 import { drafted, takeLost } from '../board/drafts';
+import { t } from '../i18n';
 import type { BoardState } from '../model/types';
-import { settings } from '../settings/settings';
+import { newColumns } from '../settings/new-columns';
 import { commit, createBoard, deleteBoard, duplicateBoard, listBoards } from '../storage/boards';
 import { exportBoard } from '../transfer/export';
 import { importBoard } from '../transfer/import';
@@ -8,7 +9,6 @@ import { askColor, askName, confirmDelete, confirmExport } from './dialogs';
 import { el } from './dom';
 import { icon } from './icons';
 import { openMenu } from './menu';
-import { plural } from './parts';
 import { saveAs } from './save-as';
 
 interface BoardsContext {
@@ -35,7 +35,7 @@ export class BoardsMenu {
       class: 'board-button', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, on: { click: () => void context.attempt(() => this.#openMenu()) },
     }, this.#name, icon('chevron'));
     this.element = el('h1', { attrs: { hidden: true } }, this.#button);
-    this.#chooser = el('input', { attrs: { type: 'file', accept: '.zip,application/zip', 'aria-label': 'Board to import' }, on: { change: () => {
+    this.#chooser = el('input', { attrs: { type: 'file', accept: '.zip,application/zip', 'aria-label': t.boards.fileToImport }, on: { change: () => {
       const [file] = this.#chooser.files ?? [];
       if (file) void context.attempt(() => this.#import(file));
       // So that choosing the same file again is a change.
@@ -51,8 +51,8 @@ export class BoardsMenu {
   }
 
   readonly create = (): Promise<void> => this.#context.attempt(async () => {
-    const name = await askName('New board', 'Create board');
-    if (name) await this.#context.open((await createBoard(name, Date.now(), settings().columns)).state.id);
+    const name = await askName(t.boards.new, t.boards.create);
+    if (name) await this.#context.open((await createBoard(name, Date.now(), newColumns())).state.id);
   });
 
   readonly exportBoard = (id: string, name: string): void => void this.#context.attempt(() => this.#export(id, name));
@@ -65,25 +65,25 @@ export class BoardsMenu {
     if (!state) return;
     const { attempt, open } = this.#context;
     const { id, name, color } = state;
-    openMenu(this.#button, 'Boards', [
+    openMenu(this.#button, t.boards.menu, [
       ...boards.map((board) => ({ label: board.name, checked: board.id === id, radio: true, run: () => { if (board.id !== id) void attempt(() => open(board.id)); } })),
       'separator',
-      { label: 'New board…', run: () => void this.create() },
-      { label: 'Import a board…', run: this.chooseFile },
+      { label: t.boards.items.new, run: () => void this.create() },
+      { label: t.boards.items.import, run: this.chooseFile },
       'separator',
-      { label: 'Rename board…', run: () => void attempt(() => this.#rename(id, name)) },
-      { label: 'Board color…', run: () => void attempt(() => this.#recolor(id, name, color)) },
-      { label: 'Duplicate board', run: () => void attempt(async () => {
+      { label: t.boards.items.rename, run: () => void attempt(() => this.#rename(id, name)) },
+      { label: t.boards.items.color, run: () => void attempt(() => this.#recolor(id, name, color)) },
+      { label: t.boards.items.duplicate, run: () => void attempt(async () => {
         await open((await duplicateBoard(id)).state.id);
-        this.#context.show(`This is the copy of “${name}”.`);
+        this.#context.show(t.boards.duplicated(name));
       }) },
-      { label: 'Export board…', run: () => this.exportBoard(id, name) },
-      { label: 'Delete board…', danger: true, run: () => void attempt(() => this.#delete(id, name)) },
+      { label: t.boards.items.export, run: () => this.exportBoard(id, name) },
+      { label: t.boards.items.delete, danger: true, run: () => void attempt(() => this.#delete(id, name)) },
     ]);
   }
 
   async #rename(id: string, current: string): Promise<void> {
-    const name = await askName('Rename board', 'Rename', current);
+    const name = await askName(t.boards.rename, t.buttons.rename, current);
     if (!name || name === current) return;
     await commit(id, [{ t: 'board.set', name }]);
     await this.#context.refresh();
@@ -98,17 +98,17 @@ export class BoardsMenu {
 
   async #export(id: string, board: string): Promise<void> {
     if (!await confirmExport(board)) return;
-    this.#context.show('Preparing the file…');
+    this.#context.show(t.boards.exporting);
     const { name, file } = await exportBoard(id);
     saveAs(file, name);
-    this.#context.show(`“${board}” exported.`);
+    this.#context.show(t.boards.exported(board));
   }
 
   async #import(file: File): Promise<void> {
-    this.#context.show('Importing…');
+    this.#context.show(t.boards.importing);
     const { id, name, missing } = await importBoard(file);
     await this.#context.open(id);
-    this.#context.show(`“${name}” imported.${missing ? ` The content of ${plural(missing, 'file')} was not in it.` : ''}`);
+    this.#context.show(t.boards.imported(name) + (missing ? ` ${t.boards.missing(missing)}` : ''));
   }
 
   async #delete(id: string, name: string): Promise<void> {

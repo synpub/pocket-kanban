@@ -2,13 +2,14 @@ import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-d
 import { addCheck, nudgeCheck, removeCheck, removeChecklist } from '../../board/details';
 import { FIELD } from '../../board/drafts';
 import { cleanLine } from '../../board/text';
+import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
 import type { Op } from '../../model/schema';
 import type { BoardState, Check, Checklist } from '../../model/types';
 import { confirmRemoval } from '../dialogs';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
-import { iconButton, plural } from '../parts';
+import { iconButton } from '../parts';
 import type { CardContext } from './section';
 import { TextField } from './text-field';
 
@@ -23,7 +24,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
   readonly #id: string;
   readonly #name: TextField;
   readonly #progress = el('span', { class: 'progress' });
-  readonly #bar = el('progress', { attrs: { 'aria-label': 'Progress' } });
+  readonly #bar = el('progress', { attrs: { 'aria-label': t.checklists.progress } });
   readonly #remove = iconButton('close', '', () => void this.#onRemove());
   readonly #list: KeyedList<Check>;
   readonly #fields = new Map<string, TextField>();
@@ -34,12 +35,12 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     this.#card = card;
     this.#id = id;
     this.#name = new TextField({
-      label: 'Checklist name', maxLength: LIMITS.name, drafts: card.drafts, field: FIELD.checklist(id),
+      label: t.checklists.name, maxLength: LIMITS.name, drafts: card.drafts, field: FIELD.checklist(id),
       save: (name) => card.change(() => [{ t: 'list.set', card: card.id, id, name }]), onEnter: () => this.focus(),
     });
     this.#name.area.classList.add('list-name');
     this.#adder = el('input', {
-      attrs: { type: 'text', maxlength: LIMITS.checklistText, autocomplete: 'off', placeholder: 'Add an item', 'aria-label': 'Add an item' },
+      attrs: { type: 'text', maxlength: LIMITS.checklistText, autocomplete: 'off', placeholder: t.checklists.addItem, 'aria-label': t.checklists.addItem },
       on: { input: () => this.#keepNew() },
     });
     this.#adder.value = card.drafts.get(FIELD.newCheck(id))?.text ?? '';
@@ -47,7 +48,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     this.element = el('section', { class: 'checklist' },
       el('div', { class: 'checklist-head' }, this.#name.area, this.#progress, this.#remove), this.#bar, this.#list.element,
       el('form', { class: 'row', on: { submit: (event) => { event.preventDefault(); void this.#add(); } } }, this.#adder,
-        el('button', { class: 'button', text: 'Add', attrs: { type: 'submit' } })));
+        el('button', { class: 'button', text: t.buttons.add, attrs: { type: 'submit' } })));
     this.element.dataset.list = id;
     this.#stop = dropTargetForElements({ element: this.element, getData: () => ({ list: id }), canDrop: ({ source }) => source.data.kind === 'check' });
   }
@@ -56,9 +57,9 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     const done = checks.filter((check) => check.done).length;
     this.element.setAttribute('aria-label', name);
     this.#name.update(name);
-    this.#remove.setAttribute('aria-label', `Remove the checklist ${name}`);
-    this.#remove.title = 'Remove the checklist';
-    this.#progress.textContent = checks.length ? `${done} of ${checks.length} done` : '';
+    this.#remove.setAttribute('aria-label', t.checklists.removeNamed(name));
+    this.#remove.title = t.checklists.remove;
+    this.#progress.textContent = checks.length ? t.checklists.done(done, checks.length) : '';
     this.#bar.hidden = !checks.length;
     this.#bar.max = Math.max(1, checks.length);
     this.#bar.value = done;
@@ -91,7 +92,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     this.#adder.value = '';
     const saved = await this.#card.change((state) => addCheck(state, this.#card.id, this.#id, text));
     if (saved) this.#adder.scrollIntoView({ block: 'nearest' });
-    else if (this.#adder.value) this.#card.keep('This item could not be added:', [typed]);
+    else if (this.#adder.value) this.#card.keep(t.checklists.notAdded, [typed]);
     else this.#adder.value = typed;
     this.#keepNew();
   }
@@ -103,7 +104,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
       attrs: { type: 'checkbox' }, on: { change: () => void set({ done: box.checked }).then((saved) => { if (!saved) box.checked = !box.checked; }) },
     });
     const field = new TextField({
-      label: 'Item', maxLength: LIMITS.checklistText, drafts: card.drafts, field: FIELD.check(id),
+      label: t.checklists.item, maxLength: LIMITS.checklistText, drafts: card.drafts, field: FIELD.check(id),
       save: (text) => set({ text }), onEnter: () => this.focus(),
     });
     const handle = iconButton('grip', '', () => undefined);
@@ -123,10 +124,10 @@ export class ChecklistView implements ItemView<ChecklistContent> {
         box.setAttribute('aria-label', text);
         element.classList.toggle('ticked', done);
         field.update(text);
-        handle.setAttribute('aria-label', `Move ${text}: up and down arrows`);
-        handle.title = 'Drag, or press the up and down arrows';
-        remove.setAttribute('aria-label', `Remove ${text}`);
-        remove.title = 'Remove';
+        handle.setAttribute('aria-label', t.moveWithArrows(text));
+        handle.title = t.dragHandle;
+        remove.setAttribute('aria-label', t.removeIt(text));
+        remove.title = t.buttons.remove;
       },
       destroy: () => { stop(); field.destroy(); this.#fields.delete(id); },
     };
@@ -146,21 +147,21 @@ export class ChecklistView implements ItemView<ChecklistContent> {
 
   async #onRemoveCheck(id: string): Promise<void> {
     const text = this.#fields.get(id)?.area.value;
-    if (!await confirmRemoval('Remove this item?', `“${text}” will be removed from the checklist.`, 'Remove')) return;
+    if (!await confirmRemoval(t.checklists.removeItem, t.checklists.removeItemText(text ?? ''), t.buttons.remove)) return;
     this.#card.drafts.set(FIELD.check(id), null);
-    await this.#removeWithUndo((state) => removeCheck(state, this.#card.id, id), `“${text}” removed`);
+    await this.#removeWithUndo((state) => removeCheck(state, this.#card.id, id), t.checklists.itemRemoved(text ?? ''));
   }
 
   async #onRemove(): Promise<void> {
     const name = this.#name.area.value;
-    const items = this.#fields.size ? `Its ${plural(this.#fields.size, 'item')} will be removed too.` : 'It has no items.';
-    if (!await confirmRemoval(`Remove the checklist “${name}”?`, items, 'Remove')) return;
+    const items = this.#fields.size ? t.checklists.withItems(this.#fields.size) : t.checklists.noItems;
+    if (!await confirmRemoval(t.checklists.removeQuestion(name), items, t.buttons.remove)) return;
     const { drafts } = this.#card;
     const unsent = drafts.get(FIELD.newCheck(this.#id));
     // Before the change, which would show them as lost.
     const kept = [FIELD.checklist(this.#id), FIELD.newCheck(this.#id), ...[...this.#fields.keys()].map(FIELD.check)].map((field) => [field, drafts.get(field)] as const);
     for (const [field] of kept) drafts.set(field, null);
-    const removed = await this.#removeWithUndo((state) => removeChecklist(state, this.#card.id, this.#id), `Checklist “${name}” removed`,
+    const removed = await this.#removeWithUndo((state) => removeChecklist(state, this.#card.id, this.#id), t.checklists.removed(name),
       () => drafts.set(FIELD.newCheck(this.#id), unsent));
     if (!removed) for (const [field, draft] of kept) if (draft) drafts.set(field, draft);
   }

@@ -1,4 +1,5 @@
 import { dayOf } from '../board/dates';
+import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState, Card } from '../model/types';
@@ -27,6 +28,8 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
 };
 
+const NEW_COLUMN = '';
+
 /** Draws the board, reusing the elements already there, and handles the keyboard. */
 export class BoardView {
   readonly #commands: BoardCommands;
@@ -43,20 +46,34 @@ export class BoardView {
   constructor(readonly board: string, commands: BoardCommands) {
     this.#commands = commands;
     this.#composer = new Composer({
-      open: 'Add a column', label: 'Column name', add: 'Add column', maxLength: LIMITS.name, onAdd: (name) => commands.addColumn(name),
+      open: t.column.addColumn, label: t.column.name, add: t.column.addColumnButton, maxLength: LIMITS.name, onAdd: (name) => commands.addColumn(name),
     });
     this.#composer.element.classList.add('new-column');
     this.element = el('main', { class: 'board', on: { keydown: (event) => this.#onKey(event), focusin: (event) => this.#onFocus(event) } });
     this.#stop = followDrags(this.element, commands, (id, corner) => this.#motion.dropped(id, corner));
   }
 
+  /** What is being typed at the end of the columns, by their ID. For a new column, it is empty. */
+  get texts(): readonly (readonly [string, string])[] {
+    return [...[...this.#columns].map(([id, { item }]) => [id, item.composer.draft] as const), [NEW_COLUMN, this.#composer.draft] as const].filter(([, text]) => text);
+  }
+
+  set texts(texts: readonly (readonly [string, string])[]) {
+    const lost = texts.filter(([id, text]) => {
+      const composer = id === NEW_COLUMN ? this.#composer : this.#columns.get(id)?.item.composer;
+      composer?.restore(text);
+      return !composer;
+    });
+    if (lost.length) this.#commands.showLostTexts(lost.map(([, text]) => text));
+  }
+
   destroy(): void {
     this.#stop();
     this.#motion.stop();
-    const drafts = [...this.#columns.values()].map(({ item }) => item.composer.draft).filter(Boolean);
+    const drafts = this.texts.map(([, text]) => text);
     for (const { stop } of [...this.#columns.values(), ...this.#cards.values()]) stop();
     this.element.remove();
-    if (drafts.length) this.#commands.showLostText(drafts.join('”, “'));
+    if (drafts.length) this.#commands.showLostTexts(drafts);
   }
 
   /** Cards that do not `match` the filters are left out, but the others keep their number. */
@@ -93,7 +110,7 @@ export class BoardView {
     this.#setCurrent(this.#current);
     if (focused) this.#followFocus(focused, place);
     showMoves();
-    if (lost.length) this.#commands.showLostText(lost.join('”, “'));
+    if (lost.length) this.#commands.showLostTexts(lost);
   }
 
   focusOn(id: string): void {

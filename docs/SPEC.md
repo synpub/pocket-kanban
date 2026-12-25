@@ -300,7 +300,7 @@ A view of its own, opened from the board, for the main aspects of the extension.
 
 ### 5.10 Languages
 
-- **F1-80** The interface is in English, Italian, German, French and Spanish. It starts with the language of Chrome, or English if it is not one of these, and can be changed in the settings.
+- **F1-80** The interface is in English, Italian, German, French and Spanish. It starts with the language of Chrome, or English if it is not one of these, and can be changed in the settings. The change loads every open tab again, so that a page is never half in two languages: each tab MUST keep the texts being written in it, a tab with work in progress or an open question changes when that is done, and the settings stay open.
 - **F1-81** Every text the user can read is translated: also the messages, the history, what screen readers say, the names of the columns of a new board, the popup, and what Chrome shows about the extension. What the user has written is never translated.
 - **F1-82** Plurals, numbers and dates follow the rules of the language. A missing translation MUST fail the build.
 - **F1-83** What is written to a shared group (F2-30) stays in English: its members may use different languages.

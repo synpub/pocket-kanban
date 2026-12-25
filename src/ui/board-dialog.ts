@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { BoardState } from '../model/types';
 import { closeFromOutside, el } from './dom';
 import { iconButton } from './parts';
@@ -22,7 +23,7 @@ export class BoardDialog {
   readonly #content: Content;
 
   constructor({ title, content, tools = [], onClose }: BoardDialogOptions) {
-    const close = iconButton('close', 'Close', () => this.dialog.close());
+    const close = iconButton('close', t.buttons.close, () => this.dialog.close());
     close.autofocus = true;
     this.#content = content;
     this.dialog = el('dialog', {

@@ -1,5 +1,6 @@
 import { draggable, dropTargetForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { cleanLine } from '../board/text';
+import { t } from '../i18n';
 import { COLORS, LIMITS } from '../model/limits';
 import type { Color } from '../model/types';
 import { MAX_NEW_COLUMNS, type NewColumn } from '../settings/settings';
@@ -36,18 +37,18 @@ const same = (a: readonly NewColumn[], b: readonly NewColumn[]): boolean => JSON
 
 /** Says which column each control of a row is for. */
 function nameControls(row: Element, column: string): void {
-  row.querySelector('[type=checkbox]')!.setAttribute('aria-label', `Completed, ${column}`);
+  row.querySelector('[type=checkbox]')!.setAttribute('aria-label', t.settings.completedIn(column));
   const [handle, remove] = row.querySelectorAll('button');
-  handle!.title = 'Drag, or press the up and down arrows';
-  handle!.setAttribute('aria-label', `Move ${column}: up and down arrows`);
-  remove!.title = 'Remove';
-  remove!.setAttribute('aria-label', `Remove ${column}`);
+  handle!.title = t.dragHandle;
+  handle!.setAttribute('aria-label', t.moveWithArrows(column));
+  remove!.title = t.buttons.remove;
+  remove!.setAttribute('aria-label', t.removeIt(column));
 }
 
 /** The columns of a new board: their names, their order, and where cards are completed. */
 export class ColumnsField implements Field<readonly NewColumn[]> {
   readonly #list = el('ul', { class: 'columns-field' });
-  readonly #add = textButton('Add a column', () => { this.#save([...this.#columns, { name: 'New column', done: false }]); this.#focus(this.#columns.length - 1, 'input'); }, 'small');
+  readonly #add = textButton(t.column.addColumn, () => { this.#save([...this.#columns, { name: t.settings.newColumn, done: false }]); this.#focus(this.#columns.length - 1, 'input'); }, 'small');
   readonly element = el('div', { class: 'part' }, this.#list, el('div', { class: 'row' }, this.#add));
   readonly #onSave: (columns: readonly NewColumn[]) => void;
   readonly #line = new DropLine();
@@ -136,11 +137,11 @@ export class ColumnsField implements Field<readonly NewColumn[]> {
     const column = this.#columns[from]!;
     if (to !== from) this.#save(this.#columns.toSpliced(from, 1).toSpliced(to, 0, column));
     this.#focus(to, '.handle');
-    this.#say(`${column.name}: ${to + 1} of ${this.#columns.length}`);
+    this.#say(t.settings.columnMoved(column.name, to + 1, this.#columns.length));
   }
 
   #row({ name, done }: NewColumn, at: number): { readonly row: HTMLElement; readonly stop: () => void } {
-    const field = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': `Name of column ${at + 1}` }, on: { change: () => {
+    const field = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': t.settings.columnName(at + 1) }, on: { change: () => {
       if (this.#drawing) return;
       const before = this.#columns[at]!.name;
       const text = cleanLine(field.value);
@@ -161,7 +162,7 @@ export class ColumnsField implements Field<readonly NewColumn[]> {
     const remove = iconButton('close', '', () => { this.#save(this.#columns.toSpliced(at, 1)); this.#focus(at, '.remove'); });
     remove.classList.add('remove');
     remove.disabled = this.#columns.length === 1;
-    const row = el('li', {}, handle, field, el('label', { class: 'check-field' }, box, el('span', { text: 'Completed' })), remove);
+    const row = el('li', {}, handle, field, el('label', { class: 'check-field' }, box, el('span', { text: t.settings.completed })), remove);
     nameControls(row, name);
     const stop = draggable({
       element: row, dragHandle: handle, getInitialData: () => ({ kind: 'new-column', at, columns: this.#columns }),

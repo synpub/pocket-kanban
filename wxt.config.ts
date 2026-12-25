@@ -2,6 +2,17 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'wxt';
+import { de } from './src/i18n/de';
+import { en } from './src/i18n/en';
+import { es } from './src/i18n/es';
+import { fr } from './src/i18n/fr';
+import { it } from './src/i18n/it';
+
+/** What Chrome itself shows about the extension, from the same words as the interface. */
+const locales = Object.entries({ en, it, de, fr, es }).map(([language, { chrome }]) => ({
+  contents: JSON.stringify(Object.fromEntries(Object.entries(chrome).map(([name, message]) => [name, { message }]))),
+  relativeDest: `_locales/${language}/messages.json`,
+}));
 
 /** Shipped with the extension, directly or through another library. */
 const BUNDLED = [
@@ -28,15 +39,15 @@ export default defineConfig({
   outDir: 'dist',
   webExt: { disabled: true },
   hooks: {
-    'build:publicAssets': (_, assets) => { assets.push({ contents: notices(), relativeDest: 'THIRD-PARTY-NOTICES.txt' }); },
+    'build:publicAssets': (_, assets) => { assets.push({ contents: notices(), relativeDest: 'THIRD-PARTY-NOTICES.txt' }, ...locales); },
   },
   manifest: {
     name: 'Pocket Kanban',
-    description: 'A kanban board that lives in Chrome. Everything stays on your computer.',
+    description: '__MSG_description__',
+    default_locale: 'en',
     homepage_url: 'https://github.com/synpub/pocket-kanban',
     // For moveBefore, which moves an element without closing what is open in it.
     minimum_chrome_version: '133',
-    action: { default_title: 'Add a card to Pocket Kanban' },
     commands: {
       _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } },
     },

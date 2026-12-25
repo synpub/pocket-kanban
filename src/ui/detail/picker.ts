@@ -1,10 +1,12 @@
+import { LOCALE, t } from '../../i18n';
 import { COLORS, LIMITS } from '../../model/limits';
 import type { Color } from '../../model/types';
 import { confirmRemoval } from '../dialogs';
 import { el, mayFocus } from '../dom';
 import { cleanLine } from '../../board/text';
 import { KeyedList, type ItemView } from '../keyed';
-import { iconButton, labelChip, plural, swatch, textButton } from '../parts';
+import { UNSAVED } from '../language-change';
+import { iconButton, labelChip, swatch, textButton } from '../parts';
 
 /** A label or a person of the board. */
 export interface Choice {
@@ -33,8 +35,8 @@ export class Picker {
   readonly #name: HTMLInputElement;
   readonly #colors: HTMLElement;
   readonly #submit = el('button', { class: 'button primary', attrs: { type: 'submit' } });
-  readonly #cancel = textButton('Cancel', () => this.#edit(null));
-  readonly #delete = textButton('Delete', () => void this.#remove(), 'danger');
+  readonly #cancel = textButton(t.buttons.cancel, () => this.#edit(null));
+  readonly #delete = textButton(t.buttons.delete, () => void this.#remove(), 'danger');
   #choices: readonly Choice[] = [];
   #editing: string | null = null;
   /** The user has chosen a color: it stays until the label is added. */
@@ -44,8 +46,8 @@ export class Picker {
   constructor(options: PickerOptions) {
     const { noun } = options;
     this.#options = options;
-    this.#name = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': noun === 'label' ? 'Label name' : 'Name' } });
-    this.#colors = el('div', { class: 'swatches', attrs: { role: 'radiogroup', 'aria-label': 'Color', hidden: noun !== 'label' } }, ...COLORS.map((color) => swatch('label-color', color, () => { this.#picked = true; })));
+    this.#name = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': noun === 'label' ? t.labels.name : t.people.name, ...UNSAVED } });
+    this.#colors = el('div', { class: 'swatches', attrs: { role: 'radiogroup', 'aria-label': t.labels.color, hidden: noun !== 'label' } }, ...COLORS.map((color) => swatch('label-color', color, () => { this.#picked = true; })));
     this.#list = new KeyedList(el('ul', { class: 'choices' }), (choice) => this.#choiceView(choice), () => this.#name);
     this.element = el('div', { class: 'picker', attrs: { hidden: true } }, this.#list.element,
       el('form', { on: { submit: (event) => { event.preventDefault(); void this.#save(); } } }, this.#name, this.#colors,
@@ -54,7 +56,7 @@ export class Picker {
   }
 
   update(choices: readonly Choice[]): void {
-    this.#choices = choices.toSorted((a, b) => a.name.localeCompare(b.name));
+    this.#choices = choices.toSorted((a, b) => a.name.localeCompare(b.name, LOCALE));
     this.#list.render(this.#choices);
     if (this.#editing && !choices.some(({ id }) => id === this.#editing)) this.#edit(null, false);
     else if (!this.#editing && !this.#name.value && !this.#picked) this.#color = this.#unusedColor;
@@ -89,7 +91,7 @@ export class Picker {
       update: (choice) => {
         box.checked = choice.on;
         name.replaceChildren(choice.color ? labelChip({ name: choice.name, color: choice.color }) : choice.name);
-        edit.title = `Edit ${choice.name}`;
+        edit.title = t.picker.edit(choice.name);
         edit.setAttribute('aria-label', edit.title);
       },
     };
@@ -101,9 +103,9 @@ export class Picker {
     this.#editing = choice?.id ?? null;
     this.#picked = false;
     this.#name.value = choice?.name ?? '';
-    this.#name.placeholder = this.#options.noun === 'label' ? 'New label' : 'New person';
+    this.#name.placeholder = this.#options.noun === 'label' ? t.labels.new : t.people.new;
     this.#color = choice?.color ?? this.#unusedColor;
-    this.#submit.textContent = choice ? 'Save' : 'Add';
+    this.#submit.textContent = choice ? t.buttons.save : t.buttons.add;
     this.#cancel.hidden = !choice;
     this.#delete.hidden = !choice;
     if (focus) this.#name.focus();
@@ -123,7 +125,7 @@ export class Picker {
   async #remove(): Promise<void> {
     const choice = this.#choices.find((other) => other.id === this.#editing);
     if (!choice) return;
-    const where = choice.used ? `It will be taken off ${plural(choice.used, 'card')}.` : 'It is not on any card.';
-    if (await confirmRemoval(`Delete “${choice.name}”?`, where, 'Delete') && await this.#options.remove(choice.id, choice.name) && mayFocus(this.element)) this.#name.focus();
+    const where = choice.used ? t.picker.onCards(choice.used) : t.picker.onNoCard;
+    if (await confirmRemoval(t.picker.delete(choice.name), where, t.buttons.delete) && await this.#options.remove(choice.id, choice.name) && mayFocus(this.element)) this.#name.focus();
   }
 }

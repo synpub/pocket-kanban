@@ -1,12 +1,14 @@
 import { generateNKeysBetween } from 'fractional-indexing';
 import { cut } from '../board/text';
 import { KanbanError } from '../errors';
+import { t } from '../i18n';
 import { newBoardId, newId } from '../model/ids';
 import { LIMITS } from '../model/limits';
 import type { Op } from '../model/schema';
 import { emptyState } from '../model/state';
 import type { Card } from '../model/types';
-import { INITIAL, type NewColumn } from '../settings/settings';
+import { newColumns } from '../settings/new-columns';
+import type { NewColumn } from '../settings/settings';
 import { sweepBlobs } from './blobs';
 import { announce } from './channel';
 import { ALL_STORES, db, write, type BoardInfo } from './db';
@@ -15,7 +17,7 @@ import { append, boardOf, type AppendOptions, type Board } from './log';
 export type { Board } from './log';
 export type CommitOptions = Pick<AppendOptions, 'now' | 'files'>;
 
-export async function createBoard(name: string, now = Date.now(), columns: readonly NewColumn[] = INITIAL.columns): Promise<Board> {
+export async function createBoard(name: string, now = Date.now(), columns: readonly NewColumn[] = newColumns()): Promise<Board> {
   const id = newBoardId();
   const positions = generateNKeysBetween(null, null, columns.length);
   const board = await write(ALL_STORES, async (tx) => {
@@ -35,7 +37,7 @@ export async function duplicateBoard(id: string, now = Date.now()): Promise<Boar
   const board = await write(ALL_STORES, async (tx) => {
     const saved = await tx.objectStore('states').get(id);
     if (!saved) throw new KanbanError('not-found');
-    const name = cut(`Copy of ${saved.state.name}`, LIMITS.name);
+    const name = cut(t.boards.copyOf(saved.state.name), LIMITS.name);
     const cards = Object.entries(saved.state.cards).map(([key, card]): [string, Card] => [key, { ...card, deletedComments: [] }]);
     const copy = { id: copyId, seq: 0, state: { ...saved.state, id: copyId, name, cards: Object.fromEntries(cards) }, undo: null, redo: null };
     await tx.objectStore('states').put(copy);

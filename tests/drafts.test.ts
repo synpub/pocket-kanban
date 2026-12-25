@@ -95,6 +95,16 @@ describe('closed tabs', () => {
     await vi.waitFor(() => expect(onClosed).toHaveBeenLastCalledWith('closing'));
     expect(onClosed).toHaveBeenCalledTimes(2);
   });
+  it('wait for the others when all are loaded again', async () => {
+    const onClosed = vi.fn();
+    let left = ['slower'];
+    const tabs = new ClosedTabs(() => left, onClosed, 20);
+    tabs.pause();
+    await tabs.look();
+    expect(onClosed).not.toHaveBeenCalled();
+    left = ['gone'];
+    await vi.waitFor(() => expect(onClosed.mock.calls).toEqual([['gone']]));
+  });
 });
 
 describe('pendingOps', () => {

@@ -7,6 +7,7 @@ import { ClosedTabs, holdTab } from '../board/tabs';
 import { dayOf } from '../board/dates';
 import { messageFor } from '../errors';
 import { cardOf } from '../history/names';
+import { LANGUAGE, languageFor, t } from '../i18n';
 import type { Op } from '../model/schema';
 import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState, Card } from '../model/types';
@@ -19,13 +20,14 @@ import { BoardDialog } from './board-dialog';
 import { BoardView } from './board-view';
 import { BoardsMenu } from './boards-menu';
 import type { BoardCommands } from './commands';
-import { plural, textButton, toolButton } from './parts';
+import { textButton, toolButton } from './parts';
 import { confirmArchive, showShortcuts } from './dialogs';
 import { el, isTyping } from './dom';
 import { CardPanel } from './detail/panel';
 import { FilterBox } from './filter-box';
 import { HistoryList } from './history-list';
 import { icon } from './icons';
+import { leave, takeLeft, whenFree, working } from './language-change';
 import { SettingsView } from './settings-view';
 import { StepButtons } from './step-buttons';
 import { stepMessage } from './step-message';
@@ -56,9 +58,10 @@ export class App implements BoardCommands {
     refresh: () => this.#session.refresh(),
   });
   readonly #tools = el('div', { class: 'row', attrs: { hidden: true } }, this.#filters.element, ...this.#steps.elements,
-    toolButton('history', 'History', () => this.#openHistory()), toolButton('archive', 'Archive', () => this.#openArchive()));
+    toolButton('history', t.page.history, () => this.#openHistory()), toolButton('archive', t.page.archive, () => this.#openArchive()));
   /** While undoing: what disappears then is not the work of another tab. */
   #stepping = 0;
+  #changingLanguage = false;
 
   readonly #root: Element;
 
@@ -67,22 +70,23 @@ export class App implements BoardCommands {
     applyAppearance(settings());
     root.replaceChildren(
       el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#boards.element, this.#tools,
-        el('div', { class: 'row app-tools' }, toolButton('settings', 'Settings', () => void this.#openSettings()), toolButton('keyboard', 'Shortcuts', showShortcuts))),
+        el('div', { class: 'row app-tools' }, toolButton('settings', t.page.settings, () => void this.#openSettings()), toolButton('keyboard', t.page.shortcuts, showShortcuts))),
       this.#filters.active.element, this.#content, this.#messages.element,
-      el('p', { text: 'Press Enter to open, F2 to edit the title, Shift and an arrow to move, Delete to archive.', attrs: { id: 'card-help', hidden: true } }),
-      el('p', { text: 'Press Enter to rename, Shift and an arrow to move.', attrs: { id: 'column-help', hidden: true } }));
+      el('p', { text: t.page.cardHelp, attrs: { id: 'card-help', hidden: true } }),
+      el('p', { text: t.page.columnHelp, attrs: { id: 'column-help', hidden: true } }));
     this.#session = new BoardSession({
       onChange: (state) => this.#show(state),
       onDeleted: () => this.#try(async () => {
         const board = this.#view?.board;
         const words = drafted().filter((drafts) => drafts.board === board).flatMap((drafts) => takeLost(drafts, undefined));
         await this.#openLatest();
-        if (words.length) this.#keep('The board was deleted in another tab, before this was saved:', words);
-        else this.#messages.show('The board was deleted.');
+        if (words.length) this.#keep(t.said.boardDeletedUnsaved, words);
+        else this.#messages.show(t.said.boardDeleted);
       }),
       onError: (error) => this.#messages.show(messageFor(error)),
     });
     watchSettings((next) => {
+      if (languageFor(next) !== LANGUAGE) void this.#changeLanguage();
       const { state } = this.#session;
       applyAppearance(next, state?.color);
       if (state) this.#show(state);
@@ -116,13 +120,24 @@ export class App implements BoardCommands {
   }
 
   async start(): Promise<void> {
+    const left = takeLeft();
     await this.#try(async () => {
       await holdTab();
+      if (left) {
+        // Every tab has changed language together: each takes back its own texts, before the others can.
+        this.#closedTabs.pause();
+        this.#takeOver(left.tab);
+      }
       addEventListener('storage', () => this.#try(() => this.#closedTabs.look()));
       await this.#closedTabs.look();
     });
     await this.#try(() => this.#openFromAddress());
     this.#started.resolve();
+    if (left?.texts.length) {
+      if (this.#view?.board === left.board) this.#view!.texts = left.texts;
+      else this.showLostTexts(left.texts.map(([, text]) => text));
+    }
+    if (left?.settings) await this.#reopenSettings();
     await this.#try(async () => {
       await requestPersistence();
       await collectBlobs();
@@ -135,7 +150,7 @@ export class App implements BoardCommands {
       const added = addCard(state, col, title, settings().newCards === 'top' ? 0 : Infinity);
       id = added.id;
       return added.ops;
-    }, (state) => `“${title}” added to ${state.cols[col]!.name}`);
+    }, (state) => t.said.cardAdded(title, state.cols[col]!.name));
     if (saved && !this.#tellIfHidden(id)) this.#content.querySelector(`[data-card="${id}"]`)?.closest('li')?.scrollIntoView({ block: 'nearest' });
     return saved;
   }
@@ -158,7 +173,7 @@ export class App implements BoardCommands {
       onArchive: () => void this.#archiveCard(id, () => panel.close()),
       onClose: (gone) => this.#closed(drafts, gone),
     });
-    if (lost.length) this.#keep('Not saved, because it was changed in another tab:', lost);
+    if (lost.length) this.#keep(t.said.changedElsewhere, lost);
     this.#panel = panel;
     panel.open(state);
     // Everything outside an open dialog is out of reach, messages included.
@@ -182,7 +197,7 @@ export class App implements BoardCommands {
   }
 
   async addColumn(name: string): Promise<boolean> {
-    const saved = await this.#change((state) => addColumn(state, name).ops, () => `Column “${name}” added`);
+    const saved = await this.#change((state) => addColumn(state, name).ops, () => t.said.columnAdded(name));
     if (saved) this.#content.querySelector('.new-column')?.scrollIntoView({ inline: 'nearest' });
     return saved;
   }
@@ -219,7 +234,7 @@ export class App implements BoardCommands {
     const { seq, state } = result.board;
     const again = kind === 'undo' ? 'redo' : 'undo';
     this.#messages.show(stepMessage(kind, result), result.outcome === 'done'
-      ? { label: kind === 'undo' ? 'Redo' : 'Undo', run: () => void this.#step(again, { only: seq, focus: true }) } : undefined);
+      ? { label: t.buttons[again], run: () => void this.#step(again, { only: seq, focus: true }) } : undefined);
     if (!focus) return;
     const box = (this.#panel ?? this.#over)?.dialog;
     // The button of the message is gone.
@@ -233,12 +248,12 @@ export class App implements BoardCommands {
     const steps = new StepButtons((kind) => void this.#step(kind));
     steps.update(this.#session.can);
     this.#overSteps = steps;
-    this.#openOver('History', new HistoryList('Nothing has been done yet.'), steps.elements);
+    this.#openOver(t.page.history, new HistoryList(t.history.empty), steps.elements);
   }
 
   #openArchive(): void {
     const board = this.#session.state?.id;
-    this.#openOver('Archive', new ArchiveList({
+    this.#openOver(t.page.archive, new ArchiveList({
       // The browser's history may have led to another board while a question was open.
       change: async (make) => this.#session.state?.id === board && this.#session.change(make),
       show: (text) => this.#messages.show(text),
@@ -249,7 +264,36 @@ export class App implements BoardCommands {
 
   async #openSettings(): Promise<void> {
     await this.#started.promise;
-    this.#openOver('Settings', new SettingsView({ show: (text) => this.#messages.show(text), say: (text) => this.#messages.say(text), exportBoard: this.#boards.exportBoard, importBoard: this.#boards.chooseFile }));
+    this.#openOver(t.page.settings, new SettingsView({ show: (text) => this.#messages.show(text), say: (text) => this.#messages.say(text), exportBoard: this.#boards.exportBoard, importBoard: this.#boards.chooseFile }));
+  }
+
+  /** The page is loaded again, as its language never changes: when nothing would be interrupted, or lost. */
+  async #changeLanguage(): Promise<void> {
+    if (this.#changingLanguage) return;
+    this.#changingLanguage = true;
+    const needed = (): boolean => languageFor(settings()) !== LANGUAGE;
+    try {
+      await this.#started.promise;
+      await whenFree(needed);
+      if (!needed()) return;
+      const inSettings = Boolean(this.#over?.dialog.querySelector('.settings'));
+      this.#panel?.close();
+      if (isTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      // After the changes that are still being saved. If one is refused, its text is back in its field.
+      await this.#session.change(() => []);
+      await whenFree(needed);
+      if (!needed()) return;
+      leave({ settings: inSettings, board: this.#view?.board ?? null, texts: [...this.#view?.texts ?? []].map(([id, text]) => [id, text]) });
+      location.reload();
+    } finally {
+      this.#changingLanguage = false;
+    }
+  }
+
+  /** Where the user was, on the language just chosen. */
+  async #reopenSettings(): Promise<void> {
+    await this.#openSettings();
+    this.#over?.dialog.querySelector('select')?.focus();
   }
 
   #openOver(title: string, content: ConstructorParameters<typeof BoardDialog>[0]['content'], tools: readonly HTMLElement[] = []): void {
@@ -278,7 +322,7 @@ export class App implements BoardCommands {
     saveFilter(state.id, filter);
     this.#show(state);
     const { shown, total } = countCards(state, filter, dayOf(new Date()));
-    this.#messages.say(countFilters(filter) ? `${shown} of ${plural(total, 'card')} shown` : 'All the cards are shown');
+    this.#messages.say(countFilters(filter) ? t.said.filtered(shown, total) : t.said.notFiltered);
   }
 
   /** What the user has just put on the board must not seem lost. */
@@ -286,15 +330,15 @@ export class App implements BoardCommands {
     const state = this.#session.state;
     const card = state?.cards[id];
     if (!state || !card || card.archived || this.#matcher(state)(card)) return false;
-    this.#messages.show(`“${card.title}” is in “${state.cols[card.col]!.name}”, but the filters hide it.`, { label: 'Clear filters', run: () => {
+    this.#messages.show(t.said.cardHidden(card.title, state.cols[card.col]!.name), { label: t.buttons.clearFilters, run: () => {
       this.#filters.clear();
       this.#view?.focusOn(id);
     } });
     return true;
   }
 
-  showLostText(text: string): void {
-    this.#keep('Not added, because its column is no longer here:', [text]);
+  showLostTexts(texts: readonly string[]): void {
+    this.#keep(t.said.noColumn, texts);
   }
 
   /** `say` describes the board after the change, for screen readers. */
@@ -308,29 +352,29 @@ export class App implements BoardCommands {
 
   async #archiveCard(id: string, before?: () => void): Promise<void> {
     const title = this.#session.state?.cards[id]?.title;
-    if (!await confirmArchive(`Archive “${title}”?`, 'It leaves the board, but it is not deleted.')) return;
+    if (title === undefined || !await confirmArchive(t.archiving.card(title), t.archiving.notDeleted)) return;
     // Another tab may have been faster.
     const card = this.#session.state?.cards[id];
     if (!card || card.archived) return;
     before?.();
-    if (await this.#change(() => [{ t: 'card.archive', id }])) this.#offerUndo(`“${title}” archived`);
+    if (await this.#change(() => [{ t: 'card.archive', id }])) this.#offerUndo(t.said.cardArchived(title));
   }
 
   async #archiveColumn(id: string): Promise<void> {
     const { state } = this.#session;
     const name = state?.cols[id]?.name;
-    const count = state ? cardsIn(state, id).length : 0;
-    const text = count ? `It leaves the board with its ${plural(count, 'card')}, but nothing is deleted.` : 'It leaves the board, but it is not deleted.';
-    if (!await confirmArchive(`Archive the column “${name}”?`, text)) return;
+    if (!state || name === undefined) return;
+    const count = cardsIn(state, id).length;
+    if (!await confirmArchive(t.archiving.column(name), count ? t.archiving.withCards(count) : t.archiving.notDeleted)) return;
     const col = this.#session.state?.cols[id];
     if (!col || col.archived) return;
-    if (await this.#change(() => [{ t: 'col.archive', id }])) this.#offerUndo(`Column “${name}” archived, with its cards`);
+    if (await this.#change(() => [{ t: 'col.archive', id }])) this.#offerUndo(t.said.columnArchived(name));
   }
 
   async #moveCard(id: string, make: Change): Promise<void> {
     const moved = await this.#move(make, (state) => {
       const { title, col } = state.cards[id]!;
-      return `“${title}” moved to ${state.cols[col]!.name}, position ${indexInColumn(state, id) + 1} of ${cardsIn(state, col).length}`;
+      return t.said.cardMoved(title, state.cols[col]!.name, indexInColumn(state, id) + 1, cardsIn(state, col).length);
     });
     // In its panel it is in full view: it is said when that is closed.
     if (moved && !this.#panel) this.#tellIfHidden(id);
@@ -339,7 +383,7 @@ export class App implements BoardCommands {
   async #moveColumn(id: string, make: Change): Promise<void> {
     await this.#move(make, (state) => {
       const columns = columnsOf(state);
-      return `Column “${state.cols[id]!.name}” moved, position ${columns.findIndex((col) => col.id === id) + 1} of ${columns.length}`;
+      return t.said.columnMoved(state.cols[id]!.name, columns.findIndex((col) => col.id === id) + 1, columns.length);
     });
   }
 
@@ -355,7 +399,7 @@ export class App implements BoardCommands {
 
   #offerUndo(text: string, before?: () => void): void {
     const only = this.#session.seq;
-    this.#messages.show(text, { label: 'Undo', run: () => void this.#step('undo', { only, focus: true, onDone: before }) });
+    this.#messages.show(text, { label: t.buttons.undo, run: () => void this.#step('undo', { only, focus: true, onDone: before }) });
   }
 
   #closed(drafts: Drafts, gone: boolean): void {
@@ -367,9 +411,9 @@ export class App implements BoardCommands {
     const card = this.#session.state?.cards[drafts.card];
     // Those of an archived card stay with it, too.
     const words = card ? drafts.all().map(([, { text }]) => text) : takeLost(drafts, undefined);
-    const text = `This card was ${card ? 'archived' : 'deleted'}${this.#stepping ? '' : ' in another tab'}`;
-    if (words.length) this.#keep(`${text}, before this was saved:`, words);
-    else this.#messages.show(`${text}.`);
+    const text = t.said.cardGone(card !== undefined, !this.#stepping, words.length > 0);
+    if (words.length) this.#keep(text, words);
+    else this.#messages.show(text);
   }
 
   #keep(why: string, words: readonly string[]): void {
@@ -384,7 +428,7 @@ export class App implements BoardCommands {
   #takeOver(tab: string): void {
     const words = adoptDrafts(tab, this.#panel?.drafts.card);
     for (const rescued of adoptRescued(tab)) this.#showRescued(rescued);
-    if (words.length) this.#keep('This was being written in another tab, now closed:', words);
+    if (words.length) this.#keep(t.said.fromClosedTab, words);
     if (this.#session.state) this.#tidyDrafts();
   }
 
@@ -396,7 +440,7 @@ export class App implements BoardCommands {
       const state = this.#session.state;
       const words = drafted().filter(({ board, card }) => !boards.has(board) || (board === state?.id && !state.cards[card]))
         .flatMap((drafts) => takeLost(drafts, undefined));
-      if (words.length) this.#keep('The card was deleted before this was saved:', words);
+      if (words.length) this.#keep(t.said.cardDeletedUnsaved, words);
     });
   }
 
@@ -433,7 +477,7 @@ export class App implements BoardCommands {
     const { drafts } = this.#panel;
     const card = drafts.board === state.id ? state.cards[drafts.card] : undefined;
     const lost = card ? takeLost(drafts, card) : [];
-    if (lost.length) this.#keep(`What this belonged to was removed${this.#stepping ? '' : ' in another tab'}:`, lost);
+    if (lost.length) this.#keep(t.said.partRemoved(!this.#stepping), lost);
   }
 
   #catchUp(): void {
@@ -480,14 +524,14 @@ export class App implements BoardCommands {
     this.#tools.hidden = true;
     this.#filters.active.element.hidden = true;
     this.#content.replaceChildren(el('main', { class: 'welcome' },
-      el('h1', { text: 'Your board, in your pocket' }),
-      el('p', { text: 'Cards and columns stay in this browser, on this computer. No account needed.' }),
-      textButton('Create a board', () => void this.#boards.create(), 'primary'), textButton('Import a board', this.#boards.chooseFile)));
+      el('h1', { text: t.page.welcome }),
+      el('p', { text: t.page.welcomeText }),
+      textButton(t.page.createBoard, () => void this.#boards.create(), 'primary'), textButton(t.page.importBoard, this.#boards.chooseFile)));
   }
 
   async #try(work: () => Promise<void>): Promise<void> {
     try {
-      await work();
+      await working(work);
     } catch (error) {
       this.#messages.show(messageFor(error));
     }

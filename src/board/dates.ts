@@ -1,9 +1,7 @@
+import { LOCALE, t } from '../i18n';
 import { settings, type DateFormat } from '../settings/settings';
 
 export type DueStatus = 'overdue' | 'today' | 'later';
-
-/** The language of the interface. */
-const LANGUAGE = 'en-US';
 
 /** The calendar day where the user is, as YYYY-MM-DD. */
 export function dayOf(date: Date): string {
@@ -22,7 +20,7 @@ export const LAST_DAY = '9999-12-31';
 const DAY = 86_400_000;
 
 const asDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
-const formatter = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat(LANGUAGE, options);
+const formatter = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat(LOCALE, options);
 
 /** Slow to create, so only once. */
 const SHORT = formatter({ month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -39,7 +37,9 @@ const TIME_24 = formatter({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
 function numeric(day: string, format: Exclude<DateFormat, 'language'>, withYear: boolean): string {
   const [year, month, date] = day.split('-') as [string, string, string];
   if (format === 'year-first') return day;
-  return [...(format === 'day-first' ? [date, month] : [month, date]), ...(withYear ? [year] : [])].join('/');
+  const text = [...(format === 'day-first' ? [date, month] : [month, date]), ...(withYear ? [year] : [])].join(t.dateSeparator);
+  // A dot also follows the last number, unless it is the year.
+  return withYear || t.dateSeparator !== '.' ? text : `${text}.`;
 }
 
 export function formatDay(day: string, format = settings().dates): string {
@@ -79,7 +79,7 @@ export function monthAfter(day: string, months: number): string {
 /** From 0, Sunday, to 6. */
 export function firstWeekday(week = settings().week): number {
   if (week !== 'language') return week === 'monday' ? 1 : 0;
-  const locale = new Intl.Locale(LANGUAGE) as Intl.Locale & { getWeekInfo?(): { firstDay: number } };
+  const locale = new Intl.Locale(LOCALE) as Intl.Locale & { getWeekInfo?(): { firstDay: number } };
   return (locale.getWeekInfo?.().firstDay ?? 7) % 7;
 }
 

@@ -1,4 +1,5 @@
 import MarkdownIt from 'markdown-it';
+import { t } from '../i18n';
 import { el } from './dom';
 
 export type Token = ReturnType<MarkdownIt['parse']>[number];
@@ -91,7 +92,7 @@ function explained(link: HTMLElement): HTMLElement {
 }
 
 /** A wide table scrolls, also from the keyboard, instead of widening everything. */
-const scrolling = (table: HTMLElement): HTMLElement => el('div', { class: 'table', attrs: { role: 'region', 'aria-label': 'Table', tabindex: 0 } }, table);
+const scrolling = (table: HTMLElement): HTMLElement => el('div', { class: 'table', attrs: { role: 'region', 'aria-label': t.detail.table, tabindex: 0 } }, table);
 
 function build(tokens: readonly Token[]): DocumentFragment {
   const root = document.createDocumentFragment();

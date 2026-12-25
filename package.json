@@ -12,12 +12,12 @@
   "scripts": {
     "dev": "wxt",
     "web": "vite --config web/vite.config.ts",
-    "build": "wxt build",
+    "build": "wxt prepare && tsc --noEmit && wxt build",
     "typecheck": "wxt prepare && tsc --noEmit",
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "postinstall": "wxt prepare",
-    "e2e": "wxt build && playwright test"
+    "e2e": "npm run build && playwright test"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.2",

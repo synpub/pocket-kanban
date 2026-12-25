@@ -1,4 +1,5 @@
 import { dayAfter, dayOf, LAST_DAY, monthAfter, monthName, spokenDay, weekdays, weeksOf, withinCalendar as within } from '../board/dates';
+import { t } from '../i18n';
 import { el } from './dom';
 import { iconButton, textButton } from './parts';
 
@@ -18,15 +19,15 @@ export class Calendar {
     this.#onPick = onPick;
     const turn = (name: 'first' | 'back' | 'next' | 'last', label: string, months: number): HTMLElement =>
       iconButton(name, label, () => { this.#current = within(monthAfter(this.#current, months)); this.#draw(); });
-    this.element = el('div', { class: 'calendar', attrs: { popover: 'auto', role: 'dialog', 'aria-label': 'Choose the due date' }, on: {
+    this.element = el('div', { class: 'calendar', attrs: { popover: 'auto', role: 'dialog', 'aria-label': t.calendar.title }, on: {
       beforetoggle: ({ newState }) => {
         button.setAttribute('aria-expanded', String(newState === 'open'));
         if (newState === 'open') this.#start(read());
       },
     } },
-      el('div', { class: 'calendar-head' }, turn('first', 'Previous year', -12), turn('back', 'Previous month', -1), this.#month,
-        turn('next', 'Next month', 1), turn('last', 'Next year', 12)),
-      this.#grid, textButton('Today', () => this.#pick(this.#today), 'small'));
+      el('div', { class: 'calendar-head' }, turn('first', t.calendar.previousYear, -12), turn('back', t.calendar.previousMonth, -1), this.#month,
+        turn('next', t.calendar.nextMonth, 1), turn('last', t.calendar.nextYear, 12)),
+      this.#grid, textButton(t.calendar.today, () => this.#pick(this.#today), 'small'));
     button.popoverTargetElement = this.element;
   }
 

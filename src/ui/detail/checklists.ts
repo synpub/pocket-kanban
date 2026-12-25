@@ -1,11 +1,13 @@
 import { monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
 import { addChecklist, checklistsOf, checksOf, moveCheck } from '../../board/details';
 import { cleanLine } from '../../board/text';
+import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
 import type { BoardState, Card } from '../../model/types';
 import { el, mayFocus } from '../dom';
 import { countBefore, DropLine } from '../drag';
 import { KeyedList } from '../keyed';
+import { UNSAVED } from '../language-change';
 import { textButton } from '../parts';
 import { ChecklistView, type ChecklistContent } from './checklist';
 import { sectionBox, type CardContext, type Section } from './section';
@@ -16,14 +18,14 @@ export class Checklists implements Section {
   readonly #card: CardContext;
   readonly #views = new Map<string, ChecklistView>();
   readonly #list: KeyedList<ChecklistContent>;
-  readonly #opener = textButton('Add a checklist', () => this.#open(true), 'small');
+  readonly #opener = textButton(t.checklists.add, () => this.#open(true), 'small');
   readonly #name: HTMLInputElement;
   readonly #form: HTMLFormElement;
   readonly #stop: () => void;
 
   constructor(card: CardContext) {
     this.#card = card;
-    this.#name = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': 'Name of the new checklist' } });
+    this.#name = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': t.checklists.newName, ...UNSAVED } });
     this.#form = el('form', {
       class: 'row', attrs: { hidden: true },
       on: {
@@ -34,13 +36,13 @@ export class Checklists implements Section {
           this.#open(false);
         },
       },
-    }, this.#name, el('button', { class: 'button primary', text: 'Add', attrs: { type: 'submit' } }), textButton('Cancel', () => this.#open(false)));
+    }, this.#name, el('button', { class: 'button primary', text: t.buttons.add, attrs: { type: 'submit' } }), textButton(t.buttons.cancel, () => this.#open(false)));
     this.#list = new KeyedList(el('div', { class: 'checklists' }), (list) => {
       const view = new ChecklistView(card, list);
       this.#views.set(list.id, view);
       return view;
     }, () => this.#opener);
-    this.element = sectionBox('Checklists', [this.#opener], this.#form, this.#list.element);
+    this.element = sectionBox(t.checklists.title, [this.#opener], this.#form, this.#list.element);
     this.#stop = this.#followDrags();
   }
 
@@ -62,7 +64,7 @@ export class Checklists implements Section {
   #open(open: boolean): void {
     this.#show(open);
     if (!open) return this.#opener.focus();
-    this.#name.value = 'Checklist';
+    this.#name.value = t.checklists.initial;
     this.#name.select();
   }
 

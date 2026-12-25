@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { iconButton } from './parts';
 
 /** The buttons to undo and redo. They keep the focus also when there is nothing left to do. */
@@ -6,10 +7,10 @@ export class StepButtons {
   readonly #redo: HTMLButtonElement;
 
   constructor(run: (kind: 'undo' | 'redo') => void) {
-    this.#undo = iconButton('undo', 'Undo', () => run('undo'));
-    this.#redo = iconButton('redo', 'Redo', () => run('redo'));
-    this.#undo.title = 'Undo (Ctrl+Z, ⌘Z)';
-    this.#redo.title = 'Redo (Ctrl+Shift+Z, ⌘⇧Z)';
+    this.#undo = iconButton('undo', t.buttons.undo, () => run('undo'));
+    this.#redo = iconButton('redo', t.buttons.redo, () => run('redo'));
+    this.#undo.title = t.undoKeys;
+    this.#redo.title = t.redoKeys;
   }
 
   get elements(): readonly HTMLElement[] {

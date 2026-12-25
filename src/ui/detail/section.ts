@@ -30,8 +30,5 @@ export interface Section {
   destroy?(): void;
 }
 
-/** What to say when a text does not fit. */
-export const tooLong = (limit: number): string => `This text is too long: at most ${limit.toLocaleString('en')} characters fit.`;
-
 export const sectionBox = (name: string, tools: readonly Node[], ...body: readonly Node[]): HTMLElement =>
   el('section', { class: 'part', attrs: { 'aria-label': name } }, el('div', { class: 'part-head' }, el('h2', { text: name }), ...tools), ...body);

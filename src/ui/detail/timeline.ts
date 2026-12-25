@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { BoardState, Card } from '../../model/types';
 import { HistoryList } from '../history-list';
 import { sectionBox, type CardContext, type Section } from './section';
@@ -9,8 +10,8 @@ export class Timeline implements Section {
   #shown: Card | null = null;
 
   constructor(card: CardContext) {
-    this.#list = new HistoryList('No changes yet.', card.id);
-    this.element = sectionBox('Timeline', [], this.#list.element);
+    this.#list = new HistoryList(t.detail.noChanges, card.id);
+    this.element = sectionBox(t.detail.timeline, [], this.#list.element);
   }
 
   update(state: BoardState, card: Card): void {

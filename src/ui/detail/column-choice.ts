@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import type { Column } from '../../model/types';
 import { el } from '../dom';
 import { icon } from '../icons';
@@ -14,11 +15,11 @@ export class ColumnChoice {
     this.element = el('button', {
       class: 'column-choice', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
       on: {
-        click: () => openMenu(this.element, 'Move to a column', this.#columns.map(({ id, name }) => ({
+        click: () => openMenu(this.element, t.detail.move, this.#columns.map(({ id, name }) => ({
           label: name, radio: true, checked: id === this.#current, run: () => { if (id !== this.#current) onMove(id); },
         }))),
       },
-    }, el('span', { class: 'column-choice-label', text: 'Column:' }), ' ', this.#name, icon('chevron'));
+    }, el('span', { class: 'column-choice-label', text: t.detail.column }), ' ', this.#name, icon('chevron'));
   }
 
   update(columns: readonly Column[], current: string): void {

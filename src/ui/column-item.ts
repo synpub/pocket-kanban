@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import type { Column } from '../model/types';
 import type { BoardCommands } from './commands';
@@ -6,7 +7,6 @@ import { adopt, el, reconcile } from './dom';
 import { editor } from './editor';
 import { icon } from './icons';
 import { openMenu } from './menu';
-import { plural } from './parts';
 
 /** A column on the board. The element stays the same for as long as the column is on it. */
 export class ColumnItem {
@@ -31,7 +31,7 @@ export class ColumnItem {
     }, icon('more'));
     this.#menuButton = menuButton;
     this.composer = new Composer({
-      open: 'Add a card', label: 'Card title', add: 'Add card', maxLength: LIMITS.title,
+      open: t.column.addCard, label: t.card.title, add: t.column.addCardButton, maxLength: LIMITS.title,
       onAdd: (title) => commands.addCard(this.#col.id, title),
     });
     this.header = el('header', { class: 'column-header' }, this.#heading, this.#count, menuButton);
@@ -58,11 +58,11 @@ export class ColumnItem {
     this.#total = total;
     this.element.classList.toggle('done', col.done);
     this.element.setAttribute('aria-label', col.name);
-    this.#menuButton.setAttribute('aria-label', `Column menu: ${col.name}`);
+    this.#menuButton.setAttribute('aria-label', t.column.menuOf(col.name));
     this.name.replaceChildren(col.name, ...(col.done ? [icon('check')] : []));
     const all = cards.length === count;
     this.#count.textContent = all ? String(count) : `${cards.length} / ${count}`;
-    this.#count.title = all ? plural(count, 'card') : `${cards.length} of ${plural(count, 'card')} shown`;
+    this.#count.title = all ? t.column.cards(count) : t.column.cardsShown(cards.length, count);
     reconcile(this.list, cards);
   }
 
@@ -73,7 +73,7 @@ export class ColumnItem {
     const area = editor({
       value: this.#col.name,
       text,
-      label: 'Column name',
+      label: t.column.name,
       maxLength: LIMITS.name,
       onDone: (name) => {
         const hadFocus = area === document.activeElement;
@@ -90,14 +90,14 @@ export class ColumnItem {
 
   #openMenu(anchor: HTMLElement): void {
     const { id, name, done } = this.#col;
-    openMenu(anchor, `Column ${name}`, [
-      { label: 'Rename', run: () => this.rename() },
-      { label: 'Cards here are completed', checked: done, run: () => this.#commands.setColumnDone(id, !done) },
+    openMenu(anchor, t.column.menu(name), [
+      { label: t.buttons.rename, run: () => this.rename() },
+      { label: t.column.completes, checked: done, run: () => this.#commands.setColumnDone(id, !done) },
       'separator',
-      { label: 'Move left', disabled: this.#index === 0, run: () => this.#commands.nudgeColumn(id, -1) },
-      { label: 'Move right', disabled: this.#index === this.#total - 1, run: () => this.#commands.nudgeColumn(id, 1) },
+      { label: t.column.moveLeft, disabled: this.#index === 0, run: () => this.#commands.nudgeColumn(id, -1) },
+      { label: t.column.moveRight, disabled: this.#index === this.#total - 1, run: () => this.#commands.nudgeColumn(id, 1) },
       'separator',
-      { label: 'Archive column', run: () => this.#commands.archiveColumn(id) },
+      { label: t.column.archive, run: () => this.#commands.archiveColumn(id) },
     ]);
   }
 }

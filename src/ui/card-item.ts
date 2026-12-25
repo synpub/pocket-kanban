@@ -1,4 +1,5 @@
 import { dueStatus, formatDue } from '../board/dates';
+import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import type { BoardState, Card } from '../model/types';
 import type { CardPart, Settings } from '../settings/settings';
@@ -6,7 +7,7 @@ import type { BoardCommands } from './commands';
 import { el } from './dom';
 import { editor } from './editor';
 import { icon, type IconName } from './icons';
-import { labelChip, personBadge, plural } from './parts';
+import { labelChip, personBadge } from './parts';
 
 /** Everything a card's face depends on: if none of it changed, there is nothing to draw. */
 interface Face {
@@ -38,15 +39,15 @@ function badges({ card, done, today }: Face): readonly HTMLElement[] {
   const list: HTMLElement[] = [];
   if (card.due) {
     const status = done ? 'met' : dueStatus(card.due, today);
-    const label = { met: 'Due date', overdue: 'Overdue', today: 'Due today', later: 'Due date' }[status];
+    const label = { met: t.card.due, overdue: t.card.overdue, today: t.card.dueToday, later: t.card.due }[status];
     list.push(badge(status, 'clock', formatDue(card.due, today), label));
   }
   if (card.checks.length) {
     const ticked = card.checks.filter((item) => item.done).length;
-    list.push(badge('checks', 'check', `${ticked}/${card.checks.length}`, `${ticked} of ${plural(card.checks.length, 'item')} done`));
+    list.push(badge('checks', 'check', `${ticked}/${card.checks.length}`, t.card.checks(ticked, card.checks.length)));
   }
-  if (card.comments.length) list.push(badge('comments', 'comment', String(card.comments.length), plural(card.comments.length, 'comment')));
-  if (card.files.length) list.push(badge('files', 'file', String(card.files.length), plural(card.files.length, 'file')));
+  if (card.comments.length) list.push(badge('comments', 'comment', String(card.comments.length), t.card.comments(card.comments.length)));
+  if (card.files.length) list.push(badge('files', 'file', String(card.files.length), t.card.files(card.files.length)));
   return list;
 }
 
@@ -55,21 +56,21 @@ function spokenFace(face: Face): string {
   const { card, labels, people, done, today } = face;
   return [
     card.title,
-    ...card.labels.map((id) => `label ${labels[id]!.name}`),
-    ...(card.due ? [`${!done && dueStatus(card.due, today) === 'overdue' ? 'overdue' : 'due'} ${formatDue(card.due, today)}`] : []),
-    ...(card.people.length ? [`assigned to ${card.people.map((id) => people[id]!.name).join(', ')}`] : []),
+    ...card.labels.map((id) => t.card.spokenLabel(labels[id]!.name)),
+    ...(card.due ? [t.card.spokenDue(formatDue(card.due, today), !done && dueStatus(card.due, today) === 'overdue')] : []),
+    ...(card.people.length ? [t.card.spokenPeople(t.list(card.people.map((id) => people[id]!.name)))] : []),
     ...badges({ ...face, card: { ...card, due: null } }).map((item) => item.title),
   ].join(', ');
 }
 
 /** A card on the board. The element stays the same for as long as the card is on it. */
 export class CardItem {
-  readonly box = el('div', { class: 'card', attrs: { role: 'group', 'aria-roledescription': 'card', 'aria-describedby': 'card-help', tabindex: -1 } });
+  readonly box = el('div', { class: 'card', attrs: { role: 'group', 'aria-roledescription': t.card.role, 'aria-describedby': 'card-help', tabindex: -1 } });
   readonly element = el('li', {}, this.box);
   readonly #id: string;
   readonly #commands: BoardCommands;
   /** Its place in the column. Kept apart from the face, as it changes also when only the others move. */
-  readonly #number = el('span', { class: 'number', attrs: { title: 'Its place in the column' } });
+  readonly #number = el('span', { class: 'number', attrs: { title: t.card.place } });
   #place = '';
   #face: Face | null = null;
   #editing = false;
@@ -89,7 +90,7 @@ export class CardItem {
 
   update(face: Face, number: number, total: number): void {
     this.#number.textContent = String(number);
-    const place = `number ${number} of ${total}`;
+    const place = t.card.spokenPlace(number, total);
     const moved = place !== this.#place;
     this.#place = place;
     if (moved && this.#face) this.#describe(this.#face);
@@ -107,7 +108,7 @@ export class CardItem {
     const area = editor({
       value: face.card.title,
       text,
-      label: 'Card title',
+      label: t.card.title,
       maxLength: LIMITS.title,
       onDone: (title) => {
         const hadFocus = this.box.contains(document.activeElement);
@@ -139,8 +140,8 @@ export class CardItem {
       el('div', { class: 'card-head' }, ...(settings.hidden.includes('number') ? [] : [this.#number]), el('p', { class: 'card-title', text: card.title })),
       ...(info.length || faces.length ? [el('div', { class: 'card-info' }, ...info, el('span', { class: 'people' }, ...faces))] : []),
       el('div', { class: 'card-buttons' },
-        button('edit', 'Edit title', () => this.edit()),
-        button('archive', 'Archive', () => this.#commands.archiveCard(this.#id))),
+        button('edit', t.card.editTitle, () => this.edit()),
+        button('archive', t.archiving.button, () => this.#commands.archiveCard(this.#id))),
     );
   }
 }

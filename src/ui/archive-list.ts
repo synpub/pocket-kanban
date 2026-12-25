@@ -1,10 +1,11 @@
 import { allCardsIn, purge, restoreCard, searchArchive } from '../board/archive';
+import { t } from '../i18n';
 import type { Op } from '../model/schema';
 import type { BoardState, Card, Column } from '../model/types';
 import { confirmAction } from './dialogs';
 import { el } from './dom';
 import { KeyedList, type ItemView } from './keyed';
-import { plural, searchField, textButton } from './parts';
+import { searchField, textButton } from './parts';
 
 const PAGE = 50;
 
@@ -20,13 +21,13 @@ export interface ArchiveContext {
 export class ArchiveList {
   readonly element: HTMLElement;
   readonly #context: ArchiveContext;
-  readonly #search = searchField('Search the archive', { input: () => { this.#count = PAGE; this.#render(); } });
+  readonly #search = searchField(t.archive.search, { input: () => { this.#count = PAGE; this.#render(); } });
   readonly #columns: KeyedList<Column>;
   readonly #cards: KeyedList<Card>;
   readonly #columnsPart: HTMLElement;
   readonly #cardsPart: HTMLElement;
   readonly #empty = el('p', { class: 'none' });
-  readonly #more = textButton('Show more', () => this.#showMore(), 'small');
+  readonly #more = textButton(t.archive.showMore, () => this.#showMore(), 'small');
   #state: BoardState | null = null;
   #count = PAGE;
 
@@ -34,10 +35,10 @@ export class ArchiveList {
     this.#context = context;
     this.#columns = new KeyedList(el('ul', { class: 'file-list' }), (col) => this.#columnView(col), () => this.#search);
     this.#cards = new KeyedList(el('ul', { class: 'file-list' }), (card) => this.#cardView(card), () => this.#search);
-    const part = (title: string, ...children: readonly HTMLElement[]): HTMLElement =>
-      el('section', { class: 'part', attrs: { 'aria-label': `Archived ${title.toLowerCase()}` } }, el('div', { class: 'part-head' }, el('h2', { text: title })), ...children);
-    this.#columnsPart = part('Columns', this.#columns.element);
-    this.#cardsPart = part('Cards', this.#cards.element, el('div', {}, this.#more));
+    const part = (title: string, label: string, ...children: readonly HTMLElement[]): HTMLElement =>
+      el('section', { class: 'part', attrs: { 'aria-label': label } }, el('div', { class: 'part-head' }, el('h2', { text: title })), ...children);
+    this.#columnsPart = part(t.archive.columns, t.archive.archivedColumns, this.#columns.element);
+    this.#cardsPart = part(t.archive.cards, t.archive.archivedCards, this.#cards.element, el('div', {}, this.#more));
     this.element = el('div', { class: 'archive' }, this.#search, this.#empty, this.#columnsPart, this.#cardsPart);
   }
 
@@ -56,7 +57,7 @@ export class ArchiveList {
     this.#cardsPart.hidden = !cards.length;
     this.#more.hidden = cards.length <= this.#count;
     this.#empty.hidden = columns.length + cards.length > 0;
-    this.#empty.textContent = text ? 'Nothing in the archive has these words.' : 'The archive is empty. Cards and columns you archive are kept here.';
+    this.#empty.textContent = text ? t.archive.notFound : t.archive.empty;
   }
 
   #showMore(): void {
@@ -71,36 +72,33 @@ export class ArchiveList {
       let item = first;
       const name = el('span');
       const where = el('span', { class: 'when' });
-      const back = textButton('Restore', () => void restore(item), 'small');
-      const purgeButton = textButton('Delete forever', () => void remove(item), 'small');
+      const back = textButton(t.buttons.restore, () => void restore(item), 'small');
+      const purgeButton = textButton(t.buttons.deleteForever, () => void remove(item), 'small');
       return {
         element: el('li', {}, el('div', { class: 'file-name' }, name, where), back, purgeButton),
         update: (next) => {
           item = next;
           name.textContent = nameOf(item);
           where.textContent = about(item, this.#state!);
-          back.setAttribute('aria-label', `Restore ${nameOf(item)}`);
-          purgeButton.setAttribute('aria-label', `Delete forever ${nameOf(item)}`);
+          back.setAttribute('aria-label', t.archive.restore(nameOf(item)));
+          purgeButton.setAttribute('aria-label', t.archive.deleteForever(nameOf(item)));
         },
       };
     };
   }
 
-  readonly #columnView = this.#view<Column>(({ name }) => name, ({ id }, state) => plural(allCardsIn(state, id).length, 'card'), async ({ id, name }) => {
-    if (await this.#context.change(() => [{ t: 'col.restore', id }])) this.#context.offerUndo(`Column “${name}” restored, with its cards`);
-  }, ({ id, name }) => {
-    const count = allCardsIn(this.#state!, id).length;
-    return this.#purge('col', id, name, count ? `It will be deleted with its ${plural(count, 'card')}, and with everything in them.` : 'There are no cards in it.');
-  });
+  readonly #columnView = this.#view<Column>(({ name }) => name, ({ id }, state) => t.column.cards(allCardsIn(state, id).length), async ({ id, name }) => {
+    if (await this.#context.change(() => [{ t: 'col.restore', id }])) this.#context.offerUndo(t.archive.columnRestored(name));
+  }, ({ id, name }) => this.#purge('col', id, name, t.archive.deleteColumn(allCardsIn(this.#state!, id).length)));
 
-  readonly #cardView = this.#view<Card>(({ title }) => title, ({ col }, { cols }) => `From “${cols[col]!.name}”${cols[col]!.archived ? ', which is in the archive too' : ''}`, async ({ id, title }) => {
+  readonly #cardView = this.#view<Card>(({ title }) => title, ({ col }, { cols }) => t.archive.from(cols[col]!.name, cols[col]!.archived), async ({ id, title }) => {
     if (!await this.#context.change((state) => restoreCard(state, id))) return;
     const card = this.#state?.cards[id];
-    if (card) this.#context.offerUndo(`“${title}” restored to “${this.#state!.cols[card.col]!.name}”`);
-  }, ({ id, title }) => this.#purge('card', id, title, 'It will be deleted with its comments, its files and its history.'));
+    if (card) this.#context.offerUndo(t.archive.cardRestored(title, this.#state!.cols[card.col]!.name));
+  }, ({ id, title }) => this.#purge('card', id, title, t.archive.deleteCard));
 
   async #purge(kind: 'card' | 'col', id: string, name: string, what: string): Promise<void> {
-    if (!await confirmAction(`Delete “${name}” forever?`, `${what} This cannot be undone.`, 'Delete forever')) return;
+    if (!await confirmAction(t.archive.delete(name), what, t.buttons.deleteForever)) return;
     let gone: readonly string[] = [];
     const deleted = await this.#context.change((state) => {
       gone = kind === 'card' ? [id] : allCardsIn(state, id).map((card) => card.id);
@@ -110,6 +108,6 @@ export class ArchiveList {
     });
     if (!deleted || this.#state?.[kind === 'card' ? 'cards' : 'cols'][id]) return;
     this.#context.forget(gone);
-    this.#context.show(`“${name}” deleted forever.`);
+    this.#context.show(t.archive.deleted(name));
   }
 }

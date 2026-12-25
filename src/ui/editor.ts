@@ -1,5 +1,6 @@
 import { cleanLine } from '../board/text';
 import { el } from './dom';
+import { UNSAVED } from './language-change';
 
 interface EditorOptions {
   readonly value: string;
@@ -22,7 +23,7 @@ export function editor({ value, text: start = value, label, maxLength, onDone }:
   };
   const area = el('textarea', {
     class: 'editor',
-    attrs: { rows: 1, maxlength: maxLength, 'aria-label': label },
+    attrs: { rows: 1, maxlength: maxLength, 'aria-label': label, ...UNSAVED },
     on: {
       keydown: (event) => {
         // While composing, for example in Japanese, Enter chooses a word.

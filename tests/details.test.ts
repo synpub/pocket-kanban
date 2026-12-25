@@ -87,7 +87,7 @@ describe('files', () => {
     expect(['image/png', 'image/jpeg', 'image/gif', 'image/webp'].every(isPreviewable)).toBe(true);
     expect(['image/svg+xml', 'text/html', 'application/pdf'].some(isPreviewable)).toBe(false);
   });
-  it.each([[0, '0 B'], [1023, '1023 B'], [1536, '1.5 KB'], [20 * 1024 * 1024, '20 MB']])('size %i', (size, expected) => expect(formatSize(size)).toBe(expected));
+  it.each([[0, '0 B'], [1023, '1,023 B'], [1536, '1.5 KB'], [20 * 1024 * 1024, '20 MB']])('size %i', (size, expected) => expect(formatSize(size)).toBe(expected));
   it('saves the content together with the change', async () => {
     const { state } = await createBoard('Files');
     const card = id('x');

@@ -1,4 +1,5 @@
 import { NONE, type Filter, type FilterGroup } from '../board/filter';
+import { LOCALE, t } from '../i18n';
 import type { BoardState, Color, Person } from '../model/types';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
@@ -13,14 +14,14 @@ export interface Choice {
 }
 
 const DUE: readonly Choice[] = [
-  { id: 'overdue', name: 'Overdue', icon: 'alert' }, { id: 'today', name: 'Due today', icon: 'day' }, { id: 'week', name: 'Within 7 days', icon: 'week' },
-  { id: 'month', name: 'Within 30 days', icon: 'month' }, { id: NONE, name: 'No due date', icon: 'noDay' },
+  { id: 'overdue', name: t.filter.overdue, icon: 'alert' }, { id: 'today', name: t.filter.today, icon: 'day' }, { id: 'week', name: t.filter.week, icon: 'week' },
+  { id: 'month', name: t.filter.month, icon: 'month' }, { id: NONE, name: t.filter.noDay, icon: 'noDay' },
 ];
-const STATE: readonly Choice[] = [{ id: 'open', name: 'Not completed', icon: 'open' }, { id: 'done', name: 'Completed', icon: 'done' }];
-const NOBODY: Choice = { id: NONE, name: 'Nobody', icon: 'nobody' };
-const NO_LABEL: Choice = { id: NONE, name: 'No label', icon: 'noLabel' };
+const STATE: readonly Choice[] = [{ id: 'open', name: t.filter.open, icon: 'open' }, { id: 'done', name: t.filter.done, icon: 'done' }];
+const NOBODY: Choice = { id: NONE, name: t.filter.nobody, icon: 'nobody' };
+const NO_LABEL: Choice = { id: NONE, name: t.filter.noLabel, icon: 'noLabel' };
 
-const sorted = <T extends { readonly name: string }>(items: Readonly<Record<string, T>>): readonly T[] => Object.values(items).toSorted((a, b) => a.name.localeCompare(b.name));
+const sorted = <T extends { readonly name: string }>(items: Readonly<Record<string, T>>): readonly T[] => Object.values(items).toSorted((a, b) => a.name.localeCompare(b.name, LOCALE));
 
 export const choicesOf = ({ people, labels }: BoardState): Readonly<Record<FilterGroup, readonly Choice[]>> => ({
   due: DUE, state: STATE,
@@ -49,7 +50,7 @@ export function activeChoices(state: BoardState, filter: Filter): readonly Activ
   const all = choicesOf(state);
   const text = filter.text.trim();
   return [
-    ...(text ? [{ id: 'text', group: 'text', choice: '', name: `“${text}”`, icon: 'search' } as const] : []),
+    ...(text ? [{ id: 'text', group: 'text', choice: '', name: t.quote(text), icon: 'search' } as const] : []),
     ...(['due', 'labels', 'people', 'state'] as const).flatMap((group) => all[group].filter(({ id }) => (filter[group] as readonly string[]).includes(id))
       .map((choice) => ({ ...choice, group, choice: choice.id, id: `${group}:${choice.id}` }))),
   ];

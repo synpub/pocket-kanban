@@ -1,5 +1,6 @@
 import { formatMoment } from '../../board/dates';
 import { FIELD, type Drafts } from '../../board/drafts';
+import { t } from '../../i18n';
 import { newId } from '../../model/ids';
 import { LIMITS } from '../../model/limits';
 import type { BoardState, Card, Comment } from '../../model/types';
@@ -9,7 +10,7 @@ import { KeyedList, type ItemView } from '../keyed';
 import { markdown } from '../markdown';
 import { textButton } from '../parts';
 import { RichText } from '../rich/rich-text';
-import { sectionBox, tooLong, type CardContext, type Section } from './section';
+import { sectionBox, type CardContext, type Section } from './section';
 
 interface WriterOptions {
   readonly label: string;
@@ -42,7 +43,7 @@ function writer({ label, action, drafts, field, value = '', send, onCancel, show
     }
     busy = false;
   };
-  const editor = new RichText({ label, placeholder: label, maxLength: LIMITS.comment, onInput: keep, onTooLong: () => show(tooLong(LIMITS.comment)) });
+  const editor = new RichText({ label, placeholder: label, maxLength: LIMITS.comment, onInput: keep, onTooLong: () => show(t.tooLong(LIMITS.comment)) });
   const onKey = (event: KeyboardEvent): void => {
     // The address of a link is in a form of its own.
     if (event.isComposing || (event.target as Element).closest('.rich-link')) return;
@@ -56,7 +57,7 @@ function writer({ label, action, drafts, field, value = '', send, onCancel, show
     }
   };
   const element = el('div', { class: 'writer', on: { keydown: onKey } }, editor.element,
-    el('div', { class: 'row' }, textButton(action, () => void submit(), 'primary'), ...(onCancel ? [textButton('Cancel', onCancel)] : [])));
+    el('div', { class: 'row' }, textButton(action, () => void submit(), 'primary'), ...(onCancel ? [textButton(t.buttons.cancel, onCancel)] : [])));
   editor.value = draft?.text ?? value;
   return { element, editor };
 }
@@ -70,12 +71,12 @@ export class Comments implements Section {
   constructor(card: CardContext) {
     this.#card = card;
     const { element, editor } = writer({
-      show: card.show, label: 'Write a comment', action: 'Comment', drafts: card.drafts, field: FIELD.comment,
+      show: card.show, label: t.comments.write, action: t.comments.send, drafts: card.drafts, field: FIELD.comment,
       send: (text) => card.change(() => [{ t: 'comment.add', card: card.id, id: newId(), text }]),
     });
     this.#list = new KeyedList(el('ol', { class: 'comment-list' }), (comment) => this.#commentView(comment), () => editor);
     this.#editors.add(editor);
-    this.element = sectionBox('Comments', [], this.#list.element, element);
+    this.element = sectionBox(t.comments.title, [], this.#list.element, element);
   }
 
   update(_: BoardState, card: Card): void {
@@ -93,8 +94,8 @@ export class Comments implements Section {
     const field = FIELD.editedComment(id);
     const when = el('span', { class: 'when' });
     const text = el('div', { class: 'written' });
-    const edit = textButton('Edit', () => open().focus(), 'small');
-    const tools = el('span', { class: 'tools' }, edit, textButton('Delete', () => void remove(), 'small'));
+    const edit = textButton(t.buttons.edit, () => open().focus(), 'small');
+    const tools = el('span', { class: 'tools' }, edit, textButton(t.buttons.delete, () => void remove(), 'small'));
     const body = el('div', {}, text);
     let editor: RichText | null = null;
     const close = (): void => {
@@ -113,13 +114,13 @@ export class Comments implements Section {
     const open = (): RichText => {
       const { element, editor: opened } = writer({
         show: card.show,
-        label: 'Edit comment', action: 'Save', onCancel: () => { card.drafts.set(field, null); close(); },
+        label: t.comments.editing, action: t.buttons.save, onCancel: () => { card.drafts.set(field, null); close(); },
         drafts: card.drafts, field, value: comment!.text,
         send: async (changed, base) => {
           const now = comment!.text;
           // Not touched here: nothing to save, whatever happened to it in another tab.
           const same = changed === base || changed === now;
-          if (!same && now !== base && !await confirmAction('Replace the newer text?', `This comment was changed in another tab, and now it is: “${now}”`, 'Replace')) return false;
+          if (!same && now !== base && !await confirmAction(t.comments.replace, t.comments.replaceText(now), t.buttons.replace)) return false;
           const saved = same || await card.change(() => [{ t: 'comment.set', card: card.id, id, text: changed }]);
           if (saved && element.isConnected) close();
           return saved;
@@ -132,14 +133,14 @@ export class Comments implements Section {
       return opened;
     };
     const remove = async (): Promise<void> => {
-      if (!await confirmRemoval('Delete this comment?', 'It will be removed from the card.', 'Delete')) return;
-      if (await card.change(() => [{ t: 'comment.remove', card: card.id, id }])) card.offerUndo('Comment deleted');
+      if (!await confirmRemoval(t.comments.delete, t.comments.deleteText, t.buttons.delete)) return;
+      if (await card.change(() => [{ t: 'comment.remove', card: card.id, id }])) card.offerUndo(t.comments.deleted);
     };
     return {
       destroy: drop,
-      element: el('li', {}, el('div', { class: 'comment-head' }, el('strong', { text: 'You' }), when, tools), body),
+      element: el('li', {}, el('div', { class: 'comment-head' }, el('strong', { text: t.history.you }), when, tools), body),
       update: (next) => {
-        when.textContent = formatMoment(next.at) + (next.editedAt ? ' (edited)' : '');
+        when.textContent = formatMoment(next.at) + (next.editedAt ? t.comments.edited : '');
         // The same elements for the same text: there may be a selection, or the focus, in it.
         if (next === comment) return;
         const opening = !comment;

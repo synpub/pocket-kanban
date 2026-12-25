@@ -1,5 +1,6 @@
 import { formatMoment } from '../../board/dates';
 import { FIELD, type Drafts } from '../../board/drafts';
+import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
 import { columnsOf } from '../../model/select';
 import type { BoardState, Card } from '../../model/types';
@@ -40,7 +41,7 @@ export class CardPanel {
     this.#id = context.id;
     this.drafts = context.drafts;
     this.#title = new TextField({
-      label: 'Title', maxLength: LIMITS.title, drafts: context.drafts, field: FIELD.title,
+      label: t.detail.title, maxLength: LIMITS.title, drafts: context.drafts, field: FIELD.title,
       save: (title) => context.change(() => [{ t: 'card.set', id: context.id, title }]),
       onEnter: () => this.#title.area.blur(),
     });
@@ -51,8 +52,8 @@ export class CardPanel {
       new Due(context), labelsSection(context), peopleSection(context), new Description(context), new Checklists(context), files, new Comments(context),
       new Timeline(context),
     ];
-    const close = iconButton('close', 'Close', () => this.close());
-    const archive = iconButton('archive', 'Archive', () => events.onArchive());
+    const close = iconButton('close', t.buttons.close, () => this.close());
+    const archive = iconButton('archive', t.archiving.button, () => events.onArchive());
     close.autofocus = true;
     this.dialog = el('dialog', { class: 'panel' },
       el('div', { class: 'panel-body' },
@@ -94,7 +95,7 @@ export class CardPanel {
 
   #render(state: BoardState, card: Card): void {
     this.dialog.setAttribute('aria-label', card.title);
-    this.#created.textContent = `Created ${formatMoment(card.createdAt)}`;
+    this.#created.textContent = t.detail.created(formatMoment(card.createdAt));
     this.#title.update(card.title);
     this.#column.update(columnsOf(state), card.col);
     for (const section of this.#sections) section.update(state, card);

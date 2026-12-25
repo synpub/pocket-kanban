@@ -1,19 +1,20 @@
 import { dayOf } from '../board/dates';
 import { countCards, countFilters, currentFilter, NO_FILTER, toggleFilter, type Filter, type FilterCounts, type FilterGroup } from '../board/filter';
+import { t } from '../i18n';
 import type { BoardState } from '../model/types';
-import { ActiveFilters, cardsShown } from './active-filters';
+import { ActiveFilters } from './active-filters';
 import { el } from './dom';
 import { choicesOf, faceOf, type Choice } from './filter-choices';
 import { icon, type IconName } from './icons';
 import { KeyedList, type ItemView } from './keyed';
-import { iconButton, plural, searchField, textButton, toolButton } from './parts';
+import { iconButton, searchField, textButton, toolButton } from './parts';
 
 const NO_CARDS: FilterCounts = { shown: 0, total: 0, choices: { people: new Map(), due: new Map(), labels: new Map(), state: new Map() } };
 
 /** Without any, there is nothing to choose from: how to have some. */
 const EMPTY: Partial<Record<FilterGroup, string>> = {
-  labels: 'No labels yet. Open a card to add one.',
-  people: 'No people yet. Open a card to assign it to somebody.',
+  labels: t.filter.noLabels,
+  people: t.filter.noPeople,
 };
 
 /** The button in the bar of the board, and the box where the filters are chosen. The board stays in sight, and follows at once. */
@@ -25,9 +26,9 @@ export class FilterBox {
   readonly #button: HTMLButtonElement;
   readonly #on = el('span', { class: 'on' });
   readonly #shown = el('strong');
-  readonly #clear = textButton('Clear filters', () => { this.clear(); this.#text.focus(); }, 'small');
-  readonly #clearText = iconButton('close', 'Clear the search', () => { this.#text.value = ''; this.#change({ ...this.#filter, text: '' }); this.#text.focus(); });
-  readonly #text = searchField('Search titles and descriptions', {
+  readonly #clear = textButton(t.buttons.clearFilters, () => { this.clear(); this.#text.focus(); }, 'small');
+  readonly #clearText = iconButton('close', t.filter.clearSearch, () => { this.#text.value = ''; this.#change({ ...this.#filter, text: '' }); this.#text.focus(); });
+  readonly #text = searchField(t.filter.search, {
     input: () => this.#change({ ...this.#filter, text: this.#text.value }),
     // Everything is already there: Enter goes to see it.
     keydown: (event) => {
@@ -54,19 +55,19 @@ export class FilterBox {
       if (hint) this.#hints[name] = hint;
       return el('fieldset', {}, el('legend', {}, icon(sign), title), this.#groups[name].element, ...(hint ? [hint] : []));
     };
-    this.#box = el('div', { class: 'filters', attrs: { id: 'filters', popover: 'auto', role: 'dialog', 'aria-label': 'Filters' }, on: {
+    this.#box = el('div', { class: 'filters', attrs: { id: 'filters', popover: 'auto', role: 'dialog', 'aria-label': t.filter.box }, on: {
       beforetoggle: ({ newState }) => {
         if (newState !== 'open') return;
         this.#counts = this.#count();
         this.#draw();
       },
     } }, el('div', { class: 'search' }, icon('search'), this.#text, this.#clearText),
-      part('Due date', 'month', 'due'), part('Labels', 'label', 'labels'), part('Assigned to', 'person', 'people'), part('Status', 'done', 'state'),
+      part(t.filter.due, 'month', 'due'), part(t.filter.labels, 'label', 'labels'), part(t.filter.people, 'person', 'people'), part(t.filter.state, 'done', 'state'),
       el('div', { class: 'filter-end' }, this.#shown, this.#clear));
-    this.#button = toolButton('filter', 'Filter', () => undefined);
+    this.#button = toolButton('filter', t.filter.button, () => undefined);
     this.#button.setAttribute('popovertarget', 'filters');
     this.#button.classList.add('filter-button');
-    this.#button.title = 'Filter the cards (F)';
+    this.#button.title = t.filter.buttonKeys;
     this.#button.append(this.#on);
     this.active = new ActiveFilters({ change: (filter) => { this.#text.value = filter.text; this.#change(filter); }, clear: () => this.clear(), button: this.#button });
     this.element = el('div', { class: 'filter-tools' }, this.#button, this.#box);
@@ -92,7 +93,7 @@ export class FilterBox {
     // While typing, it is this one that knows better.
     if (this.#text.value !== filter.text && document.activeElement !== this.#text) this.#text.value = filter.text;
     this.#on.hidden = !count;
-    this.#on.replaceChildren(String(count), el('span', { class: 'visually-hidden', text: ' on' }));
+    this.#on.replaceChildren(String(count), el('span', { class: 'visually-hidden', text: t.filter.on(count) }));
     this.#button.classList.toggle('active', count > 0);
     const open = this.#box.matches(':popover-open');
     if (count || open) this.#counts = this.#count();
@@ -113,7 +114,7 @@ export class FilterBox {
       this.#groups[name].render(none ? [] : choices[name]);
       if (this.#hints[name]) this.#hints[name].hidden = !none;
     }
-    this.#shown.textContent = cardsShown(this.#counts);
+    this.#shown.textContent = t.filter.shown(this.#counts.shown, this.#counts.total);
     this.#clear.disabled = !countFilters(this.#filter);
     this.#clearText.hidden = !this.#text.value;
   }
@@ -135,7 +136,8 @@ export class FilterBox {
         const cards = this.#counts.choices[group].get(id) ?? 0;
         box.checked = (this.#filter[group] as readonly string[]).includes(id);
         face.replaceChildren(...faceOf(choice));
-        count.replaceChildren(String(cards), el('span', { class: 'visually-hidden', text: plural(cards, 'card').slice(String(cards).length) }));
+        const number = t.number(cards);
+        count.replaceChildren(number, el('span', { class: 'visually-hidden', text: t.column.cards(cards).slice(number.length) }));
         pill.classList.toggle('empty', !cards);
       },
     };

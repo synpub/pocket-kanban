@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url';
 import { test as base, chromium, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-export interface Target { target: 'web' | 'extension' }
+export interface Target {
+  target: 'web' | 'extension';
+  /** The language of Chrome. */
+  language: string;
+}
 interface Fixtures { context: BrowserContext; address: string; page: Page }
 
 const DIST = fileURLToPath(new URL('../dist/chrome-mv3', import.meta.url));
@@ -21,9 +25,10 @@ async function extensionId(context: BrowserContext): Promise<string> {
 
 export const test = base.extend<Fixtures & Target>({
   target: ['web', { option: true }],
-  context: async ({ target }, use) => {
+  language: ['en-US', { option: true }],
+  context: async ({ target, language }, use) => {
     const args = target === 'extension' ? [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`] : [];
-    const context = await chromium.launchPersistentContext('', { channel: 'chromium', args, viewport: { width: 1280, height: 800 } });
+    const context = await chromium.launchPersistentContext('', { channel: 'chromium', locale: language, args, viewport: { width: 1280, height: 800 } });
     await use(context);
     await context.close();
   },

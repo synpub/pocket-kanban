@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { newId } from '../model/ids';
 import { LIMITS } from '../model/limits';
 import type { Op } from '../model/schema';
@@ -31,7 +32,6 @@ export function fileOp(card: string, { name, type }: Pick<File, 'name' | 'type'>
 }
 
 export function formatSize(bytes: number): string {
-  const units = ['B', 'KB', 'MB'];
   const unit = bytes < 1024 ? 0 : bytes < 1024 ** 2 ? 1 : 2;
-  return `${Number((bytes / 1024 ** unit).toFixed(1))} ${units[unit]}`;
+  return `${t.number(Number((bytes / 1024 ** unit).toFixed(1)))} ${t.fileSize.units[unit]}`;
 }

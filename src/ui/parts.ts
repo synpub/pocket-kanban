@@ -1,8 +1,7 @@
+import { t } from '../i18n';
 import type { Color, Label, Person } from '../model/types';
 import { el, type Listeners } from './dom';
 import { icon, type IconName } from './icons';
-
-export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const initials = ({ name }: Person): string =>
   name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]!.toUpperCase()).join('');
@@ -17,7 +16,7 @@ export function labelChip({ name, color }: Pick<Label, 'name' | 'color'>): HTMLE
 }
 
 export function swatch(group: string, color: Color, onChoose: () => void): HTMLInputElement {
-  const input = el('input', { class: 'swatch', attrs: { type: 'radio', name: group, value: color, 'aria-label': color, title: color }, on: { change: onChoose } });
+  const input = el('input', { class: 'swatch', attrs: { type: 'radio', name: group, value: color, 'aria-label': t.colors[color], title: t.colors[color] }, on: { change: onChoose } });
   input.dataset.color = color;
   return input;
 }
