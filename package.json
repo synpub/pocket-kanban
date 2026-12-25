@@ -1,7 +1,7 @@
 {
   "name": "pocket-kanban",
   "description": "A kanban board that lives in Chrome. Everything stays on your computer.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "SEE LICENSE IN LICENSE.md",
   "homepage": "https://github.com/synpub/pocket-kanban",
   "private": true,
@@ -17,7 +17,10 @@
     "test": "vitest run",
     "coverage": "vitest run --coverage",
     "postinstall": "wxt prepare",
-    "e2e": "npm run build && playwright test"
+    "e2e": "npm run build && playwright test",
+    "zip": "wxt prepare && tsc --noEmit && wxt zip",
+    "icons": "node scripts/make-icons.mjs",
+    "store-images": "node scripts/make-store-images.mjs"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.2",

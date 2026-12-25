@@ -21,10 +21,11 @@ import { BoardView } from './board-view';
 import { BoardsMenu } from './boards-menu';
 import type { BoardCommands } from './commands';
 import { textButton, toolButton } from './parts';
-import { confirmArchive, showShortcuts } from './dialogs';
+import { confirmArchive } from './dialogs';
 import { el, isTyping } from './dom';
 import { CardPanel } from './detail/panel';
 import { FilterBox } from './filter-box';
+import { HelpView } from './help-view';
 import { HistoryList } from './history-list';
 import { icon } from './icons';
 import { leave, takeLeft, whenFree, working } from './language-change';
@@ -70,7 +71,7 @@ export class App implements BoardCommands {
     applyAppearance(settings());
     root.replaceChildren(
       el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#boards.element, this.#tools,
-        el('div', { class: 'row app-tools' }, toolButton('settings', t.page.settings, () => void this.#openSettings()), toolButton('keyboard', t.page.shortcuts, showShortcuts))),
+        el('div', { class: 'row app-tools' }, toolButton('settings', t.page.settings, () => void this.#openSettings()), toolButton('help', t.page.help, () => void this.#openHelp()))),
       this.#filters.active.element, this.#content, this.#messages.element,
       el('p', { text: t.page.cardHelp, attrs: { id: 'card-help', hidden: true } }),
       el('p', { text: t.page.columnHelp, attrs: { id: 'column-help', hidden: true } }));
@@ -112,8 +113,12 @@ export class App implements BoardCommands {
         event.preventDefault();
         return this.#filters.open();
       }
+      if (key === '?' && !event.ctrlKey && !event.metaKey && !isTyping(event.target) && !document.querySelector('dialog[open], [role=menu]')) {
+        event.preventDefault();
+        return void this.#openHelp();
+      }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey))) return;
-      if (isTyping(event.target) || !this.#session.state || document.querySelector('dialog[open]:not(.panel), dialog[open] .settings, [role=menu]')) return;
+      if (isTyping(event.target) || !this.#session.state || document.querySelector('dialog[open]:not(.panel), dialog[open] :is(.settings, .help), [role=menu]')) return;
       event.preventDefault();
       void this.#step(key === 'y' || event.shiftKey ? 'redo' : 'undo', { focus: true });
     });
@@ -265,6 +270,11 @@ export class App implements BoardCommands {
   async #openSettings(): Promise<void> {
     await this.#started.promise;
     this.#openOver(t.page.settings, new SettingsView({ show: (text) => this.#messages.show(text), say: (text) => this.#messages.say(text), exportBoard: this.#boards.exportBoard, importBoard: this.#boards.chooseFile }));
+  }
+
+  async #openHelp(): Promise<void> {
+    await this.#started.promise;
+    this.#openOver(t.page.help, new HelpView());
   }
 
   /** The page is loaded again, as its language never changes: when nothing would be interrupted, or lost. */

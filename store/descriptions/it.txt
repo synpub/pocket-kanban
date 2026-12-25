@@ -1,0 +1,30 @@
+Pocket Kanban è una bacheca per il tuo lavoro, o per la tua vita, che vive in Chrome. Aprila e comincia: non c’è un account da creare, e funziona anche senza rete.
+
+ORGANIZZA
+• Tutte le bacheche che vuoi, ognuna con le sue colonne e il suo colore
+• Trascina card e colonne, o sposta tutto con la tastiera
+• Card numerate: la prima di una colonna è quella che viene prima
+• Etichette, persone, scadenze e più checklist su ogni card
+• Testo formattato, commenti e allegati fino a 20 MB ciascuno
+
+TROVA
+• Mostra solo ciò che è scaduto, in scadenza, con un’etichetta o assegnato a qualcuno
+• Cerca nei titoli e nelle descrizioni
+• Guarda tutto quello che è successo a una card, passo per passo
+
+CAMBIA IDEA
+• Annulla e ripeti quello che fai su una bacheca, anche dopo aver chiuso Chrome
+• Archivia invece di eliminare, e ripristina quando serve
+
+SALVA DA QUALSIASI PAGINA
+• Fai clic sull’icona, o usa la scorciatoia, per trasformare in card la pagina in cui sei
+
+RENDILA TUA
+• Tema chiaro e scuro, dieci colori, card compatte, formati delle date
+• Italiano, inglese, tedesco, francese e spagnolo
+
+PRIVATA PER COSTRUZIONE
+Bacheche, file e commenti sono salvati solo nel tuo browser. Non ci sono server, tracciamento o pubblicità, e Chrome blocca le richieste di rete di questa estensione. Il titolo e l’indirizzo di una pagina vengono letti solo quando fai clic sull’icona o usi la sua scorciatoia, e conservati solo se aggiungi la card. Il codice sorgente è pubblico.
+
+BUONO A SAPERSI
+Le tue bacheche sono solo su questo computer: non sono condivise né sincronizzate, e rimuovere l’estensione le elimina. Puoi esportare una bacheca in un file, con allegati e cronologia, e importarla dove vuoi.

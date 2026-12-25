@@ -55,7 +55,7 @@ export const es: Words = {
     history: 'Historial',
     archive: 'Elementos archivados',
     settings: 'Ajustes',
-    shortcuts: 'Atajos',
+    help: 'Ayuda',
     cardHelp: 'Pulsa Intro para abrir, F2 para editar el título, Mayús y una flecha para mover, Supr para archivar.',
     columnHelp: 'Pulsa Intro para cambiar el nombre, Mayús y una flecha para mover.',
     messages: 'Mensajes',
@@ -125,9 +125,85 @@ export const es: Words = {
     typeToConfirm: ['Escribe ', ' para confirmar'],
   },
 
+  help: {
+    sections: {
+      start: {
+        title: 'Para empezar',
+        text: [
+          'Un tablero tiene columnas, y las columnas tienen tarjetas. Las tarjetas van de izquierda a derecha a medida que avanza el trabajo.',
+          'Añade una tarjeta con el botón al final de una columna. Pulsa Intro después de un título para escribir el siguiente.',
+          'Haz clic en el nombre de una columna para cambiarlo. Desde su menú puedes moverla, archivarla o indicar que sus tarjetas están completadas.',
+          'Haz clic en el nombre del tablero, arriba, para cambiar de tablero, crear otro, o cambiar el nombre y el color de este, duplicarlo, exportarlo y eliminarlo.',
+        ],
+      },
+      cards: {
+        title: 'Dentro de una tarjeta',
+        text: [
+          'Haz clic en una tarjeta para abrirla: vencimiento, etiquetas, personas, descripción, listas de verificación, archivos y comentarios. Lo que escribes se guarda solo; un comentario se envía con su botón.',
+          'Las descripciones y los comentarios tienen botones para negrita, listas, enlaces y más. También funciona Markdown.',
+          'Cada archivo puede tener hasta 20 MB. También puedes soltar archivos en la tarjeta abierta, o pegarlos.',
+          'Al final, Actividad cuenta todo lo que le ha pasado a la tarjeta.',
+        ],
+      },
+      order: {
+        title: 'Mover y dar prioridad',
+        text: [
+          'Arrastra una tarjeta dentro de su columna o a otra. Arrastra una columna por su nombre.',
+          'El número de una tarjeta es su lugar en la columna: la 1, arriba del todo, va primero.',
+        ],
+      },
+      filter: {
+        title: 'Encontrar tarjetas',
+        text: [
+          'El embudo de arriba busca en los títulos y las descripciones, y muestra solo las tarjetas que elijas: vencidas, con una etiqueta, asignadas a una persona, etc.',
+          'Las demás tarjetas solo están ocultas, y solo en esta pestaña.',
+        ],
+      },
+      undo: {
+        title: 'Deshacer',
+        text: [
+          'Las flechas de arriba deshacen y rehacen lo que se ha hecho en el tablero, paso a paso, incluso después de cerrar Chrome. El reloj muestra todo el historial.',
+          'Un tablero eliminado, y lo que eliminas para siempre entre los elementos archivados, no se puede recuperar.',
+        ],
+      },
+      archive: {
+        title: 'Archivar',
+        text: [
+          'Archivar quita una tarjeta o una columna del tablero sin eliminarla. La caja de arriba abre los elementos archivados, para restaurarlos o eliminarlos para siempre.',
+        ],
+      },
+      popup: {
+        title: 'Desde cualquier página',
+        text: [
+          'El icono de Pocket Kanban en Chrome añade una tarjeta con el título y la dirección de la página en la que estás. El atajo es Ctrl+Mayús+K (⌘⇧K en Mac); para cambiarlo, abre chrome://extensions/shortcuts.',
+          'Si no ves el icono, haz clic en la pieza de puzle de Chrome y luego en la chincheta junto a Pocket Kanban.',
+        ],
+      },
+      settings: {
+        title: 'Ajustes',
+        text: [
+          'El engranaje de arriba cambia el tema, el color, el idioma y las fechas, lo que muestran las tarjetas y las columnas de los tableros nuevos. También dice cuánto espacio ocupan los archivos adjuntos.',
+        ],
+      },
+      data: {
+        title: 'Tus datos, y una copia',
+        text: [
+          'Todo se queda en este navegador, en este ordenador. No hay cuentas ni servidores, y no se envía nada a ninguna parte.',
+          'Así que no hay otra copia: quitar la extensión elimina tus tableros. De vez en cuando, exporta los importantes desde el menú del tablero.',
+          'Al importar el archivo recuperas el tablero, también en otro ordenador. Siempre se añade como un tablero nuevo.',
+        ],
+      },
+    },
+    questions: 'Preguntas y problemas',
+    questionsText: 'El código fuente y la lista de problemas conocidos son públicos, en GitHub.',
+    ask: 'Hacer una pregunta',
+    privacy: 'Política de privacidad',
+    version: (number) => `Versión ${number}`,
+  },
+
   shortcuts: {
     title: 'Atajos de teclado',
-    text: 'Funcionan cuando está seleccionada una tarjeta o el nombre de una columna: pulsa Tab para llegar al tablero.',
+    text: '?, F, deshacer y rehacer funcionan siempre. Los demás funcionan cuando está seleccionada una tarjeta o el nombre de una columna: pulsa Tab para llegar al tablero.',
     keys: [
       ['Flechas', 'Ir a otra tarjeta'],
       ['Mayús + flechas', 'Mover la tarjeta, o la columna cuando está seleccionado su nombre'],
@@ -138,6 +214,7 @@ export const es: Words = {
       ['F', 'Buscar y filtrar las tarjetas'],
       ['Ctrl + Z, ⌘Z', 'Deshacer la última acción'],
       ['Ctrl + Mayús + Z, ⌘⇧Z', 'Rehacer lo que se deshizo'],
+      ['?', 'Abrir esta ayuda'],
     ],
   },
 

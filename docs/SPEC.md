@@ -305,6 +305,12 @@ A view of its own, opened from the board, for the main aspects of the extension.
 - **F1-82** Plurals, numbers and dates follow the rules of the language. A missing translation MUST fail the build.
 - **F1-83** What is written to a shared group (F2-30) stays in English: its members may use different languages.
 
+### 5.11 Help and publication
+
+- **F1-90** Help opens from the page, with a button or with `?`. It explains how to use the extension by topic, lists the keyboard shortcuts, says that the boards have no other copy, and is in all the languages. It MUST NOT need the network; only its links to the questions and to the privacy policy do.
+- **F1-91** The privacy policy and the store listing say what is handled even if it never leaves the computer, as the Chrome Web Store asks: what the user writes and attaches, and the title and address of the pages added as cards.
+- **F1-92** The texts and the pictures of the store are in all the languages of the interface, and are made from the real one (`npm run store-images`).
+
 ## 6. Phase 2: shared boards
 
 ### 6.1 Sign-in

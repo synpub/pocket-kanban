@@ -52,7 +52,7 @@ export const it: Words = {
     history: 'Cronologia',
     archive: 'Archivio',
     settings: 'Impostazioni',
-    shortcuts: 'Scorciatoie',
+    help: 'Guida',
     cardHelp: 'Premi Invio per aprire, F2 per modificare il titolo, Maiusc e una freccia per spostare, Canc per archiviare.',
     columnHelp: 'Premi Invio per rinominare, Maiusc e una freccia per spostare.',
     messages: 'Messaggi',
@@ -122,9 +122,85 @@ export const it: Words = {
     typeToConfirm: ['Scrivi ', ' per confermare'],
   },
 
+  help: {
+    sections: {
+      start: {
+        title: 'Per iniziare',
+        text: [
+          'Una bacheca ha delle colonne, e le colonne hanno delle card. Le card vanno da sinistra a destra man mano che il lavoro avanza.',
+          'Aggiungi una card con il pulsante in fondo a una colonna. Premi Invio dopo un titolo per scrivere il successivo.',
+          'Fai clic sul nome di una colonna per cambiarlo. Dal suo menu puoi spostarla, archiviarla o dire che le card al suo interno sono completate.',
+          'Fai clic sul nome della bacheca, in alto, per passare a un’altra, crearne una nuova, o rinominare, colorare, duplicare, esportare ed eliminare questa.',
+        ],
+      },
+      cards: {
+        title: 'Dentro una card',
+        text: [
+          'Fai clic su una card per aprirla: scadenza, etichette, persone, descrizione, checklist, file e commenti. Quello che scrivi si salva da solo; un commento va inviato con il suo pulsante.',
+          'Descrizioni e commenti hanno i pulsanti per grassetto, elenchi, link e altro. Funziona anche il Markdown.',
+          'Ogni file può arrivare a 20 MB. Puoi anche trascinare i file sulla card aperta, o incollarli.',
+          'In fondo, Attività racconta tutto quello che è successo alla card.',
+        ],
+      },
+      order: {
+        title: 'Spostare e dare priorità',
+        text: [
+          'Trascina una card nella sua colonna o in un’altra. Trascina una colonna dal suo nome.',
+          'Il numero su una card è il suo posto nella colonna: la 1, in cima, viene per prima.',
+        ],
+      },
+      filter: {
+        title: 'Trovare le card',
+        text: [
+          'L’imbuto in alto cerca nei titoli e nelle descrizioni, e mostra solo le card che scegli: scadute, con un’etichetta, assegnate a una persona e così via.',
+          'Le altre card sono solo nascoste, e solo in questa scheda.',
+        ],
+      },
+      undo: {
+        title: 'Annullare',
+        text: [
+          'Le frecce in alto annullano e ripetono quello che è stato fatto sulla bacheca, un passo alla volta, anche dopo aver chiuso Chrome. L’orologio mostra tutta la cronologia.',
+          'Una bacheca eliminata, e ciò che elimini per sempre dall’archivio, non può tornare.',
+        ],
+      },
+      archive: {
+        title: 'Archiviare',
+        text: [
+          'Archiviare toglie una card o una colonna dalla bacheca senza eliminarla. La scatola in alto apre l’archivio, per ripristinare o eliminare per sempre.',
+        ],
+      },
+      popup: {
+        title: 'Da qualsiasi pagina',
+        text: [
+          'L’icona di Pocket Kanban in Chrome aggiunge una card con il titolo e l’indirizzo della pagina in cui sei. La scorciatoia è Ctrl+Maiusc+K (⌘⇧K su Mac); per cambiarla, apri chrome://extensions/shortcuts.',
+          'Se non vedi l’icona, fai clic sul pezzo di puzzle in Chrome, poi sulla puntina accanto a Pocket Kanban.',
+        ],
+      },
+      settings: {
+        title: 'Impostazioni',
+        text: [
+          'L’ingranaggio in alto cambia tema, colore, lingua e date, che cosa mostrano le card e le colonne delle nuove bacheche. Dice anche quanto spazio occupano gli allegati.',
+        ],
+      },
+      data: {
+        title: 'I tuoi dati, e una copia',
+        text: [
+          'Tutto resta in questo browser, su questo computer. Non ci sono account né server, e niente viene inviato da nessuna parte.',
+          'Quindi non c’è un’altra copia: rimuovere l’estensione elimina le tue bacheche. Ogni tanto esporta quelle importanti dal menu della bacheca.',
+          'Importando il file riavrai la bacheca, anche su un altro computer. Viene sempre aggiunta come nuova.',
+        ],
+      },
+    },
+    questions: 'Domande e problemi',
+    questionsText: 'Il codice sorgente e l’elenco dei problemi noti sono pubblici, su GitHub.',
+    ask: 'Fai una domanda',
+    privacy: 'Informativa sulla privacy',
+    version: (number) => `Versione ${number}`,
+  },
+
   shortcuts: {
     title: 'Scorciatoie da tastiera',
-    text: 'Funzionano quando è selezionata una card o il nome di una colonna: premi Tab per raggiungere la bacheca.',
+    text: '?, F, annulla e ripeti funzionano sempre. Le altre funzionano quando è selezionata una card o il nome di una colonna: premi Tab per raggiungere la bacheca.',
     keys: [
       ['Frecce', 'Vai a un’altra card'],
       ['Maiusc + frecce', 'Sposta la card, o la colonna quando è selezionato il suo nome'],
@@ -135,6 +211,7 @@ export const it: Words = {
       ['F', 'Cerca e filtra le card'],
       ['Ctrl + Z, ⌘Z', 'Annulla l’ultima azione'],
       ['Ctrl + Maiusc + Z, ⌘⇧Z', 'Ripeti ciò che è stato annullato'],
+      ['?', 'Apri questa guida'],
     ],
   },
 

@@ -59,7 +59,7 @@ export const en = {
     history: 'History',
     archive: 'Archive',
     settings: 'Settings',
-    shortcuts: 'Shortcuts',
+    help: 'Help',
     cardHelp: 'Press Enter to open, F2 to edit the title, Shift and an arrow to move, Delete to archive.',
     columnHelp: 'Press Enter to rename, Shift and an arrow to move.',
     messages: 'Messages',
@@ -134,9 +134,85 @@ export const en = {
     typeToConfirm: ['Type ', ' to confirm'] as readonly [string, string],
   },
 
+  help: {
+    sections: {
+      start: {
+        title: 'Start here',
+        text: [
+          'A board has columns, and columns have cards. Cards go from left to right as the work moves on.',
+          'Add a card with the button at the bottom of a column. Press Enter after a title to write the next one.',
+          'Click the name of a column to change it. Its menu moves it, archives it, or says that the cards in it are completed.',
+          'Click the name of the board, at the top, to change board, create another one, or rename, color, duplicate, export and delete this one.',
+        ] as [string, string, string, string],
+      },
+      cards: {
+        title: 'Inside a card',
+        text: [
+          'Click a card to open it: due date, labels, people, description, checklists, files and comments. What you write saves itself; a comment needs its button.',
+          'Descriptions and comments have buttons for bold, lists, links and more. Markdown works too.',
+          'Each file can be up to 20 MB. You can also drop files on the open card, or paste them.',
+          'At the bottom, Timeline tells everything that happened to the card.',
+        ] as [string, string, string, string],
+      },
+      order: {
+        title: 'Moving and priority',
+        text: [
+          'Drag a card within its column or to another one. Drag a column by its name.',
+          'The number on a card is its place in the column: 1, at the top, comes first.',
+        ] as [string, string],
+      },
+      filter: {
+        title: 'Finding cards',
+        text: [
+          'The funnel at the top searches titles and descriptions, and shows only the cards you choose: overdue, with a label, assigned to a person, and so on.',
+          'The other cards are only hidden, and only in this tab.',
+        ] as [string, string],
+      },
+      undo: {
+        title: 'Undoing',
+        text: [
+          'The arrows at the top undo and redo what was done on the board, one step at a time, even after closing Chrome. The clock shows the whole history.',
+          'A deleted board, and what you delete forever from the archive, cannot come back.',
+        ] as [string, string],
+      },
+      archive: {
+        title: 'Archiving',
+        text: [
+          'Archiving takes a card or a column off the board without deleting it. The box at the top opens the archive, to restore things or delete them forever.',
+        ] as [string],
+      },
+      popup: {
+        title: 'From any page',
+        text: [
+          'The Pocket Kanban icon in Chrome adds a card with the title and the address of the page you are on. The shortcut is Ctrl+Shift+K (⌘⇧K on a Mac); to change it, open chrome://extensions/shortcuts.',
+          'If you do not see the icon, click the puzzle piece in Chrome, then the pin next to Pocket Kanban.',
+        ] as [string, string],
+      },
+      settings: {
+        title: 'Settings',
+        text: [
+          'The gear at the top changes theme, color, language and dates, what the cards show, and the columns of new boards. It also tells how much space the attachments take.',
+        ] as [string],
+      },
+      data: {
+        title: 'Your data, and a copy of it',
+        text: [
+          'Everything stays in this browser, on this computer. There are no accounts and no servers, and nothing is sent anywhere.',
+          'So there is no other copy: removing the extension deletes your boards. Now and then, export those that matter from the menu of the board.',
+          'Importing the file brings the board back, also on another computer. It is always added as a new board.',
+        ] as [string, string, string],
+      },
+    },
+    questions: 'Questions and problems',
+    questionsText: 'The source code and the list of known problems are public, on GitHub.',
+    ask: 'Ask a question',
+    privacy: 'Privacy policy',
+    version: (number: string): string => `Version ${number}`,
+  },
+
   shortcuts: {
     title: 'Keyboard shortcuts',
-    text: 'They work once a card or a column name is selected: press Tab to reach the board.',
+    text: '?, F, undo and redo always work. The others work once a card or a column name is selected: press Tab to reach the board.',
     keys: [
       ['Arrows', 'Go to another card'],
       ['Shift + arrows', 'Move the card, or the column when its name is selected'],
@@ -147,6 +223,7 @@ export const en = {
       ['F', 'Search and filter the cards'],
       ['Ctrl + Z, ⌘Z', 'Undo the last action'],
       ['Ctrl + Shift + Z, ⌘⇧Z', 'Redo what was undone'],
+      ['?', 'Open this help'],
     ] as readonly (readonly [string, string])[],
   },
 

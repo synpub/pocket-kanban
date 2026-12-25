@@ -127,7 +127,7 @@ test('does not undo behind a dialog', async ({ page }) => {
   await card(page, 'one').focus();
   await page.keyboard.press('Shift+ArrowRight');
   await expectCards(page, 'Doing', 'one');
-  await page.getByRole('button', { name: 'Shortcuts' }).click();
+  await page.getByRole('button', { name: 'Help' }).click();
   await page.keyboard.press('ControlOrMeta+z');
   await page.keyboard.press('Escape');
   await card(page, 'one').focus();
@@ -142,7 +142,7 @@ test('fits a narrow window, with long names', async ({ page }) => {
   await page.keyboard.type('Averyveryverylongcolumnnamewithoutspacesthatgoeson');
   await page.keyboard.press('Enter');
   expect(await page.evaluate(() => [document.documentElement.scrollWidth, document.querySelector('.top')!.scrollWidth])).toEqual([390, 390]);
-  await expect(page.getByRole('button', { name: 'Shortcuts' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'Help' })).toBeInViewport({ ratio: 1 });
 });
 
 test('cancels an edit with Esc, and ignores an empty title', async ({ page }) => {
@@ -234,7 +234,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Column menu: Done' }).click();
     await check();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Shortcuts' }).click();
+    await page.getByRole('button', { name: 'Help' }).click();
     await check();
   });
 }

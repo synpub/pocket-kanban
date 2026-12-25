@@ -1,0 +1,30 @@
+Pocket Kanban ist ein Board für Ihre Arbeit oder Ihr Leben, direkt in Chrome. Öffnen Sie es und legen Sie los: Sie brauchen kein Konto, und es funktioniert auch offline.
+
+ORGANISIEREN
+• So viele Boards, wie Sie möchten, jedes mit eigenen Spalten und eigener Farbe
+• Karten und Spalten ziehen oder alles mit der Tastatur verschieben
+• Nummerierte Karten: Die erste in einer Spalte kommt zuerst dran
+• Labels, Personen, Fälligkeiten und mehrere Checklisten auf jeder Karte
+• Formatierter Text, Kommentare und Anhänge bis zu je 20 MB
+
+FINDEN
+• Nur zeigen, was überfällig ist, bald fällig wird, ein Label hat oder jemandem zugewiesen ist
+• In Titeln und Beschreibungen suchen
+• Schritt für Schritt sehen, was mit einer Karte geschehen ist
+
+ES SICH ANDERS ÜBERLEGEN
+• Rückgängig machen und wiederholen, was Sie auf einem Board tun, auch nachdem Chrome geschlossen wurde
+• Archivieren statt löschen und bei Bedarf wiederherstellen
+
+VON JEDER SEITE SPEICHERN
+• Ein Klick auf das Symbol oder das Tastenkürzel macht aus der aktuellen Seite eine Karte
+
+NACH IHREM GESCHMACK
+• Helles und dunkles Design, zehn Farben, kompakte Karten, Datumsformate
+• Deutsch, Englisch, Italienisch, Französisch und Spanisch
+
+VON GRUND AUF PRIVAT
+Boards, Dateien und Kommentare werden nur in Ihrem Browser gespeichert. Es gibt keine Server, kein Tracking und keine Werbung, und Chrome blockiert die Netzwerkanfragen dieser Erweiterung. Titel und Adresse einer Seite werden nur gelesen, wenn Sie auf das Symbol klicken oder sein Tastenkürzel verwenden, und nur behalten, wenn Sie die Karte hinzufügen. Der Quellcode ist öffentlich.
+
+GUT ZU WISSEN
+Ihre Boards sind nur auf diesem Computer: Sie werden weder geteilt noch synchronisiert, und wenn Sie die Erweiterung entfernen, werden sie gelöscht. Sie können ein Board mit Anhängen und Verlauf in eine Datei exportieren und überall importieren.

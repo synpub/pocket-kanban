@@ -197,7 +197,7 @@ test('fits a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await createBoard(page, 'A board with quite a long name');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-  for (const name of ['History', 'Archive', 'Settings', 'Shortcuts']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  for (const name of ['History', 'Archive', 'Settings', 'Help']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   await button(page).click();
   await expect(box(page)).toBeInViewport({ ratio: 1 });
   for (const name of ['Not completed', 'No due date', 'Overdue']) await box(page).getByRole('checkbox', { name }).check();

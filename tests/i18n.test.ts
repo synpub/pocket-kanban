@@ -67,7 +67,7 @@ const texts = (tree: Tree, path = ''): readonly (readonly [string, string])[] =>
 });
 
 /** Only names, numbers and signs. */
-const SAME_SAID = /^(quote|card\.files|column\.cards|editor\.toolbar|files\.failed|settings\.columnMoved)$/;
+const SAME_SAID = /^(quote|card\.files|column\.cards|editor\.toolbar|files\.failed|settings\.columnMoved|help\.version)$/;
 /** French punctuation after a space where a line could end. */
 const BREAKS = /\S [:;!?»]|« /;
 type Say = (...args: readonly unknown[]) => string;

@@ -260,9 +260,13 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
 .modal label { display: block; margin-bottom: 5px; overflow-wrap: anywhere; }
 .color-choice { display: grid; gap: 12px; }
 .dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
-.shortcuts { width: min(520px, calc(100vw - 32px)); }
-.shortcuts dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; }
-.shortcuts dt { font-weight: 650; }
+.help { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.help details { border-bottom: 1px solid var(--line); padding: 4px 0; }
+.help summary { padding: 8px 4px; border-radius: 8px; cursor: pointer; }
+.help h3 { display: inline; margin: 0 0 0 4px; font-size: 1rem; font-weight: 650; }
+.help :is(details > p, dl) { margin: 0 4px 12px 24px; }
+.help dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; }
+.help dt { font-weight: 650; }
 .toasts { position: fixed; bottom: 20px; left: 50%; z-index: 5; translate: -50% 0; }
 .toast { border: 1px solid light-dark(transparent, var(--line)); display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100vw - 32px)); padding: 10px 12px 10px 18px; border-radius: 10px; background: var(--band); color: var(--on-band); box-shadow: var(--lifted); }
 .toast p, .toast blockquote { overflow-wrap: anywhere; }

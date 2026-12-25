@@ -58,7 +58,7 @@ export const de: Words = {
     history: 'Verlauf',
     archive: 'Archiv',
     settings: 'Einstellungen',
-    shortcuts: 'Tastenkürzel',
+    help: 'Hilfe',
     cardHelp: 'Eingabetaste zum Öffnen, F2 zum Bearbeiten des Titels, Umschalttaste und Pfeiltaste zum Verschieben, Entf zum Archivieren.',
     columnHelp: 'Eingabetaste zum Umbenennen, Umschalttaste und Pfeiltaste zum Verschieben.',
     messages: 'Meldungen',
@@ -128,9 +128,85 @@ export const de: Words = {
     typeToConfirm: ['Geben Sie zur Bestätigung ', ' ein'],
   },
 
+  help: {
+    sections: {
+      start: {
+        title: 'Erste Schritte',
+        text: [
+          'Ein Board hat Spalten, und Spalten haben Karten. Die Karten wandern von links nach rechts, während die Arbeit vorankommt.',
+          'Fügen Sie eine Karte mit der Schaltfläche unten in einer Spalte hinzu. Drücken Sie nach einem Titel die Eingabetaste, um den nächsten zu schreiben.',
+          'Klicken Sie auf den Namen einer Spalte, um ihn zu ändern. Über ihr Menü können Sie sie verschieben, archivieren oder festlegen, dass ihre Karten erledigt sind.',
+          'Klicken Sie oben auf den Namen des Boards, um zu einem anderen zu wechseln, ein neues zu erstellen oder dieses umzubenennen, zu färben, zu duplizieren, zu exportieren und zu löschen.',
+        ],
+      },
+      cards: {
+        title: 'In einer Karte',
+        text: [
+          'Klicken Sie auf eine Karte, um sie zu öffnen: Fälligkeit, Labels, Personen, Beschreibung, Checklisten, Dateien und Kommentare. Was Sie schreiben, wird von selbst gespeichert; ein Kommentar braucht seine Schaltfläche.',
+          'Beschreibungen und Kommentare haben Schaltflächen für Fettschrift, Listen, Links und mehr. Auch Markdown funktioniert.',
+          'Jede Datei kann bis zu 20 MB groß sein. Sie können Dateien auch auf die geöffnete Karte ziehen oder dort einfügen.',
+          'Ganz unten zeigt „Aktivität“ alles, was mit der Karte geschehen ist.',
+        ],
+      },
+      order: {
+        title: 'Verschieben und Priorität',
+        text: [
+          'Ziehen Sie eine Karte innerhalb ihrer Spalte oder in eine andere. Eine Spalte ziehen Sie an ihrem Namen.',
+          'Die Nummer auf einer Karte ist ihr Platz in der Spalte: Die 1 ganz oben kommt zuerst.',
+        ],
+      },
+      filter: {
+        title: 'Karten finden',
+        text: [
+          'Der Trichter oben durchsucht Titel und Beschreibungen und zeigt nur die Karten, die Sie wählen: überfällige, mit einem Label, einer Person zugewiesene und so weiter.',
+          'Die anderen Karten sind nur ausgeblendet, und nur in diesem Tab.',
+        ],
+      },
+      undo: {
+        title: 'Rückgängig machen',
+        text: [
+          'Die Pfeile oben machen Schritt für Schritt rückgängig, was auf dem Board getan wurde, oder wiederholen es, auch nachdem Chrome geschlossen wurde. Die Uhr zeigt den ganzen Verlauf.',
+          'Ein gelöschtes Board und alles, was Sie im Archiv endgültig löschen, kommt nicht zurück.',
+        ],
+      },
+      archive: {
+        title: 'Archivieren',
+        text: [
+          'Archivieren nimmt eine Karte oder Spalte vom Board, ohne sie zu löschen. Der Kasten oben öffnet das Archiv, um etwas wiederherzustellen oder endgültig zu löschen.',
+        ],
+      },
+      popup: {
+        title: 'Von jeder Seite aus',
+        text: [
+          'Das Symbol von Pocket Kanban in Chrome fügt eine Karte mit Titel und Adresse der aktuellen Seite hinzu. Das Tastenkürzel ist Strg+Umschalt+K (⌘⇧K auf dem Mac); ändern können Sie es unter chrome://extensions/shortcuts.',
+          'Wenn Sie das Symbol nicht sehen, klicken Sie in Chrome auf das Puzzleteil und dann auf die Stecknadel neben Pocket Kanban.',
+        ],
+      },
+      settings: {
+        title: 'Einstellungen',
+        text: [
+          'Das Zahnrad oben ändert Design, Farbe, Sprache und Datumsformat, was die Karten zeigen und die Spalten neuer Boards. Es zeigt auch, wie viel Platz die Anhänge belegen.',
+        ],
+      },
+      data: {
+        title: 'Ihre Daten und eine Kopie davon',
+        text: [
+          'Alles bleibt in diesem Browser, auf diesem Computer. Es gibt keine Konten und keine Server, und nichts wird irgendwohin gesendet.',
+          'Es gibt also keine andere Kopie: Wenn Sie die Erweiterung entfernen, werden Ihre Boards gelöscht. Exportieren Sie wichtige Boards ab und zu über das Menü des Boards.',
+          'Wenn Sie die Datei importieren, ist das Board wieder da, auch auf einem anderen Computer. Es wird immer als neues Board hinzugefügt.',
+        ],
+      },
+    },
+    questions: 'Fragen und Probleme',
+    questionsText: 'Der Quellcode und die Liste der bekannten Probleme sind öffentlich, auf GitHub.',
+    ask: 'Eine Frage stellen',
+    privacy: 'Datenschutzerklärung',
+    version: (number) => `Version ${number}`,
+  },
+
   shortcuts: {
     title: 'Tastenkürzel',
-    text: 'Sie funktionieren, wenn eine Karte oder ein Spaltenname ausgewählt ist: Mit der Tabulatortaste gelangen Sie zum Board.',
+    text: '?, F, Rückgängig und Wiederholen funktionieren immer. Die anderen funktionieren, wenn eine Karte oder ein Spaltenname ausgewählt ist: Mit der Tabulatortaste gelangen Sie zum Board.',
     keys: [
       ['Pfeiltasten', 'Zu einer anderen Karte gehen'],
       ['Umschalt + Pfeiltasten', 'Karte verschieben, oder die Spalte, wenn ihr Name ausgewählt ist'],
@@ -141,6 +217,7 @@ export const de: Words = {
       ['F', 'Karten suchen und filtern'],
       ['Strg + Z, ⌘Z', 'Letzte Aktion rückgängig machen'],
       ['Strg + Umschalt + Z, ⌘⇧Z', 'Rückgängig Gemachtes wiederholen'],
+      ['?', 'Diese Hilfe öffnen'],
     ],
   },
 

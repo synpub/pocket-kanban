@@ -117,14 +117,3 @@ export function confirmDelete(name: string): Promise<string | null> {
     el('label', { attrs: { for: 'board-name' } }, t.boards.typeToConfirm[0], el('strong', { text: name }), t.boards.typeToConfirm[1]), input,
   ], confirm, () => result);
 }
-
-export function showShortcuts(): void {
-  const dialog = el('dialog', { class: 'modal shortcuts', attrs: { 'aria-labelledby': 'dialog-title' } },
-    el('h2', { text: t.shortcuts.title, attrs: { id: 'dialog-title' } }),
-    el('p', { text: t.shortcuts.text }),
-    el('dl', {}, ...t.shortcuts.keys.flatMap(([keys, what]) => [el('dt', { text: keys }), el('dd', { text: what })])),
-    el('div', { class: 'dialog-buttons' }, el('button', { class: 'button primary', text: t.buttons.close, attrs: { type: 'button', autofocus: true }, on: { click: () => dialog.close() } })));
-  dialog.addEventListener('close', () => dialog.remove());
-  document.body.append(dialog);
-  dialog.showModal();
-}

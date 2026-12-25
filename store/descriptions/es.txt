@@ -1,0 +1,30 @@
+Pocket Kanban es un tablero para tu trabajo, o para tu vida, que vive en Chrome. Ábrelo y empieza: no hay que crear una cuenta, y funciona sin conexión.
+
+ORGANIZA
+• Tantos tableros como quieras, cada uno con sus columnas y su color
+• Arrastra tarjetas y columnas, o muévelo todo con el teclado
+• Tarjetas numeradas: la primera de una columna es la que va primero
+• Etiquetas, personas, vencimientos y varias listas de verificación en cada tarjeta
+• Texto con formato, comentarios y archivos adjuntos de hasta 20 MB cada uno
+
+ENCUENTRA
+• Muestra solo lo vencido, lo que vence pronto, lo que tiene una etiqueta o está asignado a alguien
+• Busca en los títulos y las descripciones
+• Mira todo lo que le ha pasado a una tarjeta, paso a paso
+
+CAMBIA DE IDEA
+• Deshaz y rehaz lo que haces en un tablero, incluso después de cerrar Chrome
+• Archiva en lugar de eliminar, y restaura cuando haga falta
+
+GUARDA DESDE CUALQUIER PÁGINA
+• Haz clic en el icono, o usa el atajo, para convertir en tarjeta la página en la que estás
+
+A TU MANERA
+• Tema claro y oscuro, diez colores, tarjetas compactas, formatos de fecha
+• Español, inglés, italiano, alemán y francés
+
+PRIVADO DESDE EL DISEÑO
+Tus tableros, archivos y comentarios se guardan solo en tu navegador. No hay servidores, ni seguimiento, ni anuncios, y Chrome bloquea las solicitudes de red de esta extensión. El título y la dirección de una página se leen solo cuando haces clic en el icono o usas su atajo, y se conservan solo si añades la tarjeta. El código fuente es público.
+
+CONVIENE SABER
+Tus tableros están solo en este ordenador: no se comparten ni se sincronizan, y quitar la extensión los elimina. Puedes exportar un tablero a un archivo, con sus archivos adjuntos y su historial, e importarlo donde quieras.

@@ -58,7 +58,7 @@ export const fr: Words = {
     history: 'Historique',
     archive: 'Archives',
     settings: 'Paramètres',
-    shortcuts: 'Raccourcis',
+    help: 'Aide',
     cardHelp: 'Appuyez sur Entrée pour ouvrir, F2 pour modifier le titre, Maj et une flèche pour déplacer, Suppr pour archiver.',
     columnHelp: 'Appuyez sur Entrée pour renommer, Maj et une flèche pour déplacer.',
     messages: 'Messages',
@@ -128,9 +128,85 @@ export const fr: Words = {
     typeToConfirm: ['Saisissez ', ' pour confirmer'],
   },
 
+  help: {
+    sections: {
+      start: {
+        title: 'Pour commencer',
+        text: [
+          'Un tableau a des colonnes, et les colonnes ont des cartes. Les cartes vont de gauche à droite à mesure que le travail avance.',
+          'Ajoutez une carte avec le bouton en bas d’une colonne. Appuyez sur Entrée après un titre pour écrire le suivant.',
+          'Cliquez sur le nom d’une colonne pour le modifier. Son menu permet de la déplacer, de l’archiver ou d’indiquer que ses cartes sont terminées.',
+          'Cliquez sur le nom du tableau, en haut, pour changer de tableau, en créer un autre, ou renommer, colorer, dupliquer, exporter et supprimer celui-ci.',
+        ],
+      },
+      cards: {
+        title: 'Dans une carte',
+        text: [
+          'Cliquez sur une carte pour l’ouvrir : échéance, étiquettes, personnes, description, checklists, fichiers et commentaires. Ce que vous écrivez s’enregistre tout seul ; un commentaire s’envoie avec son bouton.',
+          'Les descriptions et les commentaires ont des boutons pour le gras, les listes, les liens et plus encore. Le Markdown fonctionne aussi.',
+          'Chaque fichier peut atteindre 20 Mo. Vous pouvez aussi déposer des fichiers sur la carte ouverte, ou les coller.',
+          'Tout en bas, Activité raconte tout ce qui est arrivé à la carte.',
+        ],
+      },
+      order: {
+        title: 'Déplacer et donner la priorité',
+        text: [
+          'Faites glisser une carte dans sa colonne ou vers une autre. Faites glisser une colonne par son nom.',
+          'Le numéro sur une carte est sa place dans la colonne : la 1, tout en haut, passe en premier.',
+        ],
+      },
+      filter: {
+        title: 'Trouver des cartes',
+        text: [
+          'L’entonnoir en haut cherche dans les titres et les descriptions, et n’affiche que les cartes que vous choisissez : en retard, avec une étiquette, attribuées à une personne, etc.',
+          'Les autres cartes sont seulement masquées, et seulement dans cet onglet.',
+        ],
+      },
+      undo: {
+        title: 'Annuler',
+        text: [
+          'Les flèches en haut annulent et rétablissent ce qui a été fait sur le tableau, pas à pas, même après la fermeture de Chrome. L’horloge montre tout l’historique.',
+          'Un tableau supprimé, et ce que vous supprimez définitivement des archives, ne peut pas revenir.',
+        ],
+      },
+      archive: {
+        title: 'Archiver',
+        text: [
+          'Archiver retire une carte ou une colonne du tableau sans la supprimer. La boîte en haut ouvre les archives, pour restaurer ou supprimer définitivement.',
+        ],
+      },
+      popup: {
+        title: 'Depuis n’importe quelle page',
+        text: [
+          'L’icône de Pocket Kanban dans Chrome ajoute une carte avec le titre et l’adresse de la page où vous êtes. Le raccourci est Ctrl+Maj+K (⌘⇧K sur Mac) ; pour le changer, ouvrez chrome://extensions/shortcuts.',
+          'Si vous ne voyez pas l’icône, cliquez sur la pièce de puzzle dans Chrome, puis sur la punaise à côté de Pocket Kanban.',
+        ],
+      },
+      settings: {
+        title: 'Paramètres',
+        text: [
+          'L’engrenage en haut change le thème, la couleur, la langue et les dates, ce que montrent les cartes et les colonnes des nouveaux tableaux. Il indique aussi l’espace utilisé par les pièces jointes.',
+        ],
+      },
+      data: {
+        title: 'Vos données, et une copie',
+        text: [
+          'Tout reste dans ce navigateur, sur cet ordinateur. Il n’y a ni compte ni serveur, et rien n’est envoyé nulle part.',
+          'Il n’existe donc pas d’autre copie : retirer l’extension supprime vos tableaux. De temps en temps, exportez ceux qui comptent depuis le menu du tableau.',
+          'Importer le fichier fait revenir le tableau, même sur un autre ordinateur. Il est toujours ajouté comme nouveau tableau.',
+        ],
+      },
+    },
+    questions: 'Questions et problèmes',
+    questionsText: 'Le code source et la liste des problèmes connus sont publics, sur GitHub.',
+    ask: 'Poser une question',
+    privacy: 'Règles de confidentialité',
+    version: (number) => `Version ${number}`,
+  },
+
   shortcuts: {
     title: 'Raccourcis clavier',
-    text: 'Ils fonctionnent lorsqu’une carte ou un nom de colonne est sélectionné : appuyez sur Tab pour atteindre le tableau.',
+    text: '?, F, annuler et rétablir fonctionnent toujours. Les autres fonctionnent lorsqu’une carte ou un nom de colonne est sélectionné : appuyez sur Tab pour atteindre le tableau.',
     keys: [
       ['Flèches', 'Aller à une autre carte'],
       ['Maj + flèches', 'Déplacer la carte, ou la colonne lorsque son nom est sélectionné'],
@@ -141,6 +217,7 @@ export const fr: Words = {
       ['F', 'Rechercher et filtrer les cartes'],
       ['Ctrl + Z, ⌘Z', 'Annuler la dernière action'],
       ['Ctrl + Maj + Z, ⌘⇧Z', 'Rétablir ce qui a été annulé'],
+      ['?', 'Ouvrir cette aide'],
     ],
   },
 

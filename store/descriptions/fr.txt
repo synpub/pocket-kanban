@@ -1,0 +1,30 @@
+Pocket Kanban est un tableau pour votre travail, ou votre vie, intégré à Chrome. Ouvrez-le et commencez : il n’y a pas de compte à créer, et il fonctionne hors ligne.
+
+ORGANISER
+• Autant de tableaux que vous voulez, chacun avec ses colonnes et sa couleur
+• Faites glisser cartes et colonnes, ou déplacez tout au clavier
+• Des cartes numérotées : la première d’une colonne passe en premier
+• Étiquettes, personnes, échéances et plusieurs checklists sur chaque carte
+• Texte mis en forme, commentaires et pièces jointes jusqu’à 20 Mo chacune
+
+TROUVER
+• N’affichez que ce qui est en retard, à rendre bientôt, avec une étiquette ou attribué à quelqu’un
+• Cherchez dans les titres et les descriptions
+• Voyez tout ce qui est arrivé à une carte, étape par étape
+
+CHANGER D’AVIS
+• Annulez et rétablissez ce que vous faites sur un tableau, même après avoir fermé Chrome
+• Archivez au lieu de supprimer, et restaurez en cas de besoin
+
+ENREGISTRER DEPUIS N’IMPORTE QUELLE PAGE
+• Cliquez sur l’icône, ou utilisez le raccourci, pour faire une carte de la page où vous êtes
+
+À VOTRE GOÛT
+• Thème clair et sombre, dix couleurs, cartes compactes, formats de date
+• Français, anglais, italien, allemand et espagnol
+
+PRIVÉ PAR CONCEPTION
+Vos tableaux, fichiers et commentaires sont enregistrés uniquement dans votre navigateur. Il n’y a ni serveur, ni suivi, ni publicité, et Chrome bloque les requêtes réseau de cette extension. Le titre et l’adresse d’une page ne sont lus que lorsque vous cliquez sur l’icône ou utilisez son raccourci, et ne sont conservés que si vous ajoutez la carte. Le code source est public.
+
+BON À SAVOIR
+Vos tableaux sont seulement sur cet ordinateur : ils ne sont ni partagés ni synchronisés, et retirer l’extension les supprime. Vous pouvez exporter un tableau dans un fichier, avec ses pièces jointes et son historique, et l’importer où vous voulez.
