@@ -3,7 +3,7 @@ import { FIELD, type Drafts } from '../../board/drafts';
 import { newId } from '../../model/ids';
 import { LIMITS } from '../../model/limits';
 import type { BoardState, Card, Comment } from '../../model/types';
-import { confirmAction } from '../dialogs';
+import { confirmAction, confirmRemoval } from '../dialogs';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
 import { markdown } from '../markdown';
@@ -132,17 +132,17 @@ export class Comments implements Section {
       return opened;
     };
     const remove = async (): Promise<void> => {
-      if (!await confirmAction('Delete this comment?', 'It will be removed from the card.', 'Delete')) return;
+      if (!await confirmRemoval('Delete this comment?', 'It will be removed from the card.', 'Delete')) return;
       if (await card.change(() => [{ t: 'comment.remove', card: card.id, id }])) card.offerUndo('Comment deleted');
     };
     return {
       destroy: drop,
       element: el('li', {}, el('div', { class: 'comment-head' }, el('strong', { text: 'You' }), when, tools), body),
       update: (next) => {
+        when.textContent = formatMoment(next.at) + (next.editedAt ? ' (edited)' : '');
         // The same elements for the same text: there may be a selection, or the focus, in it.
         if (next === comment) return;
         const opening = !comment;
-        when.textContent = formatMoment(next.at) + (next.editedAt ? ' (edited)' : '');
         if (next.text !== comment?.text) text.replaceChildren(markdown(next.text));
         comment = next;
         // Being edited when the card was closed.

@@ -64,7 +64,6 @@ export class CardPanel {
 
   open(state: BoardState): void {
     const card = state.cards[this.#id]!;
-    this.#created.textContent = `Created ${formatMoment(card.createdAt)}`;
     this.#render(state, card);
     document.body.append(this.dialog);
     this.dialog.showModal();
@@ -95,6 +94,7 @@ export class CardPanel {
 
   #render(state: BoardState, card: Card): void {
     this.dialog.setAttribute('aria-label', card.title);
+    this.#created.textContent = `Created ${formatMoment(card.createdAt)}`;
     this.#title.update(card.title);
     this.#column.update(columnsOf(state), card.col);
     for (const section of this.#sections) section.update(state, card);

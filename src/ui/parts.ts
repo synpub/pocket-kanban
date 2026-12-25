@@ -1,4 +1,4 @@
-import type { Label, Person } from '../model/types';
+import type { Color, Label, Person } from '../model/types';
 import { el, type Listeners } from './dom';
 import { icon, type IconName } from './icons';
 
@@ -14,6 +14,12 @@ export function labelChip({ name, color }: Pick<Label, 'name' | 'color'>): HTMLE
   const chip = el('span', { class: 'label', text: name });
   chip.dataset.color = color;
   return chip;
+}
+
+export function swatch(group: string, color: Color, onChoose: () => void): HTMLInputElement {
+  const input = el('input', { class: 'swatch', attrs: { type: 'radio', name: group, value: color, 'aria-label': color, title: color }, on: { change: onChoose } });
+  input.dataset.color = color;
+  return input;
 }
 
 export const iconButton = (name: IconName, label: string, run: () => void): HTMLButtonElement =>

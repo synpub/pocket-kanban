@@ -52,6 +52,8 @@ describe('the words of the history', () => {
     [{ t: 'file.remove', card: CARD, id: id('shot') }, 'Removed the file “shot.png” in “Fix login”', 'Removed the file “shot.png”'],
     [{ t: 'board.set', name: 'Home' }, 'Renamed the board “Work” to “Home”'],
     [{ t: 'board.set', notify: { created: true } }, 'Changed what the board notifies'],
+    [{ t: 'board.set', color: 'red' }, 'Changed the color of the board'],
+    [{ t: 'board.set', color: null }, 'Removed the color of the board', undefined, [{ t: 'board.set', color: 'red' }]],
     [{ t: 'col.add', id: id('new'), name: 'New', pos: 'a5' }, 'Added the column “New”'],
     [{ t: 'col.set', id: id('todo'), name: 'New' }, 'Renamed the column “To do” to “New”'],
     [{ t: 'col.set', id: id('todo'), pos: 'a5' }, 'Moved the column “To do”'],

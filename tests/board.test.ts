@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addCard, addColumn, indexInColumn, moveCard, moveColumn, nudgeCard, nudgeColumn } from '../src/board/actions';
-import { dayOf, dueStatus, formatDue } from '../src/board/dates';
+import { dayAfter, dayOf, dueStatus, firstWeekday, formatDay, formatDue, formatMoment, monthAfter, monthName, spokenDay, weekdays, weeksOf } from '../src/board/dates';
 import { reuseEqual } from '../src/board/reuse';
 import { BoardSession } from '../src/board/session';
 import type { Op } from '../src/model/schema';
@@ -95,6 +95,39 @@ describe('dates', () => {
   it('shows the year only when it is another one', () => {
     expect(formatDue('2026-12-31', '2026-12-24')).toBe('Dec 31');
     expect(formatDue('2027-01-02', '2026-12-24')).toBe('Jan 2, 2027');
+  });
+  it('are written as the user has chosen', () => {
+    const today = '2026-12-24';
+    const written = (format: Parameters<typeof formatDay>[1]) => [formatDue('2026-12-31', today, format), formatDue('2027-01-02', today, format), formatDay('2026-12-31', format)];
+    expect(written('language')).toEqual(['Dec 31', 'Jan 2, 2027', 'Dec 31, 2026']);
+    expect(written('day-first')).toEqual(['31/12', '02/01/2027', '31/12/2026']);
+    expect(written('month-first')).toEqual(['12/31', '01/02/2027', '12/31/2026']);
+    expect(written('year-first')).toEqual(['2026-12-31', '2027-01-02', '2026-12-31']);
+    const at = new Date(2026, 11, 5, 15, 4).getTime();
+    expect(formatMoment(at, 'day-first')).toBe('05/12/2026, 15:04');
+    expect(formatMoment(at, 'month-first')).toMatch(/^12\/05\/2026, 3:04\sPM$/);
+    expect(formatMoment(at, 'year-first')).toBe('2026-12-05, 15:04');
+    expect([monthName(today), spokenDay(today)]).toEqual(['December 2026', 'Thursday, December 24, 2026']);
+  });
+  it('go from a month to another, staying within it', () => {
+    expect(['2026-01-31', '2028-01-31', '2026-12-24'].map((day) => monthAfter(day, 1))).toEqual(['2026-02-28', '2028-02-29', '2027-01-24']);
+    expect(monthAfter('2026-03-31', -13)).toBe('2025-02-28');
+  });
+  it('end with the year 9999', () => {
+    expect([monthAfter('9999-12-01', 1), dayAfter('9999-12-31', 1), dayAfter('9999-12-30', 1)]).toEqual(['9999-12-31', '9999-12-31', '9999-12-31']);
+    const weeks = weeksOf('9999-12-15', 0);
+    expect(weeks).toHaveLength(5);
+    expect(weeks.at(-1)).toEqual(['9999-12-26', '9999-12-27', '9999-12-28', '9999-12-29', '9999-12-30', '9999-12-31', null]);
+  });
+  it('are laid out in weeks from the day the user has chosen', () => {
+    expect([firstWeekday('monday'), firstWeekday('sunday'), firstWeekday('language')]).toEqual([1, 0, 0]);
+    const ends = (first: number) => { const weeks = weeksOf('2026-12-24', first); return [weeks.length, weeks[0]![0], weeks.at(-1)![6]]; };
+    expect(ends(1)).toEqual([5, '2026-11-30', '2027-01-03']);
+    expect(ends(0)).toEqual([5, '2026-11-29', '2027-01-02']);
+    // Exactly four weeks.
+    expect(weeksOf('2027-02-10', 1)).toHaveLength(4);
+    expect(weekdays(1).map(({ short }) => short).join(' ')).toBe('Mon Tue Wed Thu Fri Sat Sun');
+    expect(weekdays(0)[0]).toEqual({ short: 'Sun', name: 'Sunday' });
   });
 });
 

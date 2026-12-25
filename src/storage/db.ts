@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { KanbanError } from '../errors';
 import type { LoggedOp } from '../history/entry';
 import type { BoardState } from '../model/types';
-import { keepDeletedComments, nameChecklist, splitChecklist, withHistory } from './upgrade';
+import { keepDeletedComments, nameChecklist, splitChecklist, withColor, withHistory } from './upgrade';
 
 export interface BoardInfo {
   readonly id: string;
@@ -56,6 +56,10 @@ export const MIGRATIONS: readonly Migration[] = [
     for (let cursor = await ops.openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(withHistory(cursor.value));
     ops.createIndex('card', 'cards', { multiEntry: true });
     ops.createIndex('sha', 'sha');
+  },
+  async (_, tx) => {
+    const states = tx.objectStore('states');
+    for (const saved of await states.getAll()) await states.put(withColor(saved));
   },
 ];
 

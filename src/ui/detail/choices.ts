@@ -1,4 +1,5 @@
 import { addLabel, addPerson } from '../../board/details';
+import type { Op } from '../../model/schema';
 import type { BoardState, Card } from '../../model/types';
 import { el } from '../dom';
 import { labelChip, personBadge, textButton } from '../parts';
@@ -35,12 +36,18 @@ class ChoiceSection implements Section {
 
 const count = (state: BoardState, on: (card: Card) => boolean): number => Object.values(state.cards).filter(on).length;
 
+async function removeWithUndo(card: CardContext, op: Op, name: string): Promise<boolean> {
+  const removed = await card.change(() => [op]);
+  if (removed) card.offerUndo(`“${name}” deleted`);
+  return removed;
+}
+
 export const labelsSection = (card: CardContext): Section => new ChoiceSection('Labels', new Picker({
   noun: 'label',
   toggle: (label, on) => card.change(() => [{ t: 'card.label', id: card.id, label, on }]),
   add: (name, color) => card.change(() => addLabel(card.id, name, color)),
   change: (id, name, color) => card.change(() => [{ t: 'label.set', id, name, color }]),
-  remove: (id) => card.change(() => [{ t: 'label.remove', id }]),
+  remove: (id, name) => removeWithUndo(card, { t: 'label.remove', id }, name),
 }), (state, { labels }) => ({
   chosen: labels.map((id) => labelChip(state.labels[id]!)),
   choices: Object.values(state.labels).map((label) => ({
@@ -53,7 +60,7 @@ export const peopleSection = (card: CardContext): Section => new ChoiceSection('
   toggle: (person, on) => card.change(() => [{ t: 'card.assign', id: card.id, person, on }]),
   add: (name) => card.change((state) => addPerson(state, card.id, name)),
   change: (id, name) => card.change(() => [{ t: 'person.set', id, name }]),
-  remove: (id) => card.change(() => [{ t: 'person.remove', id }]),
+  remove: (id, name) => removeWithUndo(card, { t: 'person.remove', id }, name),
 }), (state, { people }) => ({
   chosen: people.map((id) => el('span', { class: 'assignee' }, personBadge(state.people[id]!), state.people[id]!.name)),
   choices: Object.values(state.people).map(({ id, name }) => ({

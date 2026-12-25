@@ -1,3 +1,4 @@
+import { settings } from '../settings/settings';
 import { movedCards, type Layout } from './moved';
 
 const DURATION = 220;
@@ -52,7 +53,7 @@ export class Motion {
     // Another tab may have moved something else first.
     const drop = last && moved.has(last.id) ? last : null;
     if (drop) this.#dropped = null;
-    if (lessMotion.matches) return () => { for (const id of moved) this.#highlight(id); };
+    if (lessMotion.matches || !settings().animate) return () => { for (const id of moved) this.#highlight(id); };
     const ids = new Set([...before.filter(({ id }) => changed.has(id) || gone.includes(id)).flatMap(({ cards }) => cards), ...this.#flights.keys()]);
     const places = new Map(this.#places(ids));
     const from = drop && places.get(drop.id);

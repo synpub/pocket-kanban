@@ -12,3 +12,7 @@ export const archivedColumns = (state: BoardState): readonly Column[] =>
 
 export const archivedCards = (state: BoardState): readonly Card[] =>
   Object.values(state.cards).filter((card) => card.archived).sort(byPosition);
+
+/** The content of the files on its cards, archived ones included. */
+export const filesOf = (state: BoardState): ReadonlySet<string> =>
+  new Set(Object.values(state.cards).flatMap((card) => card.files.map((file) => file.sha)));

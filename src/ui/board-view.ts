@@ -2,6 +2,7 @@ import { dayOf } from '../board/dates';
 import { LIMITS } from '../model/limits';
 import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState, Card } from '../model/types';
+import { settings } from '../settings/settings';
 import { CardItem } from './card-item';
 import { ColumnItem } from './column-item';
 import type { BoardCommands } from './commands';
@@ -63,6 +64,7 @@ export class BoardView {
     const focused = this.element.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
     const place = focused && this.#placeOf(focused);
     const today = dayOf(new Date());
+    const preferences = settings();
     const columns = columnsOf(state);
     const layout = columns.map((col) => {
       const all = cardsIn(state, col.id).map((card, index) => ({ card, number: index + 1 }));
@@ -76,7 +78,7 @@ export class BoardView {
     const items = layout.map(({ col }) => this.#keep(this.#columns, col.id, () => new ColumnItem(col, this.#commands), dragColumn));
     const cardElements = layout.map(({ col, cards, count }) => cards.map(({ card, number }) => {
       const view = this.#keep(this.#cards, card.id, () => new CardItem(card.id, this.#commands), dragCard);
-      view.update({ card, labels: state.labels, people: state.people, done: col.done, today }, number, count);
+      view.update({ card, labels: state.labels, people: state.people, done: col.done, today, settings: preferences }, number, count);
       return view.element;
     }));
     const elements = [...items.map((item) => item.element), this.#composer.element];

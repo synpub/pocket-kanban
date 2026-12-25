@@ -1,9 +1,10 @@
 import { drafted, takeLost } from '../board/drafts';
 import type { BoardState } from '../model/types';
+import { settings } from '../settings/settings';
 import { commit, createBoard, deleteBoard, duplicateBoard, listBoards } from '../storage/boards';
 import { exportBoard } from '../transfer/export';
 import { importBoard } from '../transfer/import';
-import { askName, confirmDelete, confirmExport } from './dialogs';
+import { askColor, askName, confirmDelete, confirmExport } from './dialogs';
 import { el } from './dom';
 import { icon } from './icons';
 import { openMenu } from './menu';
@@ -51,8 +52,10 @@ export class BoardsMenu {
 
   readonly create = (): Promise<void> => this.#context.attempt(async () => {
     const name = await askName('New board', 'Create board');
-    if (name) await this.#context.open((await createBoard(name)).state.id);
+    if (name) await this.#context.open((await createBoard(name, Date.now(), settings().columns)).state.id);
   });
+
+  readonly exportBoard = (id: string, name: string): void => void this.#context.attempt(() => this.#export(id, name));
 
   readonly chooseFile = (): void => this.#chooser.click();
 
@@ -61,7 +64,7 @@ export class BoardsMenu {
     const state = this.#state;
     if (!state) return;
     const { attempt, open } = this.#context;
-    const { id, name } = state;
+    const { id, name, color } = state;
     openMenu(this.#button, 'Boards', [
       ...boards.map((board) => ({ label: board.name, checked: board.id === id, radio: true, run: () => { if (board.id !== id) void attempt(() => open(board.id)); } })),
       'separator',
@@ -69,11 +72,12 @@ export class BoardsMenu {
       { label: 'Import a board…', run: this.chooseFile },
       'separator',
       { label: 'Rename board…', run: () => void attempt(() => this.#rename(id, name)) },
+      { label: 'Board color…', run: () => void attempt(() => this.#recolor(id, name, color)) },
       { label: 'Duplicate board', run: () => void attempt(async () => {
         await open((await duplicateBoard(id)).state.id);
         this.#context.show(`This is the copy of “${name}”.`);
       }) },
-      { label: 'Export board…', run: () => void attempt(() => this.#export(id, name)) },
+      { label: 'Export board…', run: () => this.exportBoard(id, name) },
       { label: 'Delete board…', danger: true, run: () => void attempt(() => this.#delete(id, name)) },
     ]);
   }
@@ -82,6 +86,13 @@ export class BoardsMenu {
     const name = await askName('Rename board', 'Rename', current);
     if (!name || name === current) return;
     await commit(id, [{ t: 'board.set', name }]);
+    await this.#context.refresh();
+  }
+
+  async #recolor(id: string, name: string, current: BoardState['color']): Promise<void> {
+    const color = await askColor(name, current);
+    if (color === undefined || color === current) return;
+    await commit(id, [{ t: 'board.set', color }]);
     await this.#context.refresh();
   }
 

@@ -10,8 +10,8 @@ function setColumn(state: BoardState, id: string, change: Partial<Column>): Outc
 export const boardHandlers: Handlers<
   'board.set' | 'col.add' | 'col.set' | 'col.archive' | 'col.restore' | 'col.purge'
 > = {
-  'board.set': (state, { name, notify }) => ({
-    ...state, name: name ?? state.name, notify: { ...state.notify, ...notify },
+  'board.set': (state, { name, color, notify }) => ({
+    ...state, name: name ?? state.name, color: color === undefined ? state.color : color, notify: { ...state.notify, ...notify },
   }),
   'col.add': (state, { id, name, pos, done = false }) => {
     if (state.cols[id] || state.purged.includes(id)) return 'duplicate';

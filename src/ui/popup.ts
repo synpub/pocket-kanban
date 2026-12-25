@@ -8,6 +8,8 @@ import { messageFor } from '../errors';
 import { LIMITS } from '../model/limits';
 import { columnsOf } from '../model/select';
 import { listBoards, loadBoard } from '../storage/boards';
+import { settings, watchSettings } from '../settings/settings';
+import { applyAppearance } from './appearance';
 import { el } from './dom';
 import { icon } from './icons';
 import { textButton } from './parts';
@@ -39,6 +41,8 @@ export class Popup {
   constructor(root: Element, close: () => void) {
     this.#root = root;
     this.#close = close;
+    applyAppearance(settings());
+    watchSettings((next) => applyAppearance(next));
   }
 
   async start(): Promise<void> {

@@ -9,6 +9,7 @@ import type { BoardState } from '../src/model/types';
 import { collectBlobs, KEPT_FOR, prepareFile, readBlob } from '../src/storage/blobs';
 import { commit, createBoard, deleteBoard, listBoards, loadBoard } from '../src/storage/boards';
 import { db } from '../src/storage/db';
+import { boardSpaces } from '../src/storage/space';
 import { stepBoard } from '../src/storage/steps';
 import { exportBoard } from '../src/transfer/export';
 import { importBoard } from '../src/transfer/import';
@@ -51,7 +52,25 @@ async function changed(board: string, change: (data: Json & { state: BoardState;
 const logOf = async (board: string) => (await (await db()).getAll('ops', IDBKeyRange.bound([board, 0], [board, Infinity])));
 const without = (value: unknown, board: string): unknown => JSON.parse(JSON.stringify(value).replaceAll(board, 'X'));
 
+describe('the space of each board', () => {
+  it('tells the files on the cards from those that were removed', async () => {
+    const { board } = await sampleBoard();
+    const { state } = await createBoard('Empty', 2);
+    expect(await boardSpaces()).toEqual([{ id: state.id, name: 'Empty', used: 0, removed: 0 }, { id: board, name: 'Work: a/b', used: picture.length, removed: 3 }]);
+    await collectBlobs(Date.now() + 2 * KEPT_FOR);
+    expect((await boardSpaces())[1]).toMatchObject({ used: picture.length, removed: 0 });
+  });
+});
+
 describe('export and import', () => {
+  it('keep the color of the board, and accept the files from before there was one', async () => {
+    const { board } = await sampleBoard();
+    await commit(board, [{ t: 'board.set', color: 'pink' }]);
+    const { id: copy } = await importBoard((await exportBoard(board)).file);
+    expect((await loadBoard(copy)).state.color).toBe('pink');
+    const older = await changed(board, (data) => { delete (data.state as unknown as Json).color; });
+    expect((await loadBoard((await importBoard(older)).id)).state.color).toBeNull();
+  });
   it('give the same board, with a new ID', async () => {
     const { board, kept, removed } = await sampleBoard();
     const before = await loadBoard(board);

@@ -5,6 +5,7 @@ import { iconButton } from './parts';
 interface Content {
   readonly element: HTMLElement;
   update(state: BoardState): unknown;
+  destroy?(): void;
 }
 
 interface BoardDialogOptions {
@@ -15,7 +16,7 @@ interface BoardDialogOptions {
   readonly onClose: () => void;
 }
 
-/** Something about the whole board, over it: it follows its changes. */
+/** Something about the whole board, or about all of them, over it: it follows its changes. */
 export class BoardDialog {
   readonly dialog: HTMLDialogElement;
   readonly #content: Content;
@@ -30,6 +31,7 @@ export class BoardDialog {
         // A dialog opened on top of this one says so here too.
         if (event.target !== this.dialog) return;
         this.dialog.remove();
+        content.destroy?.();
         onClose();
       } },
     }, el('div', { class: 'panel-body' },
@@ -37,8 +39,9 @@ export class BoardDialog {
     closeFromOutside(this.dialog, () => this.dialog.close());
   }
 
-  open(state: BoardState): void {
-    this.update(state);
+  /** Null if there is no board yet. */
+  open(state: BoardState | null): void {
+    if (state) this.update(state);
     document.body.append(this.dialog);
     this.dialog.showModal();
   }

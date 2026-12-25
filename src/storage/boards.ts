@@ -6,6 +6,7 @@ import { LIMITS } from '../model/limits';
 import type { Op } from '../model/schema';
 import { emptyState } from '../model/state';
 import type { Card } from '../model/types';
+import { INITIAL, type NewColumn } from '../settings/settings';
 import { sweepBlobs } from './blobs';
 import { announce } from './channel';
 import { ALL_STORES, db, write, type BoardInfo } from './db';
@@ -14,16 +15,14 @@ import { append, boardOf, type AppendOptions, type Board } from './log';
 export type { Board } from './log';
 export type CommitOptions = Pick<AppendOptions, 'now' | 'files'>;
 
-export async function createBoard(name: string, now = Date.now()): Promise<Board> {
+export async function createBoard(name: string, now = Date.now(), columns: readonly NewColumn[] = INITIAL.columns): Promise<Board> {
   const id = newBoardId();
-  const [first, second, third] = generateNKeysBetween(null, null, 3) as [string, string, string];
+  const positions = generateNKeysBetween(null, null, columns.length);
   const board = await write(ALL_STORES, async (tx) => {
     await tx.objectStore('boards').put({ id, name, createdAt: now, openedAt: now });
     return append(tx, { id, seq: 0, state: emptyState(id), undo: null, redo: null }, [
       { t: 'board.set', name },
-      { t: 'col.add', id: newId(), name: 'To do', pos: first },
-      { t: 'col.add', id: newId(), name: 'Doing', pos: second },
-      { t: 'col.add', id: newId(), name: 'Done', pos: third, done: true },
+      ...columns.map((col, n): Op => ({ t: 'col.add', id: newId(), name: col.name, pos: positions[n]!, ...(col.done ? { done: true } : {}) })),
     ], { now, final: true });
   });
   announce({ type: 'changed', board: id, seq: board.seq });

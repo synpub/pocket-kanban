@@ -48,7 +48,7 @@ const op = <T extends string, E extends v.ObjectEntries>(type: T, entries: E) =>
 const may = v.exactOptional;
 
 const OPS = [
-  op('board.set', { name: may(name), notify: may(notify) }),
+  op('board.set', { name: may(name), color: may(v.nullable(color)), notify: may(notify) }),
   op('col.add', { id, name, pos, done: may(flag) }),
   op('col.set', { id, name: may(name), pos: may(pos), done: may(flag) }),
   op('col.archive', { id }),

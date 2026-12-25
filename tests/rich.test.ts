@@ -31,7 +31,7 @@ function shown(text: string): string {
     } else if (INLINE.has(tag)) {
       const href = (node as Element).getAttribute('href');
       // A bare address is a link in any case.
-      const own = tag === 'a' ? (/^https?:/.test(node.textContent!) ? [] : [href!]) : tag === 'span' ? [] : [tag];
+      const own = tag === 'a' ? (/^\s*https?:/.test(node.textContent!) ? [] : [href!]) : tag === 'span' ? [] : [tag];
       for (const child of node.childNodes) visit(child, [...formats, ...own]);
     } else {
       last = '';
@@ -144,7 +144,7 @@ describe('from Markdown to the editor and back', () => {
   });
 
   it('writes addresses next to something else so that they are read as they were', () => {
-    for (const text of ['[a](https://a.it/)https://a.it/x_y(<1)&amp;*', '~~https://a.it\\-~~', '[`*[a](https://a.it/)`*`\\[a](https://a.it/)', '<https://a.it&amp;>_*_', '*```*<https://a.it>https://a.it*', '!()http://x.io_!a@b.co_']) {
+    for (const text of ['[a](https://a.it/)https://a.it/x_y(<1)&amp;*', '~~https://a.it\\-~~', '[`*[a](https://a.it/)`*`\\[a](https://a.it/)', '<https://a.it&amp;>_*_', '*```*<https://a.it>https://a.it*', '!()http://x.io_!a@b.co_', '\\https://a.it---```*```*']) {
       expect(shown(again(text))).toBe(shown(text));
     }
   });

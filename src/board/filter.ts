@@ -75,25 +75,53 @@ export function finds(text: string): (where: string) => boolean {
   };
 }
 
-const oneOf = (ids: readonly string[], choices: readonly string[]): boolean =>
-  !choices.length || (ids.length ? ids.some((id) => choices.includes(id)) : choices.includes(NONE));
+type Choices = Readonly<Record<FilterGroup, readonly string[]>>;
+const GROUPS: readonly FilterGroup[] = ['people', 'due', 'labels', 'state'];
 
-function dueMatches(due: string | null, completed: boolean, choices: Filter['due'], today: string): boolean {
-  if (!choices.length) return true;
-  if (due === null) return choices.includes(NONE);
-  const within = (days: number): boolean => due >= today && due <= dayAfter(today, days);
-  // What is completed is not late.
-  const matches = { overdue: due < today && !completed, today: due === today, week: within(7), month: within(30), [NONE]: false };
-  return choices.some((choice) => matches[choice]);
+/** Tells which choices of each group a card matches. */
+function choicesOn(state: BoardState, today: string): (card: Card) => Choices {
+  const [week, month] = [dayAfter(today, 7), dayAfter(today, 30)];
+  return ({ col, people, labels, due }) => {
+    const completed = state.cols[col]?.done ?? false;
+    // What is completed is not late.
+    const dates = due === null ? [NONE] : due < today ? (completed ? [] : ['overdue'])
+      : [...(due === today ? ['today'] : []), ...(due <= week ? ['week'] : []), ...(due <= month ? ['month'] : [])];
+    return { people: people.length ? people : [NONE], labels: labels.length ? labels : [NONE], due: dates, state: [completed ? 'done' : 'open'] };
+  };
 }
+
+const passes = (card: Choices, filter: Filter, except?: FilterGroup): boolean =>
+  GROUPS.every((group) => group === except || !filter[group].length || (filter[group] as readonly string[]).some((choice) => card[group].includes(choice)));
+
+const wordsIn = ({ title, desc }: Card): string => `${title}\n${desc}`;
 
 /** Tells which cards to show. */
 export function matcher(state: BoardState, filter: Filter, today: string): (card: Card) => boolean {
-  const { text, people, due, labels, state: states } = currentFilter(state, filter);
-  const inText = finds(text);
-  return (card) => {
-    const completed = state.cols[card.col]?.done ?? false;
-    return oneOf(card.people, people) && oneOf(card.labels, labels) && dueMatches(card.due, completed, due, today)
-      && (!states.length || states.includes(completed ? 'done' : 'open')) && inText(`${card.title}\n${card.desc}`);
+  const now = currentFilter(state, filter);
+  const inText = finds(now.text);
+  const choices = choicesOn(state, today);
+  return (card) => passes(choices(card), now) && inText(wordsIn(card));
+}
+
+export interface FilterCounts {
+  readonly shown: number;
+  readonly total: number;
+  /** How many cards each choice has, given what is on in the other groups. */
+  readonly choices: Readonly<Record<FilterGroup, ReadonlyMap<string, number>>>;
+}
+
+export function countCards(state: BoardState, filter: Filter, today: string): FilterCounts {
+  const now = currentFilter(state, filter);
+  const inText = finds(now.text);
+  const cards = Object.values(state.cards).filter((card) => !card.archived && !state.cols[card.col]?.archived);
+  const found = cards.filter((card) => inText(wordsIn(card))).map(choicesOn(state, today));
+  const count = (group: FilterGroup): ReadonlyMap<string, number> => {
+    const counts = new Map<string, number>();
+    for (const card of found) if (passes(card, now, group)) for (const choice of card[group]) counts.set(choice, (counts.get(choice) ?? 0) + 1);
+    return counts;
+  };
+  return {
+    shown: found.filter((card) => passes(card, now)).length, total: cards.length,
+    choices: { people: count('people'), due: count('due'), labels: count('labels'), state: count('state') },
   };
 }

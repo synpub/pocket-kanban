@@ -36,6 +36,7 @@ describe('parseOp', () => {
     ['a large file', { t: 'file.add', card: id('c'), id: id('f'), name: 'f', mime: 'text/plain', size: 20 * 1024 * 1024 + 1, sha: SHA }],
     ['a negative size', { t: 'file.add', card: id('c'), id: id('f'), name: 'f', mime: 'text/plain', size: -1, sha: SHA }],
     ['a bad hash', { t: 'file.add', card: id('c'), id: id('f'), name: 'f', mime: 'text/plain', size: 1, sha: 'xyz' }],
+    ['an unknown board color', { t: 'board.set', color: '#ff0000' }],
     ['an unknown event', { t: 'board.set', notify: { exploded: true } }],
   ])('refuses %s', (_, input) => expect(parseOp(input)).toBeNull());
   it('accepts the limits themselves', () => {

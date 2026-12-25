@@ -1,13 +1,10 @@
 import { dayOf } from '../board/dates';
 import { safeFileName } from '../board/files';
 import { KanbanError } from '../errors';
-import type { BoardState } from '../model/types';
+import { filesOf } from '../model/select';
 import { ALL_STORES, db } from '../storage/db';
 import { BOARD_FILE, fileFor, writeBoardFile, type BoardFile } from './format';
 import { makeZip, MAX_CONTENT, MAX_ENTRIES } from './zip';
-
-export const filesOf = (state: BoardState): ReadonlySet<string> =>
-  new Set(Object.values(state.cards).flatMap((card) => card.files.map((file) => file.sha)));
 
 /** Everything at the same moment, whatever the other tabs are doing. The files on the cards come first. */
 async function readAll(id: string): Promise<{ readonly board: BoardFile; readonly files: readonly (readonly [string, Blob])[]; readonly used: ReadonlySet<string> }> {

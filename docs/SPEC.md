@@ -101,7 +101,7 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 
 | Entity | Fields |
 | --- | --- |
-| **Board** | `id`, `name`, `notify` (see 6.8) |
+| **Board** | `id`, `name`, `color` (one of the 10 named colors, or none), `notify` (see 6.8) |
 | **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
 | **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
@@ -145,7 +145,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 
 | Type | Fields |
 | --- | --- |
-| `board.set` | `name?`, `notify?` |
+| `board.set` | `name?`, `color?` (null for none), `notify?` |
 | `col.add` | `id`, `name`, `pos`, `done?` |
 | `col.set` | `id`, `name?`, `pos?`, `done?` |
 | `col.archive`, `col.restore`, `col.purge` | `id` |
@@ -206,7 +206,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **C-38** The content of a file is kept while a card has the file, and for 30 days after it was last removed. After that, the history still names the file, but undoing its removal is refused. Purging a card or deleting a board erases its files at once, unless another card uses them.
 - **C-34** The extension MUST request persistent storage, and tell the user when a write fails for lack of space. No change may be lost silently.
 - **C-35** The database has a version number and forward migrations, each with a test.
-- **C-36** Preferences (the settings in 5.9, last column used) are stored in `chrome.storage.local`.
+- **C-36** The settings in 5.9 are stored in `localStorage`, which can be read at once: the page never appears with the wrong colors. Only what differs from the initial values is saved, and a value that cannot be read never loses the others. The last column used by the popup is in `chrome.storage.local`.
 
 ## 5. Phase 1: offline board
 
@@ -229,9 +229,9 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
   - label: any of the labels, or none;
   - state: in a `done` column or not.
 
-  The bar shows how many filters are on, with a button to clear them, and each column how many of its cards are shown. Filters are not part of the board: they belong to the tab, and survive a reload. Cards keep their number (F1-17), and can still be moved: a card goes next to the visible one it has just passed. When a new or moved card is hidden by the filters, a message says where it is. Every word searched must be found, whatever the order, the capitals and the accents. A card is never hidden while its title is being written.
+  Each choice is a pill with the sign it has on the cards (the color of a label, the initials of a person) or an icon, and with the number of cards it has, given what is chosen in the other groups. The bar shows how many filters are on. Above the board, a strip tells how many cards are shown and lists the filters that are on: each can be removed from there, or all of them together. Each column shows how many of its cards are shown. Filters are not part of the board: they belong to the tab, and survive a reload. Cards keep their number (F1-17), and can still be moved: a card goes next to the visible one it has just passed. When a new or moved card is hidden by the filters, a message says where it is. Every word searched must be found, whatever the order, the capitals and the accents. A card is never hidden while its title is being written.
 - **F1-16** The archive lists archived cards and columns, with a search, **Restore** and **Delete forever**, which always asks first. A card whose column is in the archive too goes back to the first column on the board; if there is none, its own column comes back with it. Archiving a card or a column always asks for confirmation, from wherever it is done, and then shows an **Undo** message.
-- **F1-17** Each card shows its place in its column, from 1 at the top (highest priority) to N at the bottom (lowest). The number is computed from the order and never stored, so it is always right after a move, in every tab. Archived cards are not counted.
+- **F1-17** Each card shows its place in its column, from 1 at the top (highest priority) to N at the bottom (lowest). The number is in a small rectangular badge. It is computed from the order and never stored, so it is always right after a move, in every tab. Archived cards are not counted.
 - **F1-18** When a card moves, by dragging, from the keyboard, or because another tab moved it, an animation shows where it goes and how the others make room. It lasts under 300 ms, never delays the next action, and is replaced by a simple highlight for people who ask their system for reduced motion.
 
 ### 5.3 People, comments and attachments
@@ -289,13 +289,21 @@ Every change is already recorded as an op (C-1), and the ops of one action share
 
 A view of its own, opened from the board, for the main aspects of the extension. Changes apply at once, in every open tab.
 
-- **F1-70** Appearance: theme (light, dark, or as the system) and accent color. Every combination MUST keep the contrast required by WCAG AA.
-- **F1-71** Defaults: the columns of a new board, which of them is for completed cards, and whether new cards go at the top or at the bottom.
-- **F1-72** Behavior: whether to ask before archiving or removing something that can be undone, and whether to animate moves.
-- **F1-73** Data: the space used by each board (F1-23), export and import.
+- **F1-70** Appearance: theme (light, dark, or as the system) and color, one of the 10 named ones. Every combination MUST keep the contrast required by WCAG AA.
+- **F1-75** Each board can have its own color, chosen from its menu, which takes the place of the general one while the board is open. It is part of the board: it can be undone, it is exported, and on shared boards all the members see it.
+- **F1-76** Cards: comfortable or compact, narrow, normal or wide columns, and which parts a card shows on the board: number, labels, due date, people, and the counts of checklists, comments and files. Opening a card always shows everything.
+- **F1-77** Dates: as the language does, day first, month first or year first; and whether the week starts on Monday, on Sunday, or as the language does. The due date is chosen in a calendar of the extension, because Chrome's own follows neither. It can also be used with the keyboard alone.
+- **F1-71** Defaults: the columns of a new board, from 1 to 10, which of them are for completed cards, and whether new cards go at the top or at the bottom, also from the popup.
+- **F1-72** Behavior: whether to ask before archiving or removing something that can be undone, and whether to animate moves. What cannot be undone always asks. Without animations, a moved card is only highlighted, as in F1-18.
+- **F1-73** Data: the space used by the attachments of each board (F1-23), telling apart those removed from the cards and kept for 30 days, export and import.
 - **F1-74** A button brings everything back to the initial values. It never touches the boards.
 
-To decide before starting this step: which other aspects can be configured, and whether each board can have its own color.
+### 5.10 Languages
+
+- **F1-80** The interface is in English, Italian, German, French and Spanish. It starts with the language of Chrome, or English if it is not one of these, and can be changed in the settings.
+- **F1-81** Every text the user can read is translated: also the messages, the history, what screen readers say, the names of the columns of a new board, the popup, and what Chrome shows about the extension. What the user has written is never translated.
+- **F1-82** Plurals, numbers and dates follow the rules of the language. A missing translation MUST fail the build.
+- **F1-83** What is written to a shared group (F2-30) stays in English: its members may use different languages.
 
 ## 6. Phase 2: shared boards
 
@@ -494,7 +502,8 @@ A throwaway prototype, with two Chrome profiles and a test group, MUST answer th
 | **1.5** | History, with undo and redo of every action, and the timeline of each card | 5.8 complete |
 | **1.6** | Popup, search, filters (F1-15), archive, export and import | Criteria in 5.7 met |
 | **1.7** | Settings: appearance, defaults, behavior, data | 5.9 complete |
-| **1.8** | Help, privacy policy, store listing | **1.0.0 on the Chrome Web Store** |
+| **1.8** | Languages: English, Italian, German, French, Spanish | 5.10 complete |
+| **1.9** | Help, privacy policy, store listing | **1.0.0 on the Chrome Web Store** |
 | **2.0** | Prototype for the risks in section 8 | Go/no-go decided |
 | **2.1** | Sync engine on a simulated group | Criterion 2 of 6.12 met |
 | **2.2** | Telegram module: sign-in, sending, receiving, catching up | Two profiles in sync |
@@ -510,7 +519,7 @@ Confirmed on December 24, 2026.
 2. Descriptions and comments are Markdown (changed on December 24, 2026; at first, plain text with links).
 3. Attachments are at most 20 MB each.
 4. Only its author can edit a comment; anyone can delete it.
-5. The interface is in English only.
+5. The interface is in English, Italian, German, French and Spanish (changed on December 24, 2026; at first, English only).
 6. Public groups, and groups linked to a channel, are refused.
 7. The license is PolyForm Noncommercial 1.0.0, as for Bolt Reader.
 

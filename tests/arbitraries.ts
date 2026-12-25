@@ -18,7 +18,7 @@ const opt = { requiredKeys: ['t', 'id'] as never };
 const t = <T extends string>(type: T) => fc.constant(type);
 
 export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
-  'board.set': fc.record({ t: t('board.set'), name: text }),
+  'board.set': fc.record({ t: t('board.set'), name: text, color: fc.constantFrom(null, 'red', 'blue') }, { requiredKeys: ['t'] }),
   'col.add': fc.record({ t: t('col.add'), id: col, name: text, pos }),
   'col.set': fc.record({ t: t('col.set'), id: col, name: text, pos, done: on }, opt),
   'col.archive': fc.record({ t: t('col.archive'), id: col }),

@@ -72,15 +72,20 @@ export class HistoryList {
 
   #view({ entries }: Action): ItemView<Action> {
     const state = this.#state!;
-    const lines = entries.slice(0, MAX_LINES).map((entry) => describe(entry, state, this.#card !== undefined));
+    const linesNow = (): readonly Line[] => entries.slice(0, MAX_LINES).map((entry) => describe(entry, state, this.#card !== undefined));
+    const lines = linesNow().map((line) => ({ ...line, element: el('p') }));
     const left = entries.length - lines.length;
     const { at, author, kind } = entries[0]!;
+    const when = el('span');
     const element = el('li', { attrs: { tabindex: -1 } },
-      ...lines.flatMap(({ text, versions }) => [el('p', { text }), ...(versions ? [versionsView(versions)] : [])]),
+      ...lines.flatMap(({ element: line, versions }) => [line, ...(versions ? [versionsView(versions)] : [])]),
       ...(left ? [el('p', { text: `And ${plural(left, 'other change')}` })] : []),
-      el('p', { class: 'when' }, el('span', { text: `${authorOf(state, author)} · ${formatMoment(at)}` }),
+      el('p', { class: 'when' }, when,
         ...(kind === 'do' ? [] : [el('span', { class: 'step', text: kind === 'undo' ? 'Undo' : 'Redo' })])));
-    // What was done does not change.
-    return { element, update: () => undefined };
+    // What was done does not change, but the format of the dates may.
+    return { element, update: () => {
+      when.textContent = `${authorOf(state, author)} · ${formatMoment(at)}`;
+      for (const [n, { text }] of linesNow().entries()) lines[n]!.element.textContent = text;
+    } };
   }
 }

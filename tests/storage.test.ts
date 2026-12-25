@@ -57,6 +57,10 @@ describe('boards', () => {
 });
 
 describe('commit', () => {
+  it('starts with the columns that the user has chosen', async () => {
+    const { state } = await createBoard('Work', 1, [{ name: 'Ideas', done: false }, { name: 'Dropped', done: true }, { name: 'Shipped', done: true }]);
+    expect(columnsOf(state).map(({ name, done }) => [name, done])).toEqual([['Ideas', false], ['Dropped', true], ['Shipped', true]]);
+  });
   it('saves the state and an op log that leads to it', async () => {
     const { state } = await createBoard('Work', 1);
     const card = newId();
@@ -229,6 +233,7 @@ describe('database', () => {
       id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [],
     });
     expect(await upgraded.get('states', 'one')).toMatchObject({ undo: null, redo: null });
+    expect((await upgraded.get('states', 'one'))!.state.color).toBeNull();
     expect((await upgraded.get('states', 'two'))!.state.cards[card]).toMatchObject({ checklists: [], checks: [] });
     expect((await upgraded.getAll('ops')).map((logged) => logged.op)).toEqual([{ ...op, list: card }, { t: 'board.set', name: 'X' }]);
     // It is in the history of its card, but it cannot be undone.

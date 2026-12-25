@@ -36,6 +36,8 @@ const card = v.strictObject({
 const BoardSchema = v.strictObject({
   id: FIELDS.board,
   name,
+  // The first files did not have it.
+  color: v.optional(v.nullable(FIELDS.color), null),
   notify: v.strictObject({ assigned: flag, mentioned: flag, completed: flag, created: flag, commented: flag }),
   cols: byId(id, v.strictObject({ id, name, pos, done: flag, archived: flag }), LIMITS.columns),
   cards: byId(id, card, LIMITS.cards),

@@ -90,6 +90,8 @@ export interface Card {
 export interface BoardState {
   readonly id: string;
   readonly name: string;
+  /** Null is the one in the settings of each user. */
+  readonly color: Color | null;
   readonly notify: Notify;
   readonly cols: Readonly<Record<string, Column>>;
   readonly cards: Readonly<Record<string, Card>>;

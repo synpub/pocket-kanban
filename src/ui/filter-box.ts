@@ -1,35 +1,32 @@
-import { countFilters, currentFilter, NO_FILTER, NONE, toggleFilter, type Filter, type FilterGroup } from '../board/filter';
-import type { BoardState, Color } from '../model/types';
+import { dayOf } from '../board/dates';
+import { countCards, countFilters, currentFilter, NO_FILTER, toggleFilter, type Filter, type FilterCounts, type FilterGroup } from '../board/filter';
+import type { BoardState } from '../model/types';
+import { ActiveFilters, cardsShown } from './active-filters';
 import { el } from './dom';
+import { choicesOf, faceOf, type Choice } from './filter-choices';
+import { icon, type IconName } from './icons';
 import { KeyedList, type ItemView } from './keyed';
-import { iconButton, labelChip, searchField, textButton, toolButton } from './parts';
+import { iconButton, plural, searchField, textButton, toolButton } from './parts';
 
-interface Choice {
-  readonly id: string;
-  readonly name: string;
-  readonly color?: Color;
-}
+const NO_CARDS: FilterCounts = { shown: 0, total: 0, choices: { people: new Map(), due: new Map(), labels: new Map(), state: new Map() } };
 
-const DUE: readonly Choice[] = [
-  { id: 'overdue', name: 'Overdue' }, { id: 'today', name: 'Due today' }, { id: 'week', name: 'Within 7 days' }, { id: 'month', name: 'Within 30 days' },
-  { id: NONE, name: 'No due date' },
-];
-const STATE: readonly Choice[] = [{ id: 'open', name: 'Not completed' }, { id: 'done', name: 'Completed' }];
+/** Without any, there is nothing to choose from: how to have some. */
+const EMPTY: Partial<Record<FilterGroup, string>> = {
+  labels: 'No labels yet. Open a card to add one.',
+  people: 'No people yet. Open a card to assign it to somebody.',
+};
 
-const byName = (items: Readonly<Record<string, Choice>>): readonly Choice[] => Object.values(items).toSorted((a, b) => a.name.localeCompare(b.name));
-
-const choicesOf = ({ people, labels }: BoardState): Readonly<Record<FilterGroup, readonly Choice[]>> => ({
-  people: [{ id: NONE, name: 'Nobody' }, ...byName(people)], due: DUE, labels: [{ id: NONE, name: 'No label' }, ...byName(labels)], state: STATE,
-});
-
-/** The button in the bar of the board with its filters, and the box where they are chosen. The board stays in sight, and follows at once. */
+/** The button in the bar of the board, and the box where the filters are chosen. The board stays in sight, and follows at once. */
 export class FilterBox {
   readonly element: HTMLElement;
+  /** What is on, to be put above the board. */
+  readonly active: ActiveFilters;
   readonly #onChange: (filter: Filter) => void;
   readonly #button: HTMLButtonElement;
-  readonly #count = el('span', { class: 'on' });
-  readonly #clear = iconButton('close', 'Clear filters', () => this.clear());
-  readonly #clearInside = textButton('Clear filters', () => { this.clear(); this.#text.focus(); }, 'small');
+  readonly #on = el('span', { class: 'on' });
+  readonly #shown = el('strong');
+  readonly #clear = textButton('Clear filters', () => { this.clear(); this.#text.focus(); }, 'small');
+  readonly #clearText = iconButton('close', 'Clear the search', () => { this.#text.value = ''; this.#change({ ...this.#filter, text: '' }); this.#text.focus(); });
   readonly #text = searchField('Search titles and descriptions', {
     input: () => this.#change({ ...this.#filter, text: this.#text.value }),
     // Everything is already there: Enter goes to see it.
@@ -41,25 +38,38 @@ export class FilterBox {
     },
   });
   readonly #box: HTMLElement;
+  readonly #hints: Partial<Record<FilterGroup, HTMLElement>> = {};
   readonly #groups: Readonly<Record<FilterGroup, KeyedList<Choice>>>;
   #filter = NO_FILTER;
   #state: BoardState | null = null;
+  #counts: FilterCounts = NO_CARDS;
 
   constructor(onChange: (filter: Filter) => void) {
     this.#onChange = onChange;
-    const group = (name: FilterGroup): KeyedList<Choice> => new KeyedList(el('ul', { class: 'choices' }), (choice) => this.#view(name, choice), () => this.#text);
+    const group = (name: FilterGroup): KeyedList<Choice> => new KeyedList(el('ul', { class: 'pills' }), (choice) => this.#view(name, choice), () => this.#text);
     this.#groups = { people: group('people'), due: group('due'), labels: group('labels'), state: group('state') };
-    const part = (title: string, name: FilterGroup): HTMLElement => el('fieldset', {}, el('legend', { text: title }), this.#groups[name].element);
+    const part = (title: string, sign: IconName, name: FilterGroup): HTMLElement => {
+      const text = EMPTY[name];
+      const hint = text ? el('p', { class: 'hint', text }) : undefined;
+      if (hint) this.#hints[name] = hint;
+      return el('fieldset', {}, el('legend', {}, icon(sign), title), this.#groups[name].element, ...(hint ? [hint] : []));
+    };
     this.#box = el('div', { class: 'filters', attrs: { id: 'filters', popover: 'auto', role: 'dialog', 'aria-label': 'Filters' }, on: {
-      beforetoggle: (event) => { if ((event as ToggleEvent).newState === 'open') this.#draw(); },
-    } }, this.#text,
-      el('div', { class: 'filter-groups' }, part('Assigned to', 'people'), part('Due date', 'due'), part('Label', 'labels'), part('Column', 'state')), this.#clearInside);
+      beforetoggle: ({ newState }) => {
+        if (newState !== 'open') return;
+        this.#counts = this.#count();
+        this.#draw();
+      },
+    } }, el('div', { class: 'search' }, icon('search'), this.#text, this.#clearText),
+      part('Due date', 'month', 'due'), part('Labels', 'label', 'labels'), part('Assigned to', 'person', 'people'), part('Status', 'done', 'state'),
+      el('div', { class: 'filter-end' }, this.#shown, this.#clear));
     this.#button = toolButton('filter', 'Filter', () => undefined);
     this.#button.setAttribute('popovertarget', 'filters');
     this.#button.classList.add('filter-button');
     this.#button.title = 'Filter the cards (F)';
-    this.#button.append(this.#count);
-    this.element = el('div', { class: 'filter-tools' }, this.#button, this.#clear, this.#box);
+    this.#button.append(this.#on);
+    this.active = new ActiveFilters({ change: (filter) => { this.#text.value = filter.text; this.#change(filter); }, clear: () => this.clear(), button: this.#button });
+    this.element = el('div', { class: 'filter-tools' }, this.#button, this.#box);
   }
 
   open(): void {
@@ -71,8 +81,6 @@ export class FilterBox {
   }
 
   clear(): void {
-    // The button is about to go.
-    if (document.activeElement === this.#clear) this.#button.focus();
     this.#text.value = '';
     this.#change(NO_FILTER);
   }
@@ -83,16 +91,31 @@ export class FilterBox {
     const count = countFilters(this.#filter);
     // While typing, it is this one that knows better.
     if (this.#text.value !== filter.text && document.activeElement !== this.#text) this.#text.value = filter.text;
-    this.#count.hidden = !count;
-    this.#count.replaceChildren(String(count), el('span', { class: 'visually-hidden', text: ' on' }));
-    this.#clear.hidden = !count;
-    this.#clearInside.disabled = !count;
-    if (this.#box.matches(':popover-open')) this.#draw();
+    this.#on.hidden = !count;
+    this.#on.replaceChildren(String(count), el('span', { class: 'visually-hidden', text: ' on' }));
+    this.#button.classList.toggle('active', count > 0);
+    const open = this.#box.matches(':popover-open');
+    if (count || open) this.#counts = this.#count();
+    this.active.update(state, this.#filter, this.#counts);
+    if (open) this.#draw();
+  }
+
+  #count(): FilterCounts {
+    return countCards(this.#state!, this.#filter, dayOf(new Date()));
   }
 
   #draw(): void {
-    const choices = choicesOf(this.#state!);
-    for (const name of Object.keys(this.#groups) as FilterGroup[]) this.#groups[name].render(choices[name]);
+    const state = this.#state!;
+    const choices = choicesOf(state);
+    for (const name of Object.keys(this.#groups) as FilterGroup[]) {
+      // The last choice is for the cards without any.
+      const none = EMPTY[name] !== undefined && choices[name].length === 1 && !this.#filter[name].length;
+      this.#groups[name].render(none ? [] : choices[name]);
+      if (this.#hints[name]) this.#hints[name].hidden = !none;
+    }
+    this.#shown.textContent = cardsShown(this.#counts);
+    this.#clear.disabled = !countFilters(this.#filter);
+    this.#clearText.hidden = !this.#text.value;
   }
 
   #change(filter: Filter): void {
@@ -102,12 +125,18 @@ export class FilterBox {
 
   #view(group: FilterGroup, { id }: Choice): ItemView<Choice> {
     const box = el('input', { attrs: { type: 'checkbox' }, on: { change: () => this.#change(toggleFilter(this.#filter, group, id, box.checked)) } });
-    const name = el('span');
+    const face = el('span', { class: 'face' });
+    const count = el('span', { class: 'number-of' });
+    const pill = el('label', { class: 'pill' }, box, face, count, icon('check'));
+    pill.dataset.choice = id;
     return {
-      element: el('li', {}, el('label', {}, box, name)),
+      element: el('li', {}, pill),
       update: (choice) => {
+        const cards = this.#counts.choices[group].get(id) ?? 0;
         box.checked = (this.#filter[group] as readonly string[]).includes(id);
-        name.replaceChildren(choice.color ? labelChip({ name: choice.name, color: choice.color }) : choice.name);
+        face.replaceChildren(...faceOf(choice));
+        count.replaceChildren(String(cards), el('span', { class: 'visually-hidden', text: plural(cards, 'card').slice(String(cards).length) }));
+        pill.classList.toggle('empty', !cards);
       },
     };
   }

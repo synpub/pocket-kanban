@@ -63,6 +63,8 @@ describe('the inverse of an op', () => {
   it('gives back only what was changed', () => {
     expect(invert(sample(), { t: 'card.set', id: CARD, title: 'New', desc: 'Steps' })).toEqual([{ t: 'card.set', id: CARD, title: 'Fix login' }]);
     expect(invert(sample(), { t: 'board.set', notify: { assigned: false, created: false } })).toEqual([{ t: 'board.set', notify: { assigned: true } }]);
+    expect(invert(sample(), { t: 'board.set', color: 'red' })).toEqual([{ t: 'board.set', color: null }]);
+    expect(invert(sample(), { t: 'board.set', color: null })).toEqual([]);
   });
 });
 

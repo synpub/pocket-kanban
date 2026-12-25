@@ -1,6 +1,7 @@
 import { dueStatus, formatDue } from '../board/dates';
 import { LIMITS } from '../model/limits';
 import type { BoardState, Card } from '../model/types';
+import type { CardPart, Settings } from '../settings/settings';
 import type { BoardCommands } from './commands';
 import { el } from './dom';
 import { editor } from './editor';
@@ -14,10 +15,21 @@ interface Face {
   readonly people: BoardState['people'];
   readonly done: boolean;
   readonly today: string;
+  readonly settings: Settings;
 }
 
 const same = (a: Face, b: Face): boolean =>
-  a.card === b.card && a.labels === b.labels && a.people === b.people && a.done === b.done && a.today === b.today;
+  a.card === b.card && a.labels === b.labels && a.people === b.people && a.done === b.done && a.today === b.today && a.settings === b.settings;
+
+/** Without what the user does not want to see on the cards. */
+function visible(face: Face): Face {
+  const { card, settings: { hidden } } = face;
+  const only = <T>(part: CardPart, items: readonly T[]): readonly T[] => (hidden.includes(part) ? [] : items);
+  return { ...face, card: {
+    ...card, due: hidden.includes('due') ? null : card.due, labels: only('labels', card.labels), people: only('people', card.people),
+    checks: only('checks', card.checks), comments: only('comments', card.comments), files: only('files', card.files),
+  } };
+}
 
 const badge = (kind: string, name: IconName, text: string, label: string): HTMLElement =>
   el('span', { class: `badge ${kind}`, attrs: { title: label } }, icon(name), el('span', { text }));
@@ -111,20 +123,20 @@ export class CardItem {
   }
 
   #describe(face: Face): void {
-    this.box.setAttribute('aria-label', `${spokenFace(face)}, ${this.#place}`);
+    this.box.setAttribute('aria-label', `${spokenFace(visible(face))}, ${this.#place}`);
   }
 
   #draw(face: Face): void {
-    const { card, labels, people, done } = face;
+    const { card, labels, people, done, settings } = visible(face);
     const button = (name: IconName, label: string, run: () => void): HTMLElement =>
       el('button', { class: 'icon-button', attrs: { type: 'button', tabindex: -1, 'aria-label': `${label}: ${card.title}`, title: label }, on: { click: run } }, icon(name));
-    const info = badges(face);
+    const info = badges(visible(face));
     const faces = card.people.map((id) => personBadge(people[id]!));
     this.box.classList.toggle('done', done);
     this.#describe(face);
     this.box.replaceChildren(
       ...(card.labels.length ? [el('div', { class: 'labels' }, ...card.labels.map((id) => labelChip(labels[id]!)))] : []),
-      el('div', { class: 'card-head' }, this.#number, el('p', { class: 'card-title', text: card.title })),
+      el('div', { class: 'card-head' }, ...(settings.hidden.includes('number') ? [] : [this.#number]), el('p', { class: 'card-title', text: card.title })),
       ...(info.length || faces.length ? [el('div', { class: 'card-info' }, ...info, el('span', { class: 'people' }, ...faces))] : []),
       el('div', { class: 'card-buttons' },
         button('edit', 'Edit title', () => this.edit()),

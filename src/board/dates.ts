@@ -1,4 +1,9 @@
+import { settings, type DateFormat } from '../settings/settings';
+
 export type DueStatus = 'overdue' | 'today' | 'later';
+
+/** The language of the interface. */
+const LANGUAGE = 'en-US';
 
 /** The calendar day where the user is, as YYYY-MM-DD. */
 export function dayOf(date: Date): string {
@@ -11,20 +16,87 @@ export function dueStatus(due: string, today: string): DueStatus {
   return due < today ? 'overdue' : 'later';
 }
 
-const formatter = (year?: 'numeric'): Intl.DateTimeFormat =>
-  new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year, timeZone: 'UTC' });
+/** What the calendar goes through. After the last one, a year would have five digits. */
+export const FIRST_DAY = '1900-01-01';
+export const LAST_DAY = '9999-12-31';
+const DAY = 86_400_000;
+
+const asDate = (day: string): Date => new Date(`${day}T00:00:00Z`);
+const formatter = (options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => new Intl.DateTimeFormat(LANGUAGE, options);
+
 /** Slow to create, so only once. */
-const SAME_YEAR = formatter();
-const OTHER_YEAR = formatter('numeric');
+const SHORT = formatter({ month: 'short', day: 'numeric', timeZone: 'UTC' });
+const LONG = formatter({ month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const SPOKEN = formatter({ dateStyle: 'full', timeZone: 'UTC' });
+const MONTH = formatter({ month: 'long', year: 'numeric', timeZone: 'UTC' });
+const WEEKDAY = formatter({ weekday: 'short', timeZone: 'UTC' });
+const WEEKDAY_NAME = formatter({ weekday: 'long', timeZone: 'UTC' });
+const MOMENT = formatter({ dateStyle: 'medium', timeStyle: 'short' });
+const TIME_12 = formatter({ hour: 'numeric', minute: '2-digit' });
+const TIME_24 = formatter({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
-const MOMENT = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
-
-/** Date and time where the user is. */
-export const formatMoment = (at: number): string => MOMENT.format(at);
-
-export function formatDue(due: string, today: string): string {
-  return (due.slice(0, 4) === today.slice(0, 4) ? SAME_YEAR : OTHER_YEAR).format(new Date(`${due}T00:00:00Z`));
+/** The year is left out when it is obvious, except where it comes first. */
+function numeric(day: string, format: Exclude<DateFormat, 'language'>, withYear: boolean): string {
+  const [year, month, date] = day.split('-') as [string, string, string];
+  if (format === 'year-first') return day;
+  return [...(format === 'day-first' ? [date, month] : [month, date]), ...(withYear ? [year] : [])].join('/');
 }
 
-export const dayAfter = (day: string, days: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+export function formatDay(day: string, format = settings().dates): string {
+  return format === 'language' ? LONG.format(asDate(day)) : numeric(day, format, true);
+}
+
+export function formatDue(due: string, today: string, format = settings().dates): string {
+  const sameYear = due.slice(0, 4) === today.slice(0, 4);
+  if (format === 'language') return (sameYear ? SHORT : LONG).format(asDate(due));
+  return numeric(due, format, !sameYear);
+}
+
+/** Date and time where the user is. */
+export function formatMoment(at: number, format = settings().dates): string {
+  if (format === 'language') return MOMENT.format(at);
+  return `${numeric(dayOf(new Date(at)), format, true)}, ${(format === 'month-first' ? TIME_12 : TIME_24).format(at)}`;
+}
+
+export const spokenDay = (day: string): string => SPOKEN.format(asDate(day));
+export const monthName = (day: string): string => MONTH.format(asDate(day));
+
+export const withinCalendar = (day: string): string => (day < FIRST_DAY ? FIRST_DAY : day > LAST_DAY ? LAST_DAY : day);
+
+const toDay = (time: number): string => (time > asDate(LAST_DAY).getTime() ? LAST_DAY : new Date(time).toISOString().slice(0, 10));
+
+export const dayAfter = (day: string, days: number): string => toDay(asDate(day).getTime() + days * DAY);
+
+/** The same day of another month, or its last one if it is shorter. */
+export function monthAfter(day: string, months: number): string {
+  const date = asDate(`${day.slice(0, 7)}-01`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(Number(day.slice(8)), last));
+  return toDay(date.getTime());
+}
+
+/** From 0, Sunday, to 6. */
+export function firstWeekday(week = settings().week): number {
+  if (week !== 'language') return week === 'monday' ? 1 : 0;
+  const locale = new Intl.Locale(LANGUAGE) as Intl.Locale & { getWeekInfo?(): { firstDay: number } };
+  return (locale.getWeekInfo?.().firstDay ?? 7) % 7;
+}
+
+/** The days of the weeks that a month is part of. Null after the last day of all. */
+export function weeksOf(day: string, first = firstWeekday()): readonly (readonly (string | null)[])[] {
+  const start = asDate(`${day.slice(0, 7)}-01`);
+  const before = (start.getUTCDay() - first + 7) % 7;
+  const days = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+  const last = asDate(LAST_DAY).getTime();
+  return Array.from({ length: Math.ceil((before + days) / 7) }, (_, week) => Array.from({ length: 7 }, (__, n) => {
+    const time = start.getTime() + (week * 7 + n - before) * DAY;
+    return time > last ? null : toDay(time);
+  }));
+}
+
+/** Short and full names, from the first day of the week. */
+export function weekdays(first = firstWeekday()): readonly { readonly short: string; readonly name: string }[] {
+  // A Sunday.
+  return Array.from({ length: 7 }, (_, n) => asDate(dayAfter('2026-12-20', first + n))).map((date) => ({ short: WEEKDAY.format(date), name: WEEKDAY_NAME.format(date) }));
+}

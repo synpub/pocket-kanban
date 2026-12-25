@@ -103,7 +103,7 @@ function describeBoard({ op, names, old }: Told): Line {
   const person = names.person ?? 'somebody';
   switch (op.t) {
     case 'board.set': {
-      if (op.name === undefined) return { text: 'Changed what the board notifies' };
+      if (op.name === undefined) return { text: op.color === undefined ? 'Changed what the board notifies' : op.color === null ? 'Removed the color of the board' : 'Changed the color of the board' };
       return { text: old.name === undefined ? `Named the board ${quote(op.name)}` : `Renamed the board ${quote(String(old.name))} to ${quote(op.name)}` };
     }
     case 'col.add': return { text: `Added the column ${quote(op.name)}` };

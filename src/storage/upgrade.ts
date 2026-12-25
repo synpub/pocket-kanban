@@ -32,6 +32,9 @@ export function keepDeletedComments(saved: SavedState): SavedState {
   return { ...saved, undo: null, redo: null, state: { ...saved.state, cards: Object.fromEntries(cards) } };
 }
 
+/** Version 4: a board can have its own color. */
+export const withColor = (saved: SavedState): SavedState => ({ ...saved, state: { ...saved.state, color: saved.state.color ?? null } });
+
 /** What was done before is in the history of its card, but it cannot be undone: nobody wrote down how things were. */
 export function withHistory(logged: LoggedOp): LoggedOp {
   const { op, board, seq } = logged;

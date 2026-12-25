@@ -123,3 +123,14 @@ export async function archiveColumn(page: Page, name: string): Promise<void> {
 
 /** The button of the message, not the one at the top. */
 export const undoInMessage = (page: Page): Locator => page.getByRole('region', { name: 'Messages' }).getByRole('button', { name: 'Undo' });
+
+/** Goes back month by month in the calendar of the open card. */
+export async function chooseDay(page: Page, day: string): Promise<void> {
+  await part(page, 'Due date').locator('.due-button').click();
+  const [year, month] = day.split('-').map(Number) as [number, number];
+  const now = new Date();
+  const months = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
+  for (let n = 0; n < Math.floor(Math.abs(months) / 12); n += 1) await page.getByRole('button', { name: months < 0 ? 'Previous year' : 'Next year' }).click();
+  for (let n = 0; n < Math.abs(months) % 12; n += 1) await page.getByRole('button', { name: months < 0 ? 'Previous month' : 'Next month' }).click();
+  await page.locator('.day:not(.other)').getByText(String(Number(day.slice(8))), { exact: true }).click();
+}

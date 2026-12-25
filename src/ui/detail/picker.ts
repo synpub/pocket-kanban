@@ -1,10 +1,10 @@
 import { COLORS, LIMITS } from '../../model/limits';
 import type { Color } from '../../model/types';
-import { confirmAction } from '../dialogs';
+import { confirmRemoval } from '../dialogs';
 import { el, mayFocus } from '../dom';
 import { cleanLine } from '../../board/text';
 import { KeyedList, type ItemView } from '../keyed';
-import { iconButton, labelChip, plural, textButton } from '../parts';
+import { iconButton, labelChip, plural, swatch, textButton } from '../parts';
 
 /** A label or a person of the board. */
 export interface Choice {
@@ -22,7 +22,7 @@ interface PickerOptions {
   readonly toggle: (id: string, on: boolean) => Promise<boolean>;
   readonly add: (name: string, color: Color) => Promise<boolean>;
   readonly change: (id: string, name: string, color: Color) => Promise<boolean>;
-  readonly remove: (id: string) => Promise<boolean>;
+  readonly remove: (id: string, name: string) => Promise<boolean>;
 }
 
 /** Chooses the labels or the people of a card, and creates, renames and deletes them for the whole board. */
@@ -45,11 +45,7 @@ export class Picker {
     const { noun } = options;
     this.#options = options;
     this.#name = el('input', { attrs: { type: 'text', maxlength: LIMITS.name, autocomplete: 'off', 'aria-label': noun === 'label' ? 'Label name' : 'Name' } });
-    this.#colors = el('div', { class: 'swatches', attrs: { role: 'radiogroup', 'aria-label': 'Color', hidden: noun !== 'label' } }, ...COLORS.map((color) => {
-      const swatch = el('input', { class: 'swatch', attrs: { type: 'radio', name: 'label-color', value: color, 'aria-label': color, title: color }, on: { change: () => { this.#picked = true; } } });
-      swatch.dataset.color = color;
-      return swatch;
-    }));
+    this.#colors = el('div', { class: 'swatches', attrs: { role: 'radiogroup', 'aria-label': 'Color', hidden: noun !== 'label' } }, ...COLORS.map((color) => swatch('label-color', color, () => { this.#picked = true; })));
     this.#list = new KeyedList(el('ul', { class: 'choices' }), (choice) => this.#choiceView(choice), () => this.#name);
     this.element = el('div', { class: 'picker', attrs: { hidden: true } }, this.#list.element,
       el('form', { on: { submit: (event) => { event.preventDefault(); void this.#save(); } } }, this.#name, this.#colors,
@@ -128,6 +124,6 @@ export class Picker {
     const choice = this.#choices.find((other) => other.id === this.#editing);
     if (!choice) return;
     const where = choice.used ? `It will be taken off ${plural(choice.used, 'card')}.` : 'It is not on any card.';
-    if (await confirmAction(`Delete “${choice.name}”?`, where, 'Delete') && await this.#options.remove(choice.id) && mayFocus(this.element)) this.#name.focus();
+    if (await confirmRemoval(`Delete “${choice.name}”?`, where, 'Delete') && await this.#options.remove(choice.id, choice.name) && mayFocus(this.element)) this.#name.focus();
   }
 }

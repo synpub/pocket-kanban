@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { moveCard, nudgeCard } from '../src/board/actions';
 import { dayAfter } from '../src/board/dates';
-import { countFilters, currentFilter, finds, matcher, NO_FILTER, savedFilter, saveFilter, toggleFilter, type Filter } from '../src/board/filter';
+import { countCards, countFilters, currentFilter, finds, matcher, NO_FILTER, savedFilter, saveFilter, toggleFilter, type Filter } from '../src/board/filter';
 import type { Op } from '../src/model/schema';
 import { cardsIn } from '../src/model/select';
 import type { BoardState } from '../src/model/types';
@@ -50,6 +50,17 @@ describe('filters', () => {
     const merged = run(state, [{ t: 'person.merge', from: id('anna'), to: id('luca') }, { t: 'label.remove', id: id('bug') }]);
     expect(currentFilter(merged, filter)).toEqual({ ...NO_FILTER, people: [id('luca'), 'none'], labels: [] });
     expect(shown(merged, { people: [id('anna')] })).toEqual(['Fix login', 'now']);
+  });
+  it('say how many cards each choice has, given the other groups', () => {
+    const count = (filter: Partial<Filter>, on = state) => {
+      const { shown: found, total, choices } = countCards(on, { ...NO_FILTER, ...filter }, TODAY);
+      return { found, total, due: Object.fromEntries(choices.due), people: choices.people.get('none'), state: Object.fromEntries(choices.state) };
+    };
+    expect(count({})).toEqual({ found: 8, total: 8, due: { overdue: 1, today: 1, week: 2, month: 3, none: 2 }, people: 6, state: { open: 7, done: 1 } });
+    // Its own group does not count: another choice there would add cards, not take them away.
+    expect(count({ due: ['today'] })).toEqual({ found: 1, total: 8, due: { overdue: 1, today: 1, week: 2, month: 3, none: 2 }, people: undefined, state: { open: 1 } });
+    expect(count({ text: 'caffe' })).toMatchObject({ found: 1, due: { none: 1 } });
+    expect(count({}, run(state, [{ t: 'card.archive', id: id('now') }, { t: 'col.archive', id: id('done') }]))).toMatchObject({ found: 6, total: 6 });
   });
   it('are counted, and turned on and off', () => {
     const one = toggleFilter({ ...NO_FILTER, text: 'a b' }, 'due', 'today', true);

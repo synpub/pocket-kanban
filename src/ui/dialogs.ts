@@ -1,7 +1,9 @@
-import { LIMITS } from '../model/limits';
+import { COLORS, LIMITS } from '../model/limits';
+import type { Color } from '../model/types';
+import { settings } from '../settings/settings';
 import { el } from './dom';
 import { cleanLine } from '../board/text';
-import { iconButton } from './parts';
+import { iconButton, swatch } from './parts';
 
 /** Shows a dialog and waits for its form: null if the user goes back. */
 function ask(title: string, body: readonly Node[], confirm: HTMLButtonElement, read: () => string): Promise<string | null> {
@@ -42,6 +44,21 @@ export function askName(title: string, confirmText: string, value = ''): Promise
   return answer;
 }
 
+/** The color of a board, where null is the one in the settings. Undefined if the user goes back. */
+export async function askColor(name: string, current: Color | null): Promise<Color | null | undefined> {
+  let chosen = current;
+  const none = el('input', { attrs: { type: 'radio', name: 'board-color', autofocus: current === null }, on: { change: () => { chosen = null; } } });
+  none.checked = current === null;
+  const swatches = COLORS.map((color) => swatch('board-color', color, () => { chosen = color; }));
+  for (const input of swatches) {
+    input.checked = input.value === current;
+    input.autofocus = input.checked;
+  }
+  const answer = await ask(`Color of “${name}”`, [el('div', { class: 'color-choice', attrs: { role: 'radiogroup', 'aria-labelledby': 'dialog-title' } },
+    el('label', { class: 'check-field' }, none, el('span', { text: 'As in the settings' })), el('div', { class: 'swatches' }, ...swatches))], submit('Save'), () => name);
+  return answer === null ? undefined : chosen;
+}
+
 async function confirm(title: string, text: string, button: HTMLButtonElement): Promise<boolean> {
   return (await ask(title, [el('p', { text })], button, () => title)) !== null;
 }
@@ -49,8 +66,13 @@ async function confirm(title: string, text: string, button: HTMLButtonElement): 
 /** Asks before something is deleted or replaced. */
 export const confirmAction = (title: string, text: string, confirmText: string): Promise<boolean> => confirm(title, text, submit(confirmText, true));
 
-/** Asks before something that is easy to take back: Enter is enough to go on. */
-export function confirmArchive(title: string, text: string): Promise<boolean> {
+/** Asks before something is removed that can be undone, unless the user does not want to be asked. */
+export const confirmRemoval = async (title: string, text: string, confirmText: string): Promise<boolean> =>
+  !settings().confirm || confirmAction(title, text, confirmText);
+
+/** The same, before something that is easy to take back: Enter is enough to go on. */
+export async function confirmArchive(title: string, text: string): Promise<boolean> {
+  if (!settings().confirm) return true;
   const button = submit('Archive');
   button.autofocus = true;
   return confirm(title, text, button);

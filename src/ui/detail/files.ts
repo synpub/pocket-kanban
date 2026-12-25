@@ -2,7 +2,7 @@ import { fileOp, formatSize, isPreviewable } from '../../board/files';
 import { KanbanError, messageFor } from '../../errors';
 import type { BoardState, Card, FileRef } from '../../model/types';
 import { prepareFile, readBlob, type PreparedFile } from '../../storage/blobs';
-import { confirmAction, showImage } from '../dialogs';
+import { confirmRemoval, showImage } from '../dialogs';
 import { el, isTyping } from '../dom';
 import { icon } from '../icons';
 import { KeyedList, type ItemView } from '../keyed';
@@ -94,7 +94,7 @@ export class Files implements Section {
       preview.replaceWith(button);
     };
     const remove = async (): Promise<void> => {
-      if (!await confirmAction(`Remove “${name}”?`, 'You can undo this for 30 days. Then its content is deleted.', 'Remove')) return;
+      if (!await confirmRemoval(`Remove “${name}”?`, 'You can undo this for 30 days. Then its content is deleted.', 'Remove')) return;
       if (await card.change(() => [{ t: 'file.remove', card: card.id, id }])) card.offerUndo(`“${name}” removed`);
     };
     const report = (error: unknown): void => card.show(messageFor(error));

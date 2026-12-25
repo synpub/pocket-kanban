@@ -5,7 +5,7 @@ import { cleanLine } from '../../board/text';
 import { LIMITS } from '../../model/limits';
 import type { Op } from '../../model/schema';
 import type { BoardState, Check, Checklist } from '../../model/types';
-import { confirmAction } from '../dialogs';
+import { confirmRemoval } from '../dialogs';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
 import { iconButton, plural } from '../parts';
@@ -146,7 +146,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
 
   async #onRemoveCheck(id: string): Promise<void> {
     const text = this.#fields.get(id)?.area.value;
-    if (!await confirmAction('Remove this item?', `“${text}” will be removed from the checklist.`, 'Remove')) return;
+    if (!await confirmRemoval('Remove this item?', `“${text}” will be removed from the checklist.`, 'Remove')) return;
     this.#card.drafts.set(FIELD.check(id), null);
     await this.#removeWithUndo((state) => removeCheck(state, this.#card.id, id), `“${text}” removed`);
   }
@@ -154,7 +154,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
   async #onRemove(): Promise<void> {
     const name = this.#name.area.value;
     const items = this.#fields.size ? `Its ${plural(this.#fields.size, 'item')} will be removed too.` : 'It has no items.';
-    if (!await confirmAction(`Remove the checklist “${name}”?`, items, 'Remove')) return;
+    if (!await confirmRemoval(`Remove the checklist “${name}”?`, items, 'Remove')) return;
     const { drafts } = this.#card;
     const unsent = drafts.get(FIELD.newCheck(this.#id));
     // Before the change, which would show them as lost.

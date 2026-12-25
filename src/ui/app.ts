@@ -1,7 +1,7 @@
 import { addCard, addColumn, indexInColumn, moveCard, moveColumn, nudgeCard, nudgeColumn } from '../board/actions';
 import { adoptDrafts, drafted, Drafts, draftTabs, pendingOps, takeLost } from '../board/drafts';
 import { adoptRescued, forget, rescue, rescuedTabs, type Rescued } from '../board/rescued';
-import { countFilters, matcher, NO_FILTER, savedFilter, saveFilter, type Filter } from '../board/filter';
+import { countCards, countFilters, matcher, NO_FILTER, savedFilter, saveFilter, type Filter } from '../board/filter';
 import { BoardSession } from '../board/session';
 import { ClosedTabs, holdTab } from '../board/tabs';
 import { dayOf } from '../board/dates';
@@ -12,6 +12,8 @@ import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState, Card } from '../model/types';
 import { collectBlobs, requestPersistence } from '../storage/blobs';
 import { listBoards } from '../storage/boards';
+import { settings, watchSettings } from '../settings/settings';
+import { applyAppearance } from './appearance';
 import { ArchiveList } from './archive-list';
 import { BoardDialog } from './board-dialog';
 import { BoardView } from './board-view';
@@ -24,6 +26,7 @@ import { CardPanel } from './detail/panel';
 import { FilterBox } from './filter-box';
 import { HistoryList } from './history-list';
 import { icon } from './icons';
+import { SettingsView } from './settings-view';
 import { StepButtons } from './step-buttons';
 import { stepMessage } from './step-message';
 import { Messages } from './messages';
@@ -38,9 +41,11 @@ export class App implements BoardCommands {
   #view: BoardView | null = null;
   #panel: CardPanel | null = null;
   readonly #closedTabs = new ClosedTabs(() => [...new Set([...draftTabs(), ...rescuedTabs()])], (tab) => this.#takeOver(tab));
-  /** The history or the archive, when open. */
+  /** The history, the archive or the settings, when open. */
   #over: BoardDialog | null = null;
   #overSteps: StepButtons | null = null;
+  /** Once the first board, or the welcome page, is there. Showing it closes what is open over it. */
+  readonly #started = Promise.withResolvers<void>();
   readonly #steps = new StepButtons((kind) => void this.#step(kind));
   #filter = NO_FILTER;
   readonly #filters = new FilterBox((filter) => this.#setFilter(filter));
@@ -59,10 +64,11 @@ export class App implements BoardCommands {
 
   constructor(root: Element) {
     this.#root = root;
+    applyAppearance(settings());
     root.replaceChildren(
       el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#boards.element, this.#tools,
-        toolButton('keyboard', 'Shortcuts', showShortcuts)),
-      this.#content, this.#messages.element,
+        el('div', { class: 'row app-tools' }, toolButton('settings', 'Settings', () => void this.#openSettings()), toolButton('keyboard', 'Shortcuts', showShortcuts))),
+      this.#filters.active.element, this.#content, this.#messages.element,
       el('p', { text: 'Press Enter to open, F2 to edit the title, Shift and an arrow to move, Delete to archive.', attrs: { id: 'card-help', hidden: true } }),
       el('p', { text: 'Press Enter to rename, Shift and an arrow to move.', attrs: { id: 'column-help', hidden: true } }));
     this.#session = new BoardSession({
@@ -75,6 +81,11 @@ export class App implements BoardCommands {
         else this.#messages.show('The board was deleted.');
       }),
       onError: (error) => this.#messages.show(messageFor(error)),
+    });
+    watchSettings((next) => {
+      const { state } = this.#session;
+      applyAppearance(next, state?.color);
+      if (state) this.#show(state);
     });
     addEventListener('hashchange', () => this.#try(() => this.#openFromAddress()));
     // Back from the browser's history, or after sleeping: something may have been missed, at least the date.
@@ -98,7 +109,7 @@ export class App implements BoardCommands {
         return this.#filters.open();
       }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey))) return;
-      if (isTyping(event.target) || !this.#session.state || document.querySelector('dialog[open]:not(.panel), [role=menu]')) return;
+      if (isTyping(event.target) || !this.#session.state || document.querySelector('dialog[open]:not(.panel), dialog[open] .settings, [role=menu]')) return;
       event.preventDefault();
       void this.#step(key === 'y' || event.shiftKey ? 'redo' : 'undo', { focus: true });
     });
@@ -111,6 +122,7 @@ export class App implements BoardCommands {
       await this.#closedTabs.look();
     });
     await this.#try(() => this.#openFromAddress());
+    this.#started.resolve();
     await this.#try(async () => {
       await requestPersistence();
       await collectBlobs();
@@ -120,11 +132,11 @@ export class App implements BoardCommands {
   async addCard(col: string, title: string): Promise<boolean> {
     let id = '';
     const saved = await this.#change((state) => {
-      const added = addCard(state, col, title);
+      const added = addCard(state, col, title, settings().newCards === 'top' ? 0 : Infinity);
       id = added.id;
       return added.ops;
     }, (state) => `“${title}” added to ${state.cols[col]!.name}`);
-    if (saved && !this.#tellIfHidden(id)) this.#content.querySelector(`[data-column="${col}"] .cards`)?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    if (saved && !this.#tellIfHidden(id)) this.#content.querySelector(`[data-card="${id}"]`)?.closest('li')?.scrollIntoView({ block: 'nearest' });
     return saved;
   }
 
@@ -235,9 +247,14 @@ export class App implements BoardCommands {
     }));
   }
 
+  async #openSettings(): Promise<void> {
+    await this.#started.promise;
+    this.#openOver('Settings', new SettingsView({ show: (text) => this.#messages.show(text), say: (text) => this.#messages.say(text), exportBoard: this.#boards.exportBoard, importBoard: this.#boards.chooseFile }));
+  }
+
   #openOver(title: string, content: ConstructorParameters<typeof BoardDialog>[0]['content'], tools: readonly HTMLElement[] = []): void {
     const state = this.#session.state;
-    if (!state || this.#over) return;
+    if (this.#over) return;
     const over = new BoardDialog({ title, content, tools, onClose: () => {
       this.#over = null;
       this.#overSteps = null;
@@ -260,8 +277,8 @@ export class App implements BoardCommands {
     this.#filter = filter;
     saveFilter(state.id, filter);
     this.#show(state);
-    const cards = columnsOf(state).flatMap((col) => cardsIn(state, col.id));
-    this.#messages.say(countFilters(filter) ? `${cards.filter(this.#matcher(state)).length} of ${plural(cards.length, 'card')} shown` : 'All the cards are shown');
+    const { shown, total } = countCards(state, filter, dayOf(new Date()));
+    this.#messages.say(countFilters(filter) ? `${shown} of ${plural(total, 'card')} shown` : 'All the cards are shown');
   }
 
   /** What the user has just put on the board must not seem lost. */
@@ -394,6 +411,7 @@ export class App implements BoardCommands {
 
   #show(state: BoardState): void {
     document.title = `${state.name} · Pocket Kanban`;
+    applyAppearance(settings(), state.color);
     this.#boards.update(state);
     this.#tools.hidden = false;
     this.#steps.update(this.#session.can);
@@ -456,9 +474,11 @@ export class App implements BoardCommands {
     this.#view?.destroy();
     this.#view = null;
     document.title = 'Pocket Kanban';
+    applyAppearance(settings());
     history.replaceState(null, '', location.pathname + location.search);
     this.#boards.update(null);
     this.#tools.hidden = true;
+    this.#filters.active.element.hidden = true;
     this.#content.replaceChildren(el('main', { class: 'welcome' },
       el('h1', { text: 'Your board, in your pocket' }),
       el('p', { text: 'Cards and columns stay in this browser, on this computer. No account needed.' }),

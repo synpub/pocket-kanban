@@ -1,10 +1,10 @@
 import { KanbanError } from '../errors';
 import { newBoardId } from '../model/ids';
+import { filesOf } from '../model/select';
 import type { BoardState } from '../model/types';
 import { collectBlobs, prepareFile, type PreparedFile } from '../storage/blobs';
 import { announce } from '../storage/channel';
 import { ALL_STORES, write } from '../storage/db';
-import { filesOf } from './export';
 import { BOARD_FILE, fileFor, readBoardFile, type BoardFile } from './format';
 import { ZipReader } from './zip';
 

@@ -29,7 +29,8 @@ function setBoardBack(state: BoardState, op: OpOf<'board.set'>): Ops {
   // A board always has a name: it cannot go back to when it had none.
   const name = op.name === undefined || op.name === state.name || !state.name ? {} : { name: state.name };
   const events = op.notify && previous(state.notify, op.notify);
-  const change = { ...name, ...(events ? { notify: events } : {}) };
+  const color = op.color === undefined || op.color === state.color ? {} : { color: state.color };
+  const change = { ...name, ...color, ...(events ? { notify: events } : {}) };
   return Object.keys(change).length ? [{ t: 'board.set', ...change }] : [];
 }
 

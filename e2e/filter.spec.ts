@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { addCards, card, chooseInMenu, column, createBoard, expect, expectCards, panel, part, test } from './fixtures';
+import { addCards, card, chooseDay, chooseInMenu, column, createBoard, expect, expectCards, panel, part, test } from './fixtures';
 
 const button = (page: Page): Locator => page.getByRole('button', { name: /^Filter/ });
 const box = (page: Page): Locator => page.getByRole('dialog', { name: 'Filters' });
-const clear = (page: Page): Locator => page.getByRole('banner').locator('.filter-tools > .icon-button');
+const active = (page: Page): Locator => page.getByRole('region', { name: 'Active filters' });
+const clear = (page: Page): Locator => active(page).getByRole('button', { name: 'Clear filters' });
 const message = (page: Page): Locator => page.getByRole('region', { name: 'Messages' });
 const search = async (page: Page, text: string): Promise<void> => {
   await button(page).click();
@@ -47,8 +48,7 @@ test('filters by label, person, date and column', async ({ page }) => {
   await part(page, 'Labels').getByRole('button').first().click();
   await part(page, 'Labels').getByRole('textbox', { name: 'Label name' }).fill('Bug');
   await page.keyboard.press('Enter');
-  await part(page, 'Due date').getByLabel('Due date').fill('2020-01-01');
-  await page.keyboard.press('Tab');
+  await chooseDay(page, '2020-01-01');
   await expect(panel(page)).toContainText('Overdue');
   await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
@@ -62,9 +62,9 @@ test('filters by label, person, date and column', async ({ page }) => {
   await box(page).getByRole('checkbox', { name: 'Not completed' }).check();
   await expect(page.locator('.card-title')).toHaveText(['one', 'two']);
   await box(page).getByRole('checkbox', { name: 'Overdue' }).check();
-  await box(page).getByRole('checkbox', { name: 'Nobody' }).check();
+  await expect(box(page)).toContainText('No people yet.');
   await expect(page.locator('.card-title')).toHaveText(['one']);
-  await expect(button(page)).toHaveAccessibleName('Filter 5 on');
+  await expect(button(page)).toHaveAccessibleName('Filter 4 on');
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme });
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -74,6 +74,45 @@ test('filters by label, person, date and column', async ({ page }) => {
   await expect(box(page).getByRole('searchbox')).toBeFocused();
 });
 
+test('shows how many cards each choice has, and removes the filters one by one', async ({ page }) => {
+  await createBoard(page);
+  await addCards(page, 'To do', 'one', 'two');
+  await addCards(page, 'Done', 'three');
+  await button(page).click();
+  const pill = (name: string): Locator => box(page).getByRole('checkbox', { name });
+  await expect(pill('Not completed')).toHaveAccessibleName('Not completed 2 cards');
+  await expect(pill('Overdue')).toHaveAccessibleName('Overdue 0 cards');
+  await page.keyboard.type('tw');
+  await expect(pill('Not completed')).toHaveAccessibleName('Not completed 1 card');
+  await pill('No due date').check();
+  await pill('Not completed').check();
+  await expect(box(page)).toContainText('1 of 3 cards');
+  await page.keyboard.press('Escape');
+  await expect(active(page)).toContainText('1 of 3 cards');
+  await expect(active(page).getByRole('listitem')).toHaveText(['“tw”', 'No due date', 'Not completed']);
+  await active(page).getByRole('button', { name: 'Remove the filter No due date' }).press('Enter');
+  await expect(active(page).getByRole('button', { name: 'Remove the filter Not completed' })).toBeFocused();
+  await button(page).click();
+  await pill('No due date').check();
+  await page.keyboard.press('Escape');
+  await active(page).getByRole('button', { name: 'Remove the filter “tw”' }).click();
+  await expectCards(page, 'To do', 'one', 'two');
+  await expect(active(page).getByRole('button', { name: 'Remove the filter No due date' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(active(page)).toBeHidden();
+  await expect(button(page)).toBeFocused();
+  await button(page).click();
+  await page.keyboard.type(`nothing like this ${'long '.repeat(30)}`);
+  // Cut, but it can still be removed.
+  const long = active(page).getByRole('listitem').getByRole('button');
+  expect(await long.evaluate((cut) => cut.scrollWidth <= cut.clientWidth)).toBe(true);
+  await expect(active(page)).toContainText('No card matches');
+  await box(page).getByRole('button', { name: 'Clear the search' }).click();
+  await expect(box(page).getByRole('searchbox')).toBeFocused();
+  await expect(active(page)).toBeHidden();
+});
+
 test('moves cards past those that are hidden', async ({ page }) => {
   await createBoard(page);
   await addCards(page, 'To do', 'a1', 'x', 'a2', 'y', 'a3');
@@ -81,6 +120,8 @@ test('moves cards past those that are hidden', async ({ page }) => {
   await card(page, 'a1').focus();
   await page.keyboard.press('Shift+ArrowDown');
   await expectCards(page, 'To do', 'a2', 'a1', 'a3');
+  // A card taken while it is still flying to its place would slip away from the pointer.
+  await page.waitForFunction(() => !document.getAnimations().length);
   await card(page, 'a3').dragTo(card(page, 'a2'), { targetPosition: { x: 30, y: 3 } });
   await expectCards(page, 'To do', 'a3', 'a2', 'a1');
   await clear(page).click();
@@ -156,7 +197,11 @@ test('fits a narrow window', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 700 });
   await createBoard(page, 'A board with quite a long name');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
-  for (const name of ['History', 'Archive', 'Shortcuts']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+  for (const name of ['History', 'Archive', 'Settings', 'Shortcuts']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
   await button(page).click();
   await expect(box(page)).toBeInViewport({ ratio: 1 });
+  for (const name of ['Not completed', 'No due date', 'Overdue']) await box(page).getByRole('checkbox', { name }).check();
+  await page.keyboard.press('Escape');
+  await expect(clear(page)).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });

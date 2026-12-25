@@ -3,15 +3,8 @@ import { adoptDrafts, drafted, Drafts, draftTabs, FIELD, pendingOps, takeLost } 
 import { adoptRescued, forget, rescue, rescuedTabs } from '../src/board/rescued';
 import { ClosedTabs, holdTab } from '../src/board/tabs';
 import { parseOp } from '../src/model/schema';
-import { BOARD, id, run, sample } from './helpers';
+import { BOARD, fakeStorage, id, run, sample } from './helpers';
 
-function fakeStorage(): Storage {
-  const map = new Map<string, string>();
-  return {
-    get length() { return map.size; }, key: (n) => [...map.keys()][n] ?? null, clear: () => map.clear(),
-    getItem: (key) => map.get(key) ?? null, setItem: (key, value) => void map.set(key, value), removeItem: (key) => void map.delete(key),
-  };
-}
 const setup = () => {
   const store = fakeStorage();
   return { store, drafts: new Drafts(BOARD, id('card'), store, 'mine') };

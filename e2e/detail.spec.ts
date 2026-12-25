@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { addCards, addChecklist, answer, card, chooseInMenu, column, createBoard, expect, expectCards, expectChecks, openCard, panel, part, paste, reopen, test, undoInMessage } from './fixtures';
+import { addCards, addChecklist, answer, card, chooseDay, chooseInMenu, column, createBoard, expect, expectCards, expectChecks, openCard, panel, part, paste, reopen, test, undoInMessage } from './fixtures';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 const chooser = (page: Page) => panel(page).locator('input[type=file]');
@@ -46,27 +46,52 @@ test('saves the text after a pause, without leaving the field', async ({ page })
 
 test('sets, changes and removes the due date', async ({ page }) => {
   await openCard(page);
-  const date = panel(page).getByLabel('Due date', { exact: true }).locator('input');
-  await date.fill('2020-02-03');
-  await date.blur();
-  await expect(part(page, 'Due date').getByText('Overdue')).toBeVisible();
+  const due = part(page, 'Due date');
+  await chooseDay(page, '2020-02-03');
+  await expect(due.getByText('Overdue')).toBeVisible();
+  await expect(due.getByRole('button', { name: 'Feb 3, 2020' })).toBeFocused();
   await expect(card(page, 'one').locator('.badge.overdue')).toHaveText('Feb 3, 2020');
   await chooseInMenu(page, 'Column: To do', 'Done');
   await expect(panel(page).getByRole('button', { name: 'Column: Done' })).toBeFocused();
   await expectCards(page, 'Done', 'one');
-  await expect(part(page, 'Due date').getByText('Overdue')).toHaveCount(0);
+  await expect(due.getByText('Overdue')).toHaveCount(0);
   await reopen(page);
-  await expect(date).toHaveValue('2020-02-03');
-  await part(page, 'Due date').getByRole('button', { name: 'Remove' }).click();
+  await due.getByRole('button', { name: 'Feb 3, 2020' }).click();
+  await expect(page.getByRole('gridcell', { selected: true })).toHaveText('3');
+  await page.keyboard.press('Escape');
+  await expect(panel(page)).toBeVisible();
+  // The same button closes it.
+  await due.locator('.due-button').click();
+  await expect(page.locator('.calendar')).toBeVisible();
+  await due.locator('.due-button').click();
+  await expect(page.locator('.calendar')).toBeHidden();
+  await expect(due.locator('.due-button')).toHaveAttribute('aria-expanded', 'false');
+  await due.getByRole('button', { name: 'Remove' }).click();
   await expect(card(page, 'one').locator('.badge')).toHaveCount(0);
+  await expect(due.getByRole('button', { name: 'Choose a date' })).toBeFocused();
 });
 
-test('typing a year digit by digit saves only the whole date', async ({ page }) => {
+test('chooses a day with the keyboard alone', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 24, 12));
   await openCard(page);
-  await panel(page).locator('input[type=date]').focus();
-  await page.keyboard.type('02032031');
-  await expect(card(page, 'one').locator('.badge')).toContainText('2031');
-  await expect(panel(page).locator('input[type=date]')).toHaveValue(/^2031-0[23]-0[23]$/);
+  await part(page, 'Due date').getByRole('button', { name: 'Choose a date' }).focus();
+  await page.keyboard.press('Enter');
+  const day = (name: string) => page.getByRole('button', { name, exact: true });
+  await expect(day('Thursday, December 24, 2026')).toBeFocused();
+  for (const [key, name] of [['ArrowRight', 'Friday, December 25, 2026'], ['ArrowDown', 'Friday, January 1, 2027'], ['Home', 'Sunday, December 27, 2026'],
+    ['PageDown', 'Wednesday, January 27, 2027'], ['Shift+PageUp', 'Tuesday, January 27, 2026'], ['End', 'Saturday, January 31, 2026'], ['PageDown', 'Saturday, February 28, 2026']] as const) {
+    await page.keyboard.press(key);
+    await expect(day(name)).toBeFocused();
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'one').locator('.badge')).toHaveText('Feb 28');
+  await part(page, 'Due date').getByRole('button', { name: 'Feb 28, 2026' }).click();
+  await page.getByRole('button', { name: 'Next year' }).click();
+  await page.getByRole('button', { name: 'Previous month' }).click();
+  await expect(page.locator('.month')).toHaveText('January 2027');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(card(page, 'one').locator('.badge.today')).toHaveText('Dec 24');
 });
 
 test('creates, chooses, edits and deletes labels', async ({ page }) => {

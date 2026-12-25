@@ -49,3 +49,11 @@ export const sample = (): BoardState => run(emptyState(BOARD), [
   { t: 'comment.add', card: id('card'), id: id('note'), text: 'See this, Luca', mentions: [id('luca')] },
   { t: 'file.add', card: id('card'), id: id('shot'), name: 'shot.png', mime: 'image/png', size: 10, sha: SHA },
 ]);
+
+export function fakeStorage(): Storage {
+  const map = new Map<string, string>();
+  return {
+    get length() { return map.size; }, key: (n) => [...map.keys()][n] ?? null, clear: () => map.clear(),
+    getItem: (key) => map.get(key) ?? null, setItem: (key, value) => void map.set(key, value), removeItem: (key) => void map.delete(key),
+  };
+}

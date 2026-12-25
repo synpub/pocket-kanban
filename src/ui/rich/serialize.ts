@@ -32,7 +32,7 @@ function isSpecial(text: string, at: number, { inLink, lineEnd, closed }: Place)
     case '<': return after === undefined || /^<[a-z][a-z0-9+.-]*[:@]|^<[^\s<>]*@/i.test(text.slice(at));
     case '&': return /^&(#x?[0-9a-f]+|[a-z][a-z0-9]*);/i.test(text.slice(at));
     // Not an address by itself, but it could become one with what follows, or with a \ inside.
-    case ':': return !inLink && (closed ? /^:\/\/\S*$/ : /^:\/\/\S*[^\s\w/.:-]/).test(text.slice(at)) && /https?$/i.test(text.slice(0, at));
+    case ':': return !inLink && /https?$/i.test(text.slice(0, at)) && (/^:\/\/\S*[^\s\w/.:-]/.test(text.slice(at)) || ((closed || !lineEnd) && /^:\/\/\S*$/.test(text.slice(at))));
     default: return false;
   }
 }
