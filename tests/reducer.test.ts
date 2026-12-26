@@ -3,18 +3,14 @@ import type { Op } from '../src/model/schema';
 import { emptyState } from '../src/model/state';
 import type { BoardState } from '../src/model/types';
 import { apply } from '../src/reducer';
-import { BOARD, ctx, id, rejection, run, sample, SHA } from './helpers';
+import { BOARD, ctx, id, rejection, run, sample, SHA, USER, USER2 } from './helpers';
 
 const cardOf = (state: BoardState, name = 'card') => state.cards[id(name)]!;
 
 describe('board', () => {
-  it('starts empty, with the default notifications', () => {
-    expect(emptyState(BOARD).notify).toEqual({ assigned: true, mentioned: true, completed: true, created: false, commented: false });
-  });
   it('changes only the settings given', () => {
-    const state = run(sample(), [{ t: 'board.set', notify: { created: true } }]);
-    expect(state.notify).toMatchObject({ created: true, assigned: true });
-    expect(state.name).toBe('Work');
+    const state = run(sample(), [{ t: 'board.set', description: 'What it is for' }]);
+    expect(state).toMatchObject({ name: 'Work', description: 'What it is for', color: null });
   });
   it('gives back the same state after a refused op', () => {
     const state = sample();
@@ -53,10 +49,10 @@ describe('columns', () => {
 
 describe('cards', () => {
   it('take author and time from the context', () => {
-    const state = run(sample(), [{ t: 'card.add', id: id('new'), col: id('done'), pos: 'a1', title: 'New' }], ctx({ author: 'tg:7', at: 42 }));
+    const state = run(sample(), [{ t: 'card.add', id: id('new'), col: id('done'), pos: 'a1', title: 'New' }], ctx({ author: USER, at: 42 }));
     expect(cardOf(state, 'new')).toEqual({
       id: id('new'), col: id('done'), pos: 'a1', title: 'New', desc: '', due: null, labels: [], people: [],
-      checklists: [], checks: [], comments: [], deletedComments: [], files: [], archived: false, createdAt: 42, createdBy: 'tg:7',
+      checklists: [], checks: [], comments: [], deletedComments: [], files: [], archived: false, createdAt: 42, createdBy: USER,
     });
   });
   it('keep changes made to different fields', () => {
@@ -136,24 +132,28 @@ describe('checklist, comments and files', () => {
     expect(rejection(lists, second)).toBe('limit');
   });
   it('lets only the author edit a comment, and anyone remove it', () => {
-    const anna = ctx({ author: 'tg:1', at: 5 });
+    const anna = ctx({ author: USER, at: 5 });
     const state = run(sample(), [{ t: 'comment.add', card: id('card'), id: id('hers'), text: 'Hi' }], anna);
     const edit = { t: 'comment.set', card: id('card'), id: id('hers'), text: 'Hello' } as const;
-    expect(rejection(state, edit, ctx({ author: 'tg:2' }))).toBe('not-author');
+    expect(rejection(state, edit, ctx({ author: USER2 }))).toBe('not-author');
     expect(rejection(state, edit)).toBe('not-author');
-    expect(cardOf(run(state, [edit], ctx({ author: 'tg:1', at: 9 }))).comments[1])
-      .toEqual({ id: id('hers'), text: 'Hello', mentions: [], author: 'tg:1', at: 5, editedAt: 9 });
-    expect(cardOf(run(state, [{ t: 'comment.remove', card: id('card'), id: id('hers') }], ctx({ author: 'tg:2' }))).comments).toHaveLength(1);
+    expect(cardOf(run(state, [edit], ctx({ author: USER, at: 9 }))).comments[1])
+      .toEqual({ id: id('hers'), text: 'Hello', mentions: [], author: USER, at: 5, editedAt: 9 });
+    expect(cardOf(run(state, [{ t: 'comment.remove', card: id('card'), id: id('hers') }], ctx({ author: USER2 }))).comments).toHaveLength(1);
   });
   it('refuses mentions of unknown people', () => {
     expect(rejection(sample(), { t: 'comment.add', card: id('card'), id: id('x'), text: 'X', mentions: [id('nope')] })).toBe('missing');
   });
-  it('remembers which message carries a file', () => {
-    const state = run(sample(), [{ t: 'file.add', card: id('card'), id: id('doc'), name: 'a.txt', mime: 'text/plain', size: 1, sha: SHA }], ctx({ msg: 77 }));
-    expect(cardOf(state).files.map((f) => f.msg)).toEqual([null, 77]);
+  it('adds and removes files', () => {
+    const state = run(sample(), [{ t: 'file.add', card: id('card'), id: id('doc'), name: 'a.txt', mime: 'text/plain', size: 1, sha: SHA }]);
+    expect(cardOf(state).files).toHaveLength(2);
     expect(cardOf(run(state, [{ t: 'file.remove', card: id('card'), id: id('doc') }])).files).toHaveLength(1);
   });
 });
+
+/** Only the server adds them. */
+const SERVER = ctx({ shared: true });
+const withUsers = (): BoardState => run(sample(), [{ t: 'person.add', id: USER, name: 'Anna R.' }, { t: 'person.add', id: USER2, name: 'Luca B.' }], SERVER);
 
 describe('labels and people', () => {
   it('disappear from the cards when removed', () => {
@@ -167,33 +167,33 @@ describe('labels and people', () => {
     expect(state.people[id('anna')]!.name).toBe('Anna B.');
   });
   it('merges a person into another, for earlier and later ops', () => {
-    const state = run(sample(), [
-      { t: 'person.add', id: 'tg:1', name: 'Anna' }, { t: 'person.merge', from: id('anna'), to: 'tg:1' },
+    const state = run(withUsers(), [
+      { t: 'person.merge', from: id('anna'), to: USER },
       { t: 'card.assign', id: id('card'), person: id('anna'), on: true },
       { t: 'person.merge', from: id('luca'), to: id('anna') },
     ]);
-    expect(Object.keys(state.people)).toEqual(['tg:1']);
-    expect(cardOf(state).people).toEqual(['tg:1']);
-    expect(cardOf(state).comments[0]!.mentions).toEqual(['tg:1']);
+    expect(Object.keys(state.people)).toEqual([USER, USER2]);
+    expect(cardOf(state).people).toEqual([USER]);
+    expect(cardOf(state).comments[0]!.mentions).toEqual([USER]);
     expect(rejection(state, { t: 'person.add', id: id('luca'), name: 'Back' })).toBe('duplicate');
   });
   it('follows a chain of merges', () => {
-    const state = run(sample(), [
-      { t: 'person.merge', from: id('anna'), to: id('luca') }, { t: 'person.add', id: 'tg:1', name: 'L' },
-      { t: 'person.merge', from: id('luca'), to: 'tg:1' }, { t: 'card.assign', id: id('card'), person: id('anna'), on: false },
+    const state = run(withUsers(), [
+      { t: 'person.merge', from: id('anna'), to: id('luca') },
+      { t: 'person.merge', from: id('luca'), to: USER }, { t: 'card.assign', id: id('card'), person: id('anna'), on: false },
     ]);
     expect(cardOf(state).people).toEqual([]);
   });
   it('does not touch the member when the merged person is renamed or removed by someone who has not seen the merge', () => {
-    const state = run(sample(), [{ t: 'person.add', id: 'tg:1', name: 'Anna' }, { t: 'person.merge', from: id('anna'), to: 'tg:1' }]);
+    const state = run(withUsers(), [{ t: 'person.merge', from: id('anna'), to: USER }]);
     expect(rejection(state, { t: 'person.remove', id: id('anna') })).toBe('missing');
     expect(rejection(state, { t: 'person.set', id: id('anna'), name: 'X' })).toBe('missing');
   });
   it('never merges a person into themselves, nor a member into someone else', () => {
-    const state = run(sample(), [{ t: 'person.add', id: 'tg:1', name: 'A' }, { t: 'person.add', id: 'tg:2', name: 'B' }]);
+    const state = withUsers();
     expect(rejection(state, { t: 'person.merge', from: id('anna'), to: id('anna') })).toBe('not-allowed');
     // Otherwise a member could take over the comments of another.
-    expect(rejection(state, { t: 'person.merge', from: 'tg:2', to: 'tg:1' })).toBe('not-allowed');
+    expect(rejection(state, { t: 'person.merge', from: USER2, to: USER })).toBe('not-allowed');
   });
 });
 
@@ -203,7 +203,7 @@ describe('deleted comments', () => {
   it('come back with their author and time, in their place', () => {
     const first = comments(sample())[0]!;
     const state = run(removed(), [{ t: 'comment.add', card: id('card'), id: id('later'), text: 'Later' }], ctx({ at: 2000 }));
-    const back = run(state, [{ t: 'comment.restore', card: id('card'), id: id('note') }], ctx({ author: 'tg:9', at: 9000 }));
+    const back = run(state, [{ t: 'comment.restore', card: id('card'), id: id('note') }], ctx({ author: USER2, at: 9000 }));
     expect(comments(back).map((comment) => comment.id)).toEqual([id('note'), id('later')]);
     expect(comments(back)[0]).toEqual(first);
     expect(back.cards[id('card')]!.deletedComments).toEqual([]);
@@ -219,5 +219,42 @@ describe('deleted comments', () => {
     const { deletedComments } = state.cards[id('card')]!;
     expect(deletedComments).toHaveLength(500);
     expect(deletedComments[0]!.id).toBe(id('c1x'));
+  });
+});
+
+describe('a shared board', () => {
+  it('lets only the server touch those who have an account', () => {
+    for (const context of [ctx(), ctx({ author: USER, shared: true })]) {
+      expect(rejection(sample(), { t: 'person.add', id: USER, name: 'Me' }, context)).toBe('not-allowed');
+      for (const op of [{ t: 'person.set', id: USER, name: 'Me' }, { t: 'person.remove', id: USER }, { t: 'person.erase', id: USER }]) {
+        expect(rejection(withUsers(), op, context)).toBe('not-allowed');
+      }
+    }
+    expect(rejection(withUsers(), { t: 'person.remove', id: USER }, SERVER)).toBe('not-allowed');
+    expect(rejection(withUsers(), { t: 'person.erase', id: id('anna') }, SERVER)).toBe('not-allowed');
+    expect(run(withUsers(), [{ t: 'person.set', id: USER, name: 'Anna B.' }], SERVER).people[USER]).toEqual({ id: USER, name: 'Anna B.' });
+  });
+  it('keeps what somebody did when their name is erased', () => {
+    const state = run(withUsers(), [{ t: 'card.assign', id: id('card'), person: USER, on: true }]);
+    const erased = run(state, [{ t: 'person.erase', id: USER }], SERVER);
+    expect(erased.people[USER]).toEqual({ id: USER, name: '—', erased: true });
+    expect(cardOf(erased).people).toContain(USER);
+    expect(rejection(sample(), { t: 'person.erase', id: USER }, SERVER)).toBe('missing');
+  });
+  it('counts only the people typed in by hand', () => {
+    const people = Array.from({ length: 198 }, (_, n): Op => ({ t: 'person.add', id: id(`p${n}x`), name: 'X' }));
+    const full = run(withUsers(), people);
+    expect(rejection(full, { t: 'person.add', id: id('last'), name: 'X' })).toBe('limit');
+    run(full, [{ t: 'person.add', id: 'u:user00000003', name: 'X' }], SERVER);
+  });
+  it('refuses what would make a card too big for the server, but lets it become smaller', () => {
+    const add = (n: number): Op => ({ t: 'comment.add', card: id('card'), id: id(`c${n}x`), text: 'x'.repeat(4000) });
+    const shared = ctx({ author: USER, shared: true });
+    const state = run(sample(), Array.from({ length: 487 }, (_, n) => add(n)), shared);
+    const full = run(state, [{ t: 'card.set', id: id('card'), desc: 'x'.repeat(2000) }], shared);
+    expect(rejection(full, add(900), shared)).toBe('limit');
+    expect(rejection(full, add(900))).toBeNull();
+    const over = run(full, [add(900)]);
+    run(over, [{ t: 'card.set', id: id('card'), desc: '' }], shared);
   });
 });

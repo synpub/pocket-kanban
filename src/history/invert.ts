@@ -1,4 +1,4 @@
-import type { Op, OpOf } from '../model/schema';
+import { isUser, type Op, type OpOf } from '../model/schema';
 import type { BoardState, Card, Check } from '../model/types';
 
 type Ops = readonly Op[];
@@ -23,14 +23,15 @@ const restoreCheck = (card: string, { id, list, text, pos, done }: Check): Ops =
   { t: 'check.add', card, list, id, text, pos }, ...(done ? [{ t: 'check.set', card, id, done } as const] : []),
 ];
 
-const cardsWith = (state: BoardState, has: (card: Card) => boolean): readonly Card[] => Object.values(state.cards).filter(has);
+/** Always in the same order, wherever the board was read from. */
+const cardsWith = (state: BoardState, has: (card: Card) => boolean): readonly Card[] => Object.values(state.cards).filter(has).sort((a, b) => (a.id < b.id ? -1 : 1));
 
 function setBoardBack(state: BoardState, op: OpOf<'board.set'>): Ops {
   // A board always has a name: it cannot go back to when it had none.
   const name = op.name === undefined || op.name === state.name || !state.name ? {} : { name: state.name };
-  const events = op.notify && previous(state.notify, op.notify);
   const color = op.color === undefined || op.color === state.color ? {} : { color: state.color };
-  const change = { ...name, ...color, ...(events ? { notify: events } : {}) };
+  const description = op.description === undefined || op.description === state.description ? {} : { description: state.description };
+  const change = { ...name, ...color, ...description };
   return Object.keys(change).length ? [{ t: 'board.set', ...change }] : [];
 }
 
@@ -54,7 +55,7 @@ function invertInCard(card: Card, op: Op): Ops {
       .map(({ id, text, mentions }) => ({ t: 'comment.set', card: op.card, id, text, ...(op.mentions ? { mentions: [...mentions] } : {}) }));
     case 'comment.remove': return [{ t: 'comment.restore', card: op.card, id: op.id }];
     case 'file.add': return [{ t: 'file.remove', card: op.card, id: op.id }];
-    case 'file.remove': return card.files.filter((file) => file.id === op.id).map(({ msg: _, ...file }) => ({ t: 'file.add', card: op.card, ...file }));
+    case 'file.remove': return card.files.filter((file) => file.id === op.id).map((file) => ({ t: 'file.add', card: op.card, ...file }));
     default: return [];
   }
 }
@@ -81,8 +82,9 @@ export function invert(state: BoardState, op: Op): Ops {
     case 'label.set': { const { t: _, id, ...change } = op; return setBack(op, state.labels[id], change); }
     case 'label.remove': return [{ t: 'label.add', ...state.labels[op.id]! },
       ...cardsWith(state, (card) => card.labels.includes(op.id)).map(({ id }): Op => ({ t: 'card.label', id, label: op.id, on: true }))];
-    case 'person.add': return [{ t: 'person.remove', id: op.id }];
-    case 'person.set': return setBack(op, state.people[op.id], { name: op.name });
+    // Those who have an account are up to the server.
+    case 'person.add': return isUser(op.id) ? [] : [{ t: 'person.remove', id: op.id }];
+    case 'person.set': return isUser(op.id) ? [] : setBack(op, state.people[op.id], { name: op.name });
     case 'person.remove': return [{ t: 'person.add', ...state.people[op.id]! },
       ...cardsWith(state, (card) => card.people.includes(op.id)).map(({ id }): Op => ({ t: 'card.assign', id, person: op.id, on: true }))];
     default: {

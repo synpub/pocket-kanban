@@ -3,11 +3,9 @@ import { BODIES } from '../../core/input';
 import { acceptInvitation, cancelInvitation, invite, listInvitations, lookAtInvitation, renewInvitation, type NewLink } from '../../core/invitations';
 import { cancelReset, lookAtReset, newReset, useReset } from '../../core/resets';
 import { isReady, lookAtSetup, newSetupToken, setUp, setUpPassword } from '../../core/setup';
+import { PROTOCOL } from '../../../src/sync/protocol';
 import { route, type Route } from '../route';
 import { enter } from './account';
-
-/** Raised when clients and servers could no longer understand each other (F2-265). */
-const PROTOCOL = 1;
 
 /** After the #, the secret reaches neither the logs of the server nor the previews made by chat apps (F2-231). */
 const link = (origin: string, page: 'invite' | 'reset', secret: string): string => `${origin}/${page}#${secret}`;

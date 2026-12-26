@@ -2,6 +2,7 @@ import { rememberDevice } from '../../core/devices';
 import { BODIES } from '../../core/input';
 import { endSession, sessionsOf, startSession, useSession } from '../../core/sessions';
 import { changeNickname, changePassword, leave, signIn, type Owner } from '../../core/sign-in';
+import { COSTS } from '../../core/pace';
 import { changeProfile, type User } from '../../core/users';
 import { deviceCookie, NO_SESSION, sessionCookie } from '../cookie';
 import { route, WithCookies, type Call, type Route, type SignedCall } from '../route';
@@ -29,7 +30,11 @@ export const ACCOUNT: readonly Route[] = [
     return signedOut();
   }),
   route('GET /api/me', 'user', null, ({ user }) => user),
-  route('PATCH /api/me', 'user', BODIES.profile, ({ services: { db }, user, body }) => changeProfile(db, user.id, body)),
+  route('PATCH /api/me', 'user', BODIES.profile, ({ services: { db, pace }, user, body }) => {
+    // Every board where they are has to be told.
+    pace.take(user.id, COSTS.profile);
+    return changeProfile(db, user.id, body);
+  }),
   route('PUT /api/me/password', 'user', BODIES.password, async (call) => {
     await changePassword(call.services, ownerIn(call), call.body);
     return call.services.db.transaction(() => new WithCookies(null, [knowDevice(call, call.user)]));

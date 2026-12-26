@@ -17,7 +17,7 @@ import { makeZip, MAX_CONTENT, ZipReader } from '../src/transfer/zip';
 import { history } from './arbitraries';
 import { id } from './helpers';
 
-const STORES = ['boards', 'states', 'ops', 'blobs'] as const;
+const STORES = ['boards', 'states', 'ops', 'blobs', 'shared', 'outbox', 'lost'] as const;
 const clear = async (): Promise<void> => { const database = await db(); await Promise.all(STORES.map((store) => database.clear(store))); };
 beforeEach(clear);
 
@@ -68,7 +68,7 @@ describe('export and import', () => {
     await commit(board, [{ t: 'board.set', color: 'pink' }]);
     const { id: copy } = await importBoard((await exportBoard(board)).file);
     expect((await loadBoard(copy)).state.color).toBe('pink');
-    const older = await changed(board, (data) => { delete (data.state as unknown as Json).color; });
+    const older = await changed(board, (data) => { delete (data.state as unknown as Json).color; (data as Json).format = 1; });
     expect((await loadBoard((await importBoard(older)).id)).state.color).toBeNull();
   });
   it('give the same board, with a new ID', async () => {
@@ -152,13 +152,29 @@ describe('a file that cannot be trusted', () => {
     expect(await count()).toEqual(before);
   };
 
+  it('can still be read if it was made by version 1.0.0', async () => {
+    const { board } = await sampleBoard();
+    const old = await changed(board, ({ state, log, ...data }) => {
+      const { description: _, ...rest } = state;
+      const cards = Object.fromEntries(Object.entries(state.cards).map(([key, card]) => [key, { ...card, files: card.files.map((file) => ({ ...file, msg: null })) }]));
+      return { ...data, format: 1, state: { ...rest, notify: { created: true }, cards }, log: log.map((entry) => ((entry.op as Json).t === 'board.set' ? { ...entry, op: { ...entry.op as Json, notify: { created: true } } } : entry)) };
+    });
+    const { id: copy } = await importBoard(old);
+    expect(without((await loadBoard(copy)).state, copy)).toEqual(without((await loadBoard(board)).state, board));
+    expect(without(await logOf(copy), copy)).toEqual(without(await logOf(board), board));
+    await refused(await changed(board, (data) => ({ ...data, format: 1, state: null })), 'damaged-file');
+  });
+  it('is refused if it has people with an account: there are none on this computer', async () => {
+    const { board } = await sampleBoard();
+    await refused(await changed(board, (data) => ({ ...data, state: { ...data.state, people: { 'u:user00000001': { id: 'u:user00000001', name: 'X' } } } })), 'damaged-file');
+  });
   it('is refused if it is something else', async () => {
     const { board } = await sampleBoard();
     await refused(new Blob([]), 'not-a-board');
     await refused(new Blob(['hello']), 'not-a-board');
     await refused(zipped({ 'readme.txt': strToU8('hello') }), 'not-a-board');
     await refused(await changed(board, (data) => ({ ...data, app: 'other' })), 'not-a-board');
-    await refused(await changed(board, (data) => ({ ...data, format: 2 })), 'newer-file');
+    await refused(await changed(board, (data) => ({ ...data, format: 3 })), 'newer-file');
   });
   it('is refused if it is cut or broken', async () => {
     const { board, kept } = await sampleBoard();

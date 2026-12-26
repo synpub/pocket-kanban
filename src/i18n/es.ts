@@ -485,7 +485,7 @@ export const es: Words = {
     cardDesc: (how, card) => `Se ${{ wrote: 'escribió', changed: 'cambió', removed: 'quitó' }[how]} la descripción de ${or(card, 'una tarjeta')}`,
     cardDue: (day, card) => (day === null ? `Se quitó el vencimiento de ${or(card, 'una tarjeta')}` : `Se fijó el vencimiento de ${or(card, 'una tarjeta')}: ${day}`),
 
-    boardNotify: 'Se cambió lo que notifica el tablero',
+    boardDescription: 'Se cambió la descripción del tablero',
     boardColor: 'Se cambió el color del tablero',
     boardNoColor: 'Se quitó el color del tablero',
     boardName: (name) => `Se llamó ${q(name)} al tablero`,
@@ -505,6 +505,7 @@ export const es: Words = {
     personRename: (name, person = 'Alguien') => `${person} pasó a llamarse ${name}`,
     personMerge: (person = 'alguien') => `Se unió ${person} con otra persona`,
     personRemove: (person = 'alguien') => `Persona quitada: ${person}`,
+    personErase: 'Se borró el nombre de una persona que ya no está',
     other: 'Se cambió algo',
     purged: 'Algo eliminado para siempre',
   },

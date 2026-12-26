@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { LIMITS } from './limits';
-import { FIELDS } from './schema';
+import { FIELDS, isUser } from './schema';
 import type { BoardState, Card } from './types';
 
 const { id, person, name, pos, flag } = FIELDS;
@@ -29,20 +29,22 @@ const card = v.strictObject({
   checks: items(v.strictObject({ id, list: id, text: FIELDS.itemText, done: flag, pos }), LIMITS.checklists * LIMITS.checks),
   comments: items(comment, LIMITS.comments),
   deletedComments: items(comment, LIMITS.deletedComments),
-  files: items(v.strictObject({ id, name: FIELDS.fileName, mime: FIELDS.mime, size: FIELDS.fileSize, sha: FIELDS.sha, msg: v.nullable(v.pipe(v.number(), v.integer())) }), LIMITS.files),
+  files: items(v.strictObject({ id, name: FIELDS.fileName, mime: FIELDS.mime, size: FIELDS.fileSize, sha: FIELDS.sha }), LIMITS.files),
   archived: flag, createdAt: moment, createdBy: author,
 });
 
 const BoardSchema = v.strictObject({
   id: FIELDS.board,
   name,
-  // The first files did not have it.
-  color: v.optional(v.nullable(FIELDS.color), null),
-  notify: v.strictObject({ assigned: flag, mentioned: flag, completed: flag, created: flag, commented: flag }),
+  description: FIELDS.about,
+  color: v.nullable(FIELDS.color),
   cols: byId(id, v.strictObject({ id, name, pos, done: flag, archived: flag }), LIMITS.columns),
   cards: byId(id, card, LIMITS.cards),
   labels: byId(id, v.strictObject({ id, name, color: FIELDS.color }), LIMITS.labels),
-  people: byId(person, v.strictObject({ id: person, name }), LIMITS.people),
+  people: v.pipe(
+    byId(person, v.strictObject({ id: person, name, erased: v.exactOptional(v.literal(true)) }), Infinity),
+    v.check((people) => Object.keys(people).filter((one) => !isUser(one)).length <= LIMITS.people, 'too many'),
+  ),
   purged: ids(id),
   merged: v.record(person, person),
 });

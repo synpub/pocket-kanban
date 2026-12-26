@@ -2,9 +2,10 @@ import { ensureIdentity } from '../core/identity';
 import { parseInput } from '../core/input';
 import type { Services } from '../core/ports';
 import { Refused } from '../core/refused';
-import { migrate } from '../core/schema';
+import { migrate, ORG_SCHEMA } from '../core/schema';
 import { sameSecret } from '../core/secrets';
 import { useSession } from '../core/sessions';
+import { tellBoards } from '../core/telling';
 import { findUser, type User } from '../core/users';
 import { answer, failure, refusal } from './answer';
 import { readJson } from './body';
@@ -43,12 +44,19 @@ function identify(services: Services, who: Who, request: Request, cookie: string
   return signed;
 }
 
+function lengthOf({ headers }: Request): number | null {
+  const length = headers.get('content-length');
+  return length && /^\d{1,15}$/.test(length) ? Number(length) : null;
+}
+
 async function run(options: AppOptions, { route, params }: Match, request: Request, cookie: string | null): Promise<Response> {
   // The body may take a long time to arrive: the rights that count are those of when it is all here.
   const input = route.body && await readJson(request);
   const signed = identify(options, route.who, request, cookie);
+  const url = new URL(request.url);
   const call = {
-    services: options, params, cookie, user: signed?.user, session: signed?.session, origin: new URL(request.url).origin,
+    services: options, params, cookie, user: signed?.user, session: signed?.session, origin: url.origin, query: Object.fromEntries(url.searchParams),
+    length: lengthOf(request),
     client: { address: options.addressOf(request), device: deviceIn(request) }, browser: browserName(request.headers.get('user-agent') ?? ''),
     body: route.body ? parseInput(route.body, input) : undefined,
   } as SignedCall;
@@ -64,13 +72,15 @@ async function respond(options: AppOptions, found: Match, request: Request): Pro
     if (error instanceof Refused) return refusal(error);
     throw error;
   });
+  // Also after a refusal, which may have ended a session. If a board does not answer, it will be told later.
+  if (request.method !== 'GET') await tellBoards(options);
   if (!response.headers.getSetCookie().some(isForSession)) renewed.forEach((each) => response.headers.append('set-cookie', each));
   return response;
 }
 
 /** The whole server, for the requests that have passed the guard. */
 export async function createApp(options: AppOptions): Promise<(request: Request) => Promise<Response>> {
-  migrate(options.db);
+  migrate(options.db, ORG_SCHEMA);
   await ensureIdentity(options.db);
   return async (request) => {
     let path = '';

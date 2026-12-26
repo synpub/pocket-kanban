@@ -1,15 +1,22 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { moveCard } from '../src/board/actions';
-import { canUndo, erase, joinTexts, logOps, type ActionInfo, type LoggedOp } from '../src/history/entry';
+import { canUndo, erase, eraseNames, joinTexts, logOps, type ActionInfo, type LoggedOp } from '../src/history/entry';
 import { invert } from '../src/history/invert';
-import { takeBack } from '../src/history/take-back';
-import type { Op } from '../src/model/schema';
+import { takeBack as takeBackOrNot } from '../src/history/take-back';
+import { isUser, type Op } from '../src/model/schema';
 import { emptyState } from '../src/model/state';
 import type { BoardState, Card } from '../src/model/types';
 import { apply, tryApply } from '../src/reducer';
 import { anyOp, context, history } from './arbitraries';
-import { BOARD, ctx, deepFreeze, id, run, sample, SHA } from './helpers';
+import { BOARD, ctx, deepFreeze, id, run, sample, SHA, USER } from './helpers';
+
+/** There is always room, except in the test about it. */
+function takeBack(...args: Parameters<typeof takeBackOrNot>): Exclude<ReturnType<typeof takeBackOrNot>, 'limit'> {
+  const planned = takeBackOrNot(...args);
+  if (planned === 'limit') throw new Error('no room');
+  return planned;
+}
 
 const CARD = id('card');
 const info = (over: Partial<ActionInfo> = {}): ActionInfo => ({ board: BOARD, seq: 0, batch: 'batch', kind: 'do', prev: null, ...over });
@@ -20,7 +27,7 @@ function essence(state: BoardState): unknown {
   const sorted = <T>(items: readonly T[]): readonly T[] => items.toSorted((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
   const card = ({ deletedComments: _, ...rest }: Card) => ({
     ...rest, labels: sorted(rest.labels), people: sorted(rest.people), checklists: sorted(rest.checklists), checks: sorted(rest.checks),
-    files: sorted(rest.files.map(({ msg: __, ...file }) => file)), comments: sorted(rest.comments.map(({ editedAt: __, mentions: ___, ...comment }) => comment)),
+    files: sorted(rest.files), comments: sorted(rest.comments.map(({ editedAt: __, mentions: ___, ...comment }) => comment)),
   });
   return { ...state, cards: Object.fromEntries(Object.entries(state.cards).toSorted().map(([key, value]) => [key, card(value)])) };
 }
@@ -36,7 +43,9 @@ describe('the inverse of an op', () => {
     await fc.assert(fc.property(history, anyOp, context, (steps, op, at) => {
       const before = steps.reduce((state, [step, when]) => apply(state, step, when), emptyState(BOARD));
       const result = tryApply(before, op, at);
-      if (!result.ok || ['card.purge', 'col.purge', 'person.merge'].includes(result.op.t)) return;
+      if (!result.ok || ['card.purge', 'col.purge', 'person.merge', 'person.erase'].includes(result.op.t)) return;
+      // Those with an account are up to the server, which takes nothing back.
+      if ('id' in result.op && isUser(result.op.id)) return;
       // Without a name there is no going back.
       if (result.op.t === 'board.set' && !before.name) return;
       // To or from where nobody sees it, which cannot be done from the board, and undo refuses.
@@ -57,12 +66,12 @@ describe('the inverse of an op', () => {
     const state = sample();
     for (const op of [
       { t: 'card.set', id: CARD, title: 'Fix login' }, { t: 'card.move', id: CARD, col: id('todo'), pos: 'a0' }, { t: 'card.restore', id: CARD },
-      { t: 'card.label', id: CARD, label: id('bug'), on: true }, { t: 'col.restore', id: id('todo') }, { t: 'board.set', name: 'Work', notify: { assigned: true } },
+      { t: 'card.label', id: CARD, label: id('bug'), on: true }, { t: 'col.restore', id: id('todo') }, { t: 'board.set', name: 'Work', description: '' },
     ] as const satisfies readonly Op[]) expect(invert(state, op)).toEqual([]);
   });
   it('gives back only what was changed', () => {
     expect(invert(sample(), { t: 'card.set', id: CARD, title: 'New', desc: 'Steps' })).toEqual([{ t: 'card.set', id: CARD, title: 'Fix login' }]);
-    expect(invert(sample(), { t: 'board.set', notify: { assigned: false, created: false } })).toEqual([{ t: 'board.set', notify: { assigned: true } }]);
+    expect(invert(sample(), { t: 'board.set', description: 'New', name: 'Work' })).toEqual([{ t: 'board.set', description: '' }]);
     expect(invert(sample(), { t: 'board.set', color: 'red' })).toEqual([{ t: 'board.set', color: null }]);
     expect(invert(sample(), { t: 'board.set', color: null })).toEqual([]);
   });
@@ -92,8 +101,18 @@ describe('the log', () => {
     expect(undo.entries.map((entry) => entry.quiet)).toEqual([false, ...ops.slice(1).map(() => true)]);
     expect(essence(undo.state)).toEqual(essence(state));
   });
-  it('refuses the whole action if one op is not valid', () => {
-    expect(() => act(sample(), [{ t: 'card.archive', id: CARD }, { t: 'card.archive', id: id('gone') }])).toThrow('no longer possible');
+  it('skips what is not valid, and says which and why', () => {
+    const { entries, refused } = act(sample(), [{ t: 'card.archive', id: id('gone') }, { t: 'card.archive', id: CARD }]);
+    expect(refused).toEqual([{ n: 0, why: 'missing' }]);
+    expect(entries).toMatchObject([{ seq: 1, op: { t: 'card.archive', id: CARD } }]);
+  });
+  it('forgets the name of a person who left, wherever it is', () => {
+    const server = ctx({ shared: true });
+    const people = logOps(sample(), [{ t: 'person.add', id: USER, name: 'Eva Verdi' }, { t: 'person.set', id: USER, name: 'Eva Neri' }], info(), server);
+    const { entries } = act(people.state, [{ t: 'card.assign', id: CARD, person: USER, on: true }, { t: 'card.assign', id: CARD, person: id('luca'), on: true }]);
+    const left = [...people.entries, ...entries].map((entry) => eraseNames(entry, new Set([USER])));
+    expect(JSON.stringify(left)).not.toMatch(/Eva/);
+    expect(left[3]).toBe(entries[1]);
   });
   it('tells a checklist that comes back once, not each of its items', () => {
     const { entries, state } = act(sample(), [{ t: 'list.remove', card: CARD, id: id('list') }]);
@@ -151,7 +170,7 @@ describe('a text that saves itself', () => {
     const first = save(sample(), 'One', 0, 1000);
     const next = (over: Partial<LoggedOp>) => [{ ...save(first.state, 'Two', 1, 2000).entries[0]!, ...over }];
     expect(joinTexts(first.entries, next({}))).not.toBeNull();
-    for (const over of [{ at: 1000 + 5 * 60_000 + 1 }, { author: 'tg:1' }, { kind: 'undo' as const }]) expect(joinTexts(first.entries, next(over))).toBeNull();
+    for (const over of [{ at: 1000 + 5 * 60_000 + 1 }, { author: USER }, { kind: 'undo' as const }]) expect(joinTexts(first.entries, next(over))).toBeNull();
     expect(joinTexts(first.entries, act(first.state, [{ t: 'card.set', id: CARD, title: 'New' }], { seq: 1 }).entries)).toBeNull();
     expect(joinTexts(first.entries, act(first.state, [{ t: 'card.set', id: CARD, due: null }], { seq: 1 }).entries)).toBeNull();
     expect(joinTexts([], first.entries)).toBeNull();

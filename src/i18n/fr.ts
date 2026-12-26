@@ -488,7 +488,7 @@ export const fr: Words = {
     cardDesc: (how, card) => `${{ wrote: 'Ajout', changed: 'Modification', removed: 'Retrait' }[how]} de la description ${of(or(card, 'une carte'))}`,
     cardDue: (day, card) => (day === null ? `Retrait de l’échéance ${of(or(card, 'une carte'))}` : `Échéance ${of(or(card, 'une carte'))} fixée : ${day}`),
 
-    boardNotify: 'Modification des notifications du tableau',
+    boardDescription: 'Modification de la description du tableau',
     boardColor: 'Modification de la couleur du tableau',
     boardNoColor: 'Retrait de la couleur du tableau',
     boardName: (name) => `Le tableau s’appelle ${q(name)}`,
@@ -508,6 +508,7 @@ export const fr: Words = {
     personRename: (name, person = 'Quelqu’un') => `${person} s’appelle maintenant ${name}`,
     personMerge: (person = 'quelqu’un') => `Fusion de ${person} avec une autre personne`,
     personRemove: (person = 'quelqu’un') => `Personne retirée : ${person}`,
+    personErase: 'Nom d’une personne partie effacé',
     other: 'Une modification',
     purged: 'Un élément supprimé définitivement',
   },

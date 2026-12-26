@@ -1,8 +1,8 @@
 import { reuseEqual } from '../board/reuse';
-import { KanbanError } from '../errors';
 import type { Op } from '../model/schema';
 import type { BoardState, OpContext } from '../model/types';
-import { tryApply } from '../reducer';
+import { tryApply, type Rejection } from '../reducer';
+import { ERASED } from '../reducer/people';
 import { invert } from './invert';
 import { cardOf, namesOf, type Names } from './names';
 
@@ -70,18 +70,35 @@ export function shaOf(op: Op, undo: readonly Op[]): { readonly sha?: string } {
   return added?.t === 'file.add' ? { sha: added.sha } : {};
 }
 
+export interface RefusedOp {
+  /** Its place among the ops of the action. */
+  readonly n: number;
+  readonly why: Rejection;
+}
+
+export interface Logged {
+  readonly entries: readonly LoggedOp[];
+  readonly state: BoardState;
+  readonly refused: readonly RefusedOp[];
+}
+
 /**
- * Applies the ops of one action, all or none, and writes down what each one did. Those that change
- * nothing are left out. `quiet` is known already for what is undone or redone.
+ * Applies the ops of one action, and writes down what each one did. Those that are not valid are
+ * skipped, and those that change nothing are left out. `quiet` is known already for what is undone
+ * or redone.
  */
-export function logOps(state: BoardState, ops: readonly (Op | Planned)[], info: ActionInfo, context: OpContext): { readonly entries: readonly LoggedOp[]; readonly state: BoardState } {
+export function logOps(state: BoardState, ops: readonly (Op | Planned)[], info: ActionInfo, context: OpContext): Logged {
   const planned = ops.map((op) => ('op' in op ? op : { op, quiet: null }));
   let now = state;
   const entries: LoggedOp[] = [];
+  const refused: RefusedOp[] = [];
   for (const [n, { op, quiet: known }] of planned.entries()) {
     const before = now;
     const result = tryApply(before, op, context);
-    if (!result.ok) throw new KanbanError(result.reason === 'limit' ? 'limit' : 'invalid-op', { cause: result.reason });
+    if (!result.ok) {
+      refused.push({ n, why: result.reason });
+      continue;
+    }
     const undo = invert(before, op);
     // Comparing the boards is slow. Some ops have no way back, but do change something.
     if (!undo.length && reuseEqual(before, result.state) === before) continue;
@@ -94,7 +111,7 @@ export function logOps(state: BoardState, ops: readonly (Op | Planned)[], info: 
       cards: quiet ? [] : touchedCards(before, now, op).map((card) => [info.board, card, seq] as const),
     });
   }
-  return { entries, state: now };
+  return { entries, state: now, refused };
 }
 
 /** Whether there is something left in the action that can be taken back. */
@@ -102,6 +119,9 @@ export const canUndo = (action: readonly LoggedOp[]): boolean => action.some(({ 
 
 const TEXTS: Readonly<Record<string, readonly string[]>> = { 'card.set': ['title', 'desc'], 'check.set': ['text'], 'list.set': ['name'] };
 const PAUSE = 5 * 60_000;
+
+/** Whether it writes a text. If it is quiet, it is a save that was joined to the next one. */
+export const isText = (op: Op): boolean => TEXTS[op.t]?.some((field) => field in op) ?? false;
 
 /** Which text an action changes, if that is all it does. */
 export function textOf(action: readonly LoggedOp[]): string | null {
@@ -146,4 +166,17 @@ export function erase(entry: LoggedOp, purged: ReadonlySet<string>): LoggedOp {
   if (!to && !from && left.length === undo.length && cards.length === entry.cards.length) return entry;
   const { col, from: old, ...names } = entry.names;
   return { ...entry, undo: left, cards, names: { ...names, ...(col !== undefined && !to ? { col } : {}), ...(old !== undefined && !from ? { from: old } : {}) } };
+}
+
+/** The ops where a name is written that were about these people. */
+const isAboutPerson = (op: Op, people: ReadonlySet<string>): boolean =>
+  (op.t === 'card.assign' ? people.has(op.person) : (op.t === 'person.add' || op.t === 'person.set' || op.t === 'person.erase') && people.has(op.id));
+const withoutName = (op: Op, people: ReadonlySet<string>): Op =>
+  ((op.t === 'person.add' || op.t === 'person.set') && people.has(op.id) ? { ...op, name: ERASED } : op);
+
+/** What is left of an entry when the names of some people are erased. The same one if it does not have them. */
+export function eraseNames(entry: LoggedOp, people: ReadonlySet<string>): LoggedOp {
+  const { op, undo, names } = entry;
+  if (!op || !isAboutPerson(op, people)) return entry;
+  return { ...entry, op: withoutName(op, people), undo: undo.map((back) => withoutName(back, people)), names: names.person === undefined ? names : { ...names, person: ERASED } };
 }

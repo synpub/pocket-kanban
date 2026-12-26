@@ -31,7 +31,8 @@ async function step(tx: FullTx, saved: SavedState, kind: 'undo' | 'redo', { now 
   if (top === null) return { board, outcome: 'nothing', action: [] };
   const action = await readAction(tx, saved.id, top);
   const prev = action[0]?.prev ?? null;
-  const planned = takeBack(saved.state, action, { author: null, at: now, msg: null });
+  const planned = takeBack(saved.state, action, { author: null, at: now });
+  if (planned === 'limit') throw new KanbanError('limit');
   const lost = planned && (await Promise.all(planned.map(async ({ op }) => op.t === 'file.add' && !await hasContent(tx, op.sha)))).includes(true);
   if (planned && !lost) {
     const after = await append(tx, saved, planned, { now, kind }, prev);

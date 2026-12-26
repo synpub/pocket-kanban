@@ -18,10 +18,11 @@ const flag = v.boolean();
 export const FIELDS = {
   id: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{12}$/)),
   board: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{16}$/)),
-  person: v.pipe(v.string(), v.regex(/^(?:[A-Za-z0-9]{12}|tg:[1-9]\d{0,15})$/)),
+  person: v.pipe(v.string(), v.regex(/^(?:u:)?[A-Za-z0-9]{12}$/)),
   name: text(LIMITS.name),
   title: text(LIMITS.title),
   desc: v.pipe(v.string(), v.maxLength(LIMITS.description), wellFormed),
+  about: v.pipe(v.string(), v.maxLength(LIMITS.boardDescription), wellFormed),
   due: v.nullable(v.pipe(v.string(), v.check(isCalendarDay, 'not a day'))),
   pos: v.pipe(v.string(), v.check(isPosition, 'not a position')),
   color: v.picklist(COLORS),
@@ -35,20 +36,13 @@ export const FIELDS = {
 } as const;
 const { id, person, name, title, desc, due, pos, color, itemText, comment } = FIELDS;
 const mentions = v.pipe(v.array(person), v.maxLength(LIMITS.mentions));
-const notify = v.strictObject({
-  assigned: v.exactOptional(flag),
-  mentioned: v.exactOptional(flag),
-  completed: v.exactOptional(flag),
-  created: v.exactOptional(flag),
-  commented: v.exactOptional(flag),
-});
 
 const op = <T extends string, E extends v.ObjectEntries>(type: T, entries: E) =>
   v.strictObject({ t: v.literal(type), ...entries });
 const may = v.exactOptional;
 
 const OPS = [
-  op('board.set', { name: may(name), color: may(v.nullable(color)), notify: may(notify) }),
+  op('board.set', { name: may(name), color: may(v.nullable(color)), description: may(FIELDS.about) }),
   op('col.add', { id, name, pos, done: may(flag) }),
   op('col.set', { id, name: may(name), pos: may(pos), done: may(flag) }),
   op('col.archive', { id }),
@@ -69,6 +63,7 @@ const OPS = [
   op('person.set', { id: person, name }),
   op('person.merge', { from: person, to: person }),
   op('person.remove', { id: person }),
+  op('person.erase', { id: person }),
   op('list.add', { card: id, id, name, pos }),
   op('list.set', { card: id, id, name: may(name), pos: may(pos) }),
   op('list.remove', { card: id, id }),
@@ -90,6 +85,9 @@ export type OpType = Op['t'];
 export type OpOf<T extends OpType> = Extract<Op, { t: T }>;
 
 export const OP_TYPES: readonly OpType[] = OPS.map((schema) => schema.entries.t.literal);
+
+/** Whether this is somebody with an account on a server, and not a name typed in by hand. */
+export const isUser = (id: string): boolean => id.startsWith('u:');
 
 /** Ops may come from files and from other people: null if this is not a well-formed one. */
 export function parseOp(input: unknown): Op | null {

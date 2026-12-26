@@ -10,9 +10,7 @@ function setColumn(state: BoardState, id: string, change: Partial<Column>): Outc
 export const boardHandlers: Handlers<
   'board.set' | 'col.add' | 'col.set' | 'col.archive' | 'col.restore' | 'col.purge'
 > = {
-  'board.set': (state, { name, color, notify }) => ({
-    ...state, name: name ?? state.name, color: color === undefined ? state.color : color, notify: { ...state.notify, ...notify },
-  }),
+  'board.set': (state, { t: _, ...change }) => ({ ...state, ...change }),
   'col.add': (state, { id, name, pos, done = false }) => {
     if (state.cols[id] || state.purged.includes(id)) return 'duplicate';
     if (size(state.cols) >= LIMITS.columns) return 'limit';
@@ -25,7 +23,8 @@ export const boardHandlers: Handlers<
     const col = state.cols[id];
     if (!col) return 'missing';
     if (!col.archived) return 'not-archived';
-    const cards = Object.values(state.cards).filter((card) => card.col === id).map((card) => card.id);
+    // Always in the same order, wherever the board was read from: the order of an object is not part of the state.
+    const cards = Object.values(state.cards).filter((card) => card.col === id).map((card) => card.id).sort();
     const gone = new Set(cards);
     return {
       ...state,

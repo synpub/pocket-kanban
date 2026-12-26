@@ -8,11 +8,15 @@
   "send_metrics": false,
   "durable_objects": { "bindings": [
     { "name": "ORG", "class_name": "Org" },
+    { "name": "BOARD", "class_name": "Board" },
+    { "name": "FILES", "class_name": "Files" },
     { "name": "HASH", "class_name": "Hash" }
   ] },
   // These classes hold the data: once published, they must never be renamed or deleted (F2-214).
   "exports": {
     "Org": { "type": "durable-object", "storage": "sqlite" },
+    "Board": { "type": "durable-object", "storage": "sqlite" },
+    "Files": { "type": "durable-object", "storage": "sqlite" },
     "Hash": { "type": "durable-object", "storage": "sqlite" }
   }
 }

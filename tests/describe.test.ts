@@ -3,13 +3,15 @@ import { describe as tell } from '../src/history/describe';
 import { erase, logOps } from '../src/history/entry';
 import { withHistory } from '../src/storage/upgrade';
 import { OP_TYPES, type Op } from '../src/model/schema';
-import { BOARD, ctx, id, run, sample, SHA } from './helpers';
+import { BOARD, ctx, id, run, sample, SHA, USER } from './helpers';
 
 const CARD = id('card');
 const start = run(sample(), [{ t: 'card.add', id: id('second'), col: id('todo'), pos: 'a1', title: 'Second' }]);
-const logged = (ops: readonly Op[], before = start) => logOps(before, ops, { board: BOARD, seq: 0, batch: 'b', kind: 'do', prev: null }, ctx());
+const logged = (ops: readonly Op[], before = start, context = ctx()) => logOps(before, ops, { board: BOARD, seq: 0, batch: 'b', kind: 'do', prev: null }, context);
 const words = (op: Op, before: readonly Op[] = []) => {
-  const { entries, state } = logged([op], run(start, before));
+  // Only a server erases a name.
+  const context = ctx({ shared: op.t === 'person.erase' });
+  const { entries, state } = logged([op], run(start, before, context), context);
   return [tell(entries[0]!, state).text, tell(entries[0]!, state, true).text];
 };
 const told = new Set<string>();
@@ -51,7 +53,8 @@ describe('the words of the history', () => {
     [{ t: 'file.add', card: CARD, id: id('new'), name: 'a.txt', mime: 'text/plain', size: 1, sha: SHA }, 'Added the file “a.txt” in “Fix login”', 'Added the file “a.txt”'],
     [{ t: 'file.remove', card: CARD, id: id('shot') }, 'Removed the file “shot.png” in “Fix login”', 'Removed the file “shot.png”'],
     [{ t: 'board.set', name: 'Home' }, 'Renamed the board “Work” to “Home”'],
-    [{ t: 'board.set', notify: { created: true } }, 'Changed what the board notifies'],
+    [{ t: 'board.set', description: 'What it is for' }, 'Changed the description of the board'],
+    [{ t: 'person.erase', id: USER }, 'Erased the name of somebody who left', undefined, [{ t: 'person.add', id: USER, name: 'Eva' }]],
     [{ t: 'board.set', color: 'red' }, 'Changed the color of the board'],
     [{ t: 'board.set', color: null }, 'Removed the color of the board', undefined, [{ t: 'board.set', color: 'red' }]],
     [{ t: 'col.add', id: id('new'), name: 'New', pos: 'a5' }, 'Added the column “New”'],

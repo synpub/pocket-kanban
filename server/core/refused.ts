@@ -18,9 +18,12 @@ const STATUS = {
   'admin-has-all': 409,
   'name-does-not-match': 409,
   limit: 409,
+  'files-full': 409,
   'too-large': 413,
+  'wrong-content': 422,
   'not-json': 415,
   'too-many-attempts': 429,
+  unavailable: 503,
 } as const;
 
 export type RefusedCode = keyof typeof STATUS;

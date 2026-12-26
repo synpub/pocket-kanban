@@ -1,5 +1,7 @@
 import { newBoardId } from '../../src/model/ids';
+import type { BoardCopy } from './board/ports';
 import type { Color } from '../../src/model/types';
+import { changedFor } from './changed';
 import type { Input, Rights } from './input';
 import { SERVER_LIMITS } from './limits';
 import type { Db } from './ports';
@@ -36,19 +38,23 @@ export function boardFor(db: Db, user: User, board: string): BoardInfo {
 export function createBoard(db: Db, admin: User, { name, description, color }: Input<'board'>, now: number): BoardInfo {
   if (db.all<{ n: number }>('SELECT count(*) AS n FROM boards')[0]!.n >= SERVER_LIMITS.boards) throw new Refused('limit');
   const id = newBoardId();
-  db.all('INSERT INTO boards (id, name, description, color, created_at) VALUES (?, ?, ?, ?, ?)', id, name, description, color, now);
+  db.all('INSERT INTO boards (id, name, description, color, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)', id, name, description, color, now, admin.id);
   return boardFor(db, admin, id);
 }
 
-export function changeBoard(db: Db, admin: User, id: string, change: Input<'boardChange'>): BoardInfo {
-  const board = { ...boardFor(db, admin, id), ...change };
-  db.all('UPDATE boards SET name = ?, description = ?, color = ? WHERE id = ?', board.name, board.description, board.color, id);
-  return board;
+/** Copies here how a board is called: never something older over something newer. */
+export function copyBoard(db: Db, id: string, { name, description, color, seq }: BoardCopy): void {
+  db.all('UPDATE boards SET name = ?, description = ?, color = ?, copied = ? WHERE id = ? AND copied < ?', name, description, color, seq, id, seq);
 }
 
 export function deleteBoard(db: Db, admin: User, id: string, typedName: string): void {
   if (boardFor(db, admin, id).name !== typedName) throw new Refused('name-does-not-match');
-  db.all('DELETE FROM boards WHERE id = ?', id);
+  db.transaction(() => {
+    db.all('DELETE FROM boards WHERE id = ?', id);
+    db.all('INSERT INTO deleted_boards (id) VALUES (?)', id);
+    db.all('DELETE FROM connections WHERE board = ?', id);
+    db.all('DELETE FROM ended WHERE board = ?', id);
+  });
 }
 
 /** Null takes the board away. */
@@ -56,6 +62,9 @@ export function giveBoard(db: Db, admin: User, board: string, userId: string, ri
   boardFor(db, admin, board);
   const user = mustFindUser(db, userId);
   if (user.role === 'admin') throw new Refused('admin-has-all');
-  if (rights) db.all('INSERT OR REPLACE INTO access (user, board, rights) VALUES (?, ?, ?)', userId, board, rights);
-  else db.all('DELETE FROM access WHERE user = ? AND board = ?', userId, board);
+  db.transaction(() => {
+    if (rights) db.all('INSERT OR REPLACE INTO access (user, board, rights) VALUES (?, ?, ?)', userId, board, rights);
+    else db.all('DELETE FROM access WHERE user = ? AND board = ?', userId, board);
+    changedFor(db, board);
+  });
 }

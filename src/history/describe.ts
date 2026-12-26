@@ -92,7 +92,8 @@ function describeBoard({ op, names: { col, label, person }, old }: Told): Line {
   const { did } = t;
   switch (op.t) {
     case 'board.set': {
-      if (op.name === undefined) return { text: op.color === undefined ? did.boardNotify : op.color === null ? did.boardNoColor : did.boardColor };
+      if (op.name === undefined && op.color !== undefined) return { text: op.color === null ? did.boardNoColor : did.boardColor };
+      if (op.name === undefined) return { text: did.boardDescription, ...versions(old.description, op.description ?? '') };
       return { text: old.name === undefined ? did.boardName(short(op.name)) : did.boardRename(short(String(old.name)), short(op.name)) };
     }
     case 'col.add': return { text: did.colAdd(short(op.name)) };
@@ -110,6 +111,7 @@ function describeBoard({ op, names: { col, label, person }, old }: Told): Line {
     case 'person.set': return { text: did.personRename(op.name, person) };
     case 'person.merge': return { text: did.personMerge(person) };
     case 'person.remove': return { text: did.personRemove(person) };
+    case 'person.erase': return { text: did.personErase };
     default: return { text: did.other };
   }
 }

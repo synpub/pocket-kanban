@@ -17,6 +17,9 @@ export interface Call<Params extends string = string, Body = unknown> {
   readonly origin: string;
   readonly client: Client;
   readonly browser: string;
+  readonly query: Readonly<Record<string, string>>;
+  /** How long the content is, according to who sends it. */
+  readonly length: number | null;
   readonly params: Readonly<Record<Params, string>>;
   readonly body: Body;
   /** The secret in the cookie, whether it is still good or not. */

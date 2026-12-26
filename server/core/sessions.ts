@@ -39,6 +39,8 @@ export function useSession(db: Db, secret: string, now: number): OpenSession | n
   return { id: session.id, user: session.user, renewed };
 }
 
+export const isOpen = (db: Db, id: string): boolean => db.all('SELECT 1 FROM sessions WHERE id = ?', id).length > 0;
+
 export const sessionsOf = (db: Db, user: string, current: string, now: number): readonly SessionInfo[] =>
   db.all<Omit<SessionInfo, 'current'>>(
     'SELECT id, browser, created_at AS createdAt, used_at AS usedAt FROM sessions WHERE user = ? AND used_at > ? ORDER BY used_at DESC', user, now - LASTS.session,

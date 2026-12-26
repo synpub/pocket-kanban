@@ -1,5 +1,6 @@
 import { newId } from '../../src/model/ids';
 import { boardFor } from './boards';
+import { changedFor } from './changed';
 import type { Input, Role } from './input';
 import { LASTS, SERVER_LIMITS } from './limits';
 import { orgInfo, type OrgInfo } from './org';
@@ -105,7 +106,10 @@ export async function acceptInvitation({ db, hasher, now }: Services, { secret, 
   return db.transaction(() => {
     const { id, role } = findInvitation(db, secret, now());
     const user = createUser(db, { ...person, password: hash, role }, now());
-    for (const { id: board, rights } of boardsIn(db, id)) db.all('INSERT INTO access (user, board, rights) VALUES (?, ?, ?)', user.id, board, rights);
+    for (const { id: board, rights } of boardsIn(db, id)) {
+      db.all('INSERT INTO access (user, board, rights) VALUES (?, ?, ?)', user.id, board, rights);
+      changedFor(db, board);
+    }
     db.all('DELETE FROM invitations WHERE id = ?', id);
     return user;
   });

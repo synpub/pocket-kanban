@@ -7,8 +7,11 @@ import { tryApply, type Rejection } from '../src/reducer';
 export const id = (name: string): string => name.padEnd(12, '0');
 export const BOARD = 'board00000000000';
 export const SHA = 'a'.repeat(64);
+/** Two people with an account on a server. */
+export const USER = 'u:user00000001';
+export const USER2 = 'u:user00000002';
 
-export const ctx = (over: Partial<OpContext> = {}): OpContext => ({ author: null, at: 1000, msg: null, ...over });
+export const ctx = (over: Partial<OpContext> = {}): OpContext => ({ author: null, at: 1000, ...over });
 
 export function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {

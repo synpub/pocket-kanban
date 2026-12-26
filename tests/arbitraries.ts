@@ -1,14 +1,14 @@
 import * as fc from 'fast-check';
 import type { Op } from '../src/model/schema';
 import type { OpContext } from '../src/model/types';
-import { id, SHA } from './helpers';
+import { id, SHA, USER, USER2 } from './helpers';
 
 // Few IDs, so that ops often meet: same card, purged column, merged person.
 const pick = (...names: string[]) => fc.constantFrom(...names.map(id));
 const col = pick('col1', 'col2');
 const card = pick('card1', 'card2');
 const label = pick('label1', 'label2');
-const person = fc.oneof(pick('anna', 'luca'), fc.constantFrom('tg:1'));
+const person = fc.oneof(pick('anna', 'luca'), fc.constant(USER));
 const item = pick('item1', 'item2');
 const list = pick('list1', 'list2');
 const pos = fc.constantFrom('a0', 'a1', 'a2', 'Zz');
@@ -18,7 +18,7 @@ const opt = { requiredKeys: ['t', 'id'] as never };
 const t = <T extends string>(type: T) => fc.constant(type);
 
 export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
-  'board.set': fc.record({ t: t('board.set'), name: text, color: fc.constantFrom(null, 'red', 'blue') }, { requiredKeys: ['t'] }),
+  'board.set': fc.record({ t: t('board.set'), name: text, color: fc.constantFrom(null, 'red', 'blue'), description: text }, { requiredKeys: ['t'] }),
   'col.add': fc.record({ t: t('col.add'), id: col, name: text, pos }),
   'col.set': fc.record({ t: t('col.set'), id: col, name: text, pos, done: on }, opt),
   'col.archive': fc.record({ t: t('col.archive'), id: col }),
@@ -38,6 +38,7 @@ export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
   'person.add': fc.record({ t: t('person.add'), id: person, name: text }),
   'person.set': fc.record({ t: t('person.set'), id: person, name: text }),
   'person.merge': fc.record({ t: t('person.merge'), from: person, to: person }),
+  'person.erase': fc.record({ t: t('person.erase'), id: person }),
   'person.remove': fc.record({ t: t('person.remove'), id: person }),
   'list.add': fc.record({ t: t('list.add'), card, id: list, name: text, pos }),
   'list.set': fc.record({ t: t('list.set'), card, id: list, name: text }),
@@ -54,7 +55,7 @@ export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
 };
 
 export const context: fc.Arbitrary<OpContext> = fc.record({
-  author: fc.constantFrom(null, 'tg:1', 'tg:2'), at: fc.nat(1_000_000), msg: fc.option(fc.nat(1000)),
+  author: fc.constantFrom(null, USER, USER2), at: fc.nat(1_000_000), shared: fc.boolean(),
 });
 export const anyOp = fc.oneof(...Object.values(byType));
 export const step = fc.tuple(anyOp, context);
@@ -70,5 +71,5 @@ export const START: readonly Step[] = [
   { t: 'check.add', card: id('card1'), list: id('list1'), id: id('item1'), text: 'one', pos: 'a0' },
   { t: 'comment.add', card: id('card1'), id: id('item1'), text: 'one', mentions: [id('anna')] },
   { t: 'file.add', card: id('card1'), id: id('item1'), name: 'one', mime: 'text/plain', size: 1, sha: SHA },
-].map((op) => [op, { author: null, at: 0, msg: null }]);
+].map((op) => [op, { author: null, at: 0 }]);
 export const history = fc.array(step, { maxLength: 120, size: 'max' }).map((steps): readonly Step[] => [...START, ...steps]);

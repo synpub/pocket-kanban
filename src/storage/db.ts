@@ -2,7 +2,8 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { KanbanError } from '../errors';
 import type { LoggedOp } from '../history/entry';
 import type { BoardState } from '../model/types';
-import { keepDeletedComments, nameChecklist, splitChecklist, withColor, withHistory } from './upgrade';
+import type { Lost, Queued, SharedCopy } from '../sync/copies';
+import { keepDeletedComments, nameChecklist, opsReadyToShare, readyToShare, splitChecklist, withColor, withHistory } from './upgrade';
 
 export interface BoardInfo {
   readonly id: string;
@@ -29,6 +30,12 @@ export interface Schema extends DBSchema {
   ops: { key: [string, number]; value: LoggedOp; indexes: { card: [string, string, number]; sha: string } };
   /** By SHA-256, so the same file in more cards or boards is saved once. */
   blobs: { key: string; value: Blob };
+  /** What is known here of the shared boards. Each person has their own copy. */
+  shared: { key: [string, string, string]; value: SharedCopy };
+  /** What has been done on them, and has not been confirmed by their server. */
+  outbox: { key: number; value: Queued; indexes: { board: [string, string, string] } };
+  /** What their server has refused, or has never received, until the person says that it can go (F2-263). */
+  lost: { key: number; value: Lost; indexes: { board: [string, string, string] } };
 }
 
 type Migration = (database: IDBPDatabase<Schema>, tx: IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>) => void | Promise<void>;
@@ -60,6 +67,15 @@ export const MIGRATIONS: readonly Migration[] = [
   async (_, tx) => {
     const states = tx.objectStore('states');
     for (const saved of await states.getAll()) await states.put(withColor(saved));
+  },
+  async (database, tx) => {
+    database.createObjectStore('shared', { keyPath: ['server', 'user', 'board'] });
+    for (const name of ['outbox', 'lost'] as const) {
+      database.createObjectStore(name, { keyPath: 'n', autoIncrement: true }).createIndex('board', ['server', 'user', 'board']);
+    }
+    const states = tx.objectStore('states');
+    for (const saved of await states.getAll()) await states.put({ ...saved, state: readyToShare(saved.state) });
+    for (let cursor = await tx.objectStore('ops').openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(opsReadyToShare(cursor.value));
   },
 ];
 
@@ -106,7 +122,7 @@ export function db(): Promise<IDBPDatabase<Schema>> {
 type StoreName = StoreNames<Schema>;
 type WriteTx<S extends StoreName> = IDBPTransaction<Schema, S[], 'readwrite'>;
 
-export const ALL_STORES: StoreName[] = ['boards', 'states', 'ops', 'blobs'];
+export const ALL_STORES: StoreName[] = ['boards', 'states', 'ops', 'blobs', 'outbox', 'lost'];
 export type FullTx = WriteTx<StoreName>;
 
 function storageError(error: unknown): KanbanError {

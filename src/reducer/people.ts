@@ -1,12 +1,19 @@
 import { LIMITS } from '../model/limits';
-import type { BoardState, Card, Comment } from '../model/types';
-import { mapCards, size, without, type Handlers } from './common';
+import { isUser } from '../model/schema';
+import type { BoardState, Card, Comment, OpContext } from '../model/types';
+import { mapCards, without, size, type Handlers } from './common';
+
+/** Written in place of a name that was erased, until each interface says it in its own language. */
+export const ERASED = '—';
 
 /**
  * Cards may be assigned to a person by someone who has not seen that they were merged. Renaming or
  * removing the old person, instead, must not reach the one they were merged into.
  */
 export const currentPerson = (state: BoardState, id: string): string => state.merged[id] ?? id;
+
+/** Only the server can touch those who have an account: nobody can take the place of somebody else. */
+const mayTouch = (id: string, { author, shared }: OpContext): boolean => !isUser(id) || (shared === true && author === null);
 
 /** Replaces a person in a card, or removes them if `to` is null. */
 function replacePerson(card: Card, from: string, to: string | null): Card {
@@ -20,7 +27,7 @@ function replacePerson(card: Card, from: string, to: string | null): Card {
 }
 
 export const peopleHandlers: Handlers<
-  'label.add' | 'label.set' | 'label.remove' | 'person.add' | 'person.set' | 'person.merge' | 'person.remove'
+  'label.add' | 'label.set' | 'label.remove' | 'person.add' | 'person.set' | 'person.merge' | 'person.remove' | 'person.erase'
 > = {
   'label.add': (state, { id, name, color }) => {
     if (state.labels[id]) return 'duplicate';
@@ -38,18 +45,20 @@ export const peopleHandlers: Handlers<
     return { ...state, labels: without(state.labels, (label) => label === id), cards };
   },
 
-  'person.add': (state, { id, name }) => {
+  'person.add': (state, { id, name }, context) => {
+    if (!mayTouch(id, context)) return 'not-allowed';
     if (state.people[id] || state.merged[id]) return 'duplicate';
-    if (size(state.people) >= LIMITS.people) return 'limit';
+    if (!isUser(id) && Object.keys(state.people).filter((other) => !isUser(other)).length >= LIMITS.people) return 'limit';
     return { ...state, people: { ...state.people, [id]: { id, name } } };
   },
-  'person.set': (state, { id, name }) => {
+  'person.set': (state, { id, name }, context) => {
+    if (!mayTouch(id, context)) return 'not-allowed';
     const person = state.people[id];
     return person ? { ...state, people: { ...state.people, [id]: { ...person, name } } } : 'missing';
   },
   'person.merge': (state, { from, to }) => {
     const target = currentPerson(state, to);
-    if (from === target || from.startsWith('tg:')) return 'not-allowed';
+    if (from === target || isUser(from)) return 'not-allowed';
     if (!state.people[from] || !state.people[target]) return 'missing';
     const merged = Object.fromEntries(Object.entries(state.merged).map(([old, now]) => [old, now === from ? target : now]));
     return {
@@ -60,11 +69,16 @@ export const peopleHandlers: Handlers<
     };
   },
   'person.remove': (state, { id }) => {
+    if (isUser(id)) return 'not-allowed';
     if (!state.people[id]) return 'missing';
     return {
       ...state,
       people: without(state.people, (other) => other === id),
       cards: mapCards(state, (card) => replacePerson(card, id, null)),
     };
+  },
+  'person.erase': (state, { id }, context) => {
+    if (!isUser(id) || !mayTouch(id, context)) return 'not-allowed';
+    return state.people[id] ? { ...state, people: { ...state.people, [id]: { id, name: ERASED, erased: true } } } : 'missing';
   },
 };

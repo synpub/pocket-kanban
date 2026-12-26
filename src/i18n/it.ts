@@ -486,7 +486,7 @@ export const it: Words = {
     cardDesc: (how, card) => `${{ wrote: 'Scritta', changed: 'Modificata', removed: 'Rimossa' }[how]} la descrizione di ${or(card, 'una card')}`,
     cardDue: (day, card) => (day === null ? `Rimossa la scadenza di ${or(card, 'una card')}` : `Impostata la scadenza di ${or(card, 'una card')}: ${day}`),
 
-    boardNotify: 'Cambiato ciò che la bacheca notifica',
+    boardDescription: 'Descrizione della bacheca modificata',
     boardColor: 'Cambiato il colore della bacheca',
     boardNoColor: 'Rimosso il colore della bacheca',
     boardName: (name) => `Dato alla bacheca il nome ${q(name)}`,
@@ -506,6 +506,7 @@ export const it: Words = {
     personRename: (name, person) => (person === undefined ? `Nuovo nome di una persona: ${name}` : `${person} ora si chiama ${name}`),
     personMerge: (person = 'qualcuno') => `Unione di ${person} con un’altra persona`,
     personRemove: (person = 'qualcuno') => `Persona rimossa: ${person}`,
+    personErase: 'Cancellato il nome di una persona che non c’è più',
     other: 'Cambiato qualcosa',
     purged: 'Qualcosa eliminato per sempre',
   },

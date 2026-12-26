@@ -80,7 +80,7 @@ export const detailHandlers: Handlers<
     };
   }),
 
-  'file.add': (state, { t: _, card, ...file }, { msg }) =>
-    updateList(state, card, 'files', (items) => addItem(items, { ...file, msg }, LIMITS.files)),
+  'file.add': (state, { t: _, card, ...file }) =>
+    updateList(state, card, 'files', (items) => addItem(items, file, LIMITS.files)),
   'file.remove': (state, { card, id }) => updateList(state, card, 'files', (items) => removeItem(items, id)),
 };

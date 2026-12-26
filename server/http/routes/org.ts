@@ -1,4 +1,4 @@
-import { boardFor, boardsOf, changeBoard, createBoard, deleteBoard, giveBoard } from '../../core/boards';
+import { boardFor, boardsOf, createBoard, deleteBoard, giveBoard } from '../../core/boards';
 import { BODIES } from '../../core/input';
 import { changeOrg, orgInfo } from '../../core/org';
 import { changeRole, listMembers, removeUser } from '../../core/users';
@@ -19,7 +19,6 @@ export const ORG: readonly Route[] = [
   route('GET /api/boards', 'user', null, ({ services: { db }, user }) => boardsOf(db, user)),
   route('GET /api/boards/:board', 'user', null, ({ services: { db }, user, params }) => boardFor(db, user, params.board)),
   route('POST /api/boards', 'admin', BODIES.board, ({ services: { db, now }, user, body }) => createBoard(db, user, body, now())),
-  route('PATCH /api/boards/:board', 'admin', BODIES.boardChange, ({ services: { db }, user, params, body }) => changeBoard(db, user, params.board, body)),
   route('DELETE /api/boards/:board', 'admin', BODIES.typedName, ({ services: { db }, user, params, body }) => deleteBoard(db, user, params.board, body.name)),
   route('PUT /api/boards/:board/people/:user', 'admin', BODIES.rights, ({ services: { db }, user, params, body }) =>
     giveBoard(db, user, params.board, params.user, body.rights)),

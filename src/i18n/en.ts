@@ -508,7 +508,7 @@ export const en = {
     cardDue: (day: string | null, card?: string): string =>
       (day === null ? `Removed the due date of ${or(card, 'a card')}` : `Set the due date of ${or(card, 'a card')} to ${day}`),
 
-    boardNotify: 'Changed what the board notifies',
+    boardDescription: 'Changed the description of the board',
     boardColor: 'Changed the color of the board',
     boardNoColor: 'Removed the color of the board',
     boardName: (name: string): string => `Named the board ${q(name)}`,
@@ -528,6 +528,7 @@ export const en = {
     personRename: (name: string, person = 'somebody'): string => `Renamed ${person} to ${name}`,
     personMerge: (person = 'somebody'): string => `Merged ${person} into another person`,
     personRemove: (person = 'somebody'): string => `Removed ${person} from the people`,
+    personErase: 'Erased the name of somebody who left',
     other: 'Changed something',
     purged: 'Something deleted forever',
   },

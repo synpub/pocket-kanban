@@ -2,14 +2,6 @@ import type { COLORS } from './limits';
 
 export type Color = (typeof COLORS)[number];
 
-export interface Notify {
-  readonly assigned: boolean;
-  readonly mentioned: boolean;
-  readonly completed: boolean;
-  readonly created: boolean;
-  readonly commented: boolean;
-}
-
 export interface Column {
   readonly id: string;
   readonly name: string;
@@ -28,6 +20,8 @@ export interface Label {
 export interface Person {
   readonly id: string;
   readonly name: string;
+  /** Their name was erased. */
+  readonly erased?: true;
 }
 
 export interface Checklist {
@@ -49,7 +43,7 @@ export interface Comment {
   readonly id: string;
   readonly text: string;
   readonly mentions: readonly string[];
-  /** Null is the user of a local board. */
+  /** Null is the user of a local board, or the server on a shared one. */
   readonly author: string | null;
   readonly at: number;
   readonly editedAt: number | null;
@@ -61,8 +55,6 @@ export interface FileRef {
   readonly mime: string;
   readonly size: number;
   readonly sha: string;
-  /** The Telegram message that carries the file; null on local boards. */
-  readonly msg: number | null;
 }
 
 export interface Card {
@@ -90,9 +82,9 @@ export interface Card {
 export interface BoardState {
   readonly id: string;
   readonly name: string;
+  readonly description: string;
   /** Null is the one in the settings of each user. */
   readonly color: Color | null;
-  readonly notify: Notify;
   readonly cols: Readonly<Record<string, Column>>;
   readonly cards: Readonly<Record<string, Card>>;
   readonly labels: Readonly<Record<string, Label>>;
@@ -107,5 +99,6 @@ export interface BoardState {
 export interface OpContext {
   readonly author: string | null;
   readonly at: number;
-  readonly msg: number | null;
+  /** On a shared board some rules are different, and whoever has no name is the server itself. */
+  readonly shared?: boolean;
 }

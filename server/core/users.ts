@@ -1,4 +1,5 @@
 import { newId } from '../../src/model/ids';
+import { changedForAll, changedForPerson } from './changed';
 import type { Input, Rights, Role } from './input';
 import { SERVER_LIMITS } from './limits';
 import type { Db } from './ports';
@@ -64,12 +65,19 @@ export function createUser(db: Db, { firstName, lastName, nickname, password, ro
     'INSERT INTO users (id, first_name, last_name, nickname, password, role, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
     id, firstName, lastName, nickname, password, role, now,
   );
+  // On the boards, admins are there from the beginning. The others arrive with the rights they are given.
+  if (role === 'admin') changedForAll(db);
   return { id, firstName, lastName, nickname, role };
 }
 
 export function changeProfile(db: Db, id: string, change: Input<'profile'>): User {
-  const user = { ...mustFindUser(db, id), ...change };
-  db.all('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?', user.firstName, user.lastName, id);
+  const before = mustFindUser(db, id);
+  const user = { ...before, ...change };
+  if (user.firstName === before.firstName && user.lastName === before.lastName) return before;
+  db.transaction(() => {
+    db.all('UPDATE users SET first_name = ?, last_name = ? WHERE id = ?', user.firstName, user.lastName, id);
+    changedForPerson(db, user);
+  });
   return user;
 }
 
@@ -110,6 +118,7 @@ export function changeRole(db: Db, id: string, role: Role): void {
     withdrawLinks(db, id);
     db.all('DELETE FROM access WHERE user = ?', id);
     db.all('UPDATE users SET role = ? WHERE id = ?', role, id);
+    changedForAll(db);
   });
 }
 
@@ -134,6 +143,7 @@ export function removeUser(db: Db, id: string, erase: boolean, now: number): voi
       db.all("UPDATE users SET nickname = NULL, password = NULL, role = 'user', removed_at = ? WHERE id = ?", now, id);
     }
     if (erase) eraseName(db, id);
+    changedForAll(db);
   });
 }
 

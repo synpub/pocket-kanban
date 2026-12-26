@@ -1,5 +1,7 @@
 import { KanbanError } from '../errors';
 import { LIMITS } from '../model/limits';
+import { filesOf } from '../model/select';
+import { contentsOf } from '../sync/copies';
 import { ALL_STORES, db, write, type FullTx } from './db';
 
 export interface PreparedFile {
@@ -38,8 +40,10 @@ async function isRecent(tx: FullTx, sha: string, now: number): Promise<boolean> 
 
 export async function sweepBlobs(tx: FullTx, now = Date.now()): Promise<void> {
   const blobs = tx.objectStore('blobs');
-  const [saved, shas] = await Promise.all([tx.objectStore('states').getAll(), blobs.getAllKeys()]);
-  const used = new Set(saved.flatMap(({ state }) => Object.values(state.cards).flatMap((card) => card.files.map((file) => file.sha))));
+  const [saved, shas, outbox, lost] = await Promise.all([tx.objectStore('states').getAll(), blobs.getAllKeys(), tx.objectStore('outbox').getAll(), tx.objectStore('lost').getAll()]);
+  // On a shared board a file is only here until its server has it, or the person has saved it elsewhere (F2-278).
+  const waiting = [...outbox, ...lost].flatMap(({ batch }) => contentsOf(batch));
+  const used = new Set([...saved.flatMap(({ state }) => [...filesOf(state)]), ...waiting]);
   await Promise.all(shas.filter((sha) => !used.has(sha)).map(async (sha) => { if (!await isRecent(tx, sha, now)) await blobs.delete(sha); }));
 }
 

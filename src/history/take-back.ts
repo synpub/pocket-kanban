@@ -1,5 +1,4 @@
 import { reuseEqual } from '../board/reuse';
-import { KanbanError } from '../errors';
 import type { Op } from '../model/schema';
 import type { BoardState, OpContext } from '../model/types';
 import { tryApply } from '../reducer';
@@ -33,9 +32,9 @@ function harmless(now: BoardState, op: Op): boolean {
 
 /**
  * The ops that take back an action, given the board as it is now. Null if something it did has
- * been changed since: that change must not be lost.
+ * been changed since: that change must not be lost. Not even if there is no room any more.
  */
-export function takeBack(state: BoardState, action: readonly LoggedOp[], context: OpContext): readonly Planned[] | null {
+export function takeBack(state: BoardState, action: readonly LoggedOp[], context: OpContext): readonly Planned[] | 'limit' | null {
   let now = state;
   const planned: Planned[] = [];
   for (const { op, undo, quiet } of action.toReversed()) {
@@ -44,8 +43,7 @@ export function takeBack(state: BoardState, action: readonly LoggedOp[], context
     for (const [n, back] of undo.entries()) {
       if (!harmless(now, back)) return null;
       const result = tryApply(now, back, context);
-      if (!result.ok && result.reason === 'limit') throw new KanbanError('limit');
-      if (!result.ok) return null;
+      if (!result.ok) return result.reason === 'limit' ? 'limit' : null;
       now = result.state;
       // The items of a checklist come back with it.
       planned.push({ op: back, quiet: quiet || (n > 0 && back.t.startsWith('check.')) });

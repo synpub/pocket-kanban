@@ -488,7 +488,7 @@ export const de: Words = {
     cardDesc: (how, card) => `Beschreibung von ${or(card, 'einer Karte')} ${{ wrote: 'geschrieben', changed: 'geändert', removed: 'entfernt' }[how]}`,
     cardDue: (day, card) => (day === null ? `Fälligkeit von ${or(card, 'einer Karte')} entfernt` : `Fälligkeit von ${or(card, 'einer Karte')} festgelegt: ${day}`),
 
-    boardNotify: 'Benachrichtigungen des Boards geändert',
+    boardDescription: 'Beschreibung des Boards geändert',
     boardColor: 'Farbe des Boards geändert',
     boardNoColor: 'Farbe des Boards entfernt',
     boardName: (name) => `Board ${q(name)} genannt`,
@@ -508,6 +508,7 @@ export const de: Words = {
     personRename: (name, person) => (person === undefined ? `Neuer Name einer Person: ${name}` : `${person} in ${name} umbenannt`),
     personMerge: (person = 'Jemand') => `${person} mit einer anderen Person zusammengeführt`,
     personRemove: (person = 'jemand') => `Person entfernt: ${person}`,
+    personErase: 'Name einer ehemaligen Person gelöscht',
     other: 'Etwas geändert',
     purged: 'Etwas endgültig Gelöschtes',
   },

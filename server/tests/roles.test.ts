@@ -6,6 +6,7 @@ type Who = 'nobody' | 'other' | 'reader' | 'writer' | 'admin' | 'operator';
 const EVERYONE: readonly Who[] = ['nobody', 'other', 'reader', 'writer', 'admin', 'operator'];
 const SIGNED_IN: readonly Who[] = ['other', 'reader', 'writer', 'admin'];
 const ON_ALPHA: readonly Who[] = ['reader', 'writer', 'admin'];
+const WRITERS: readonly Who[] = ['writer', 'admin'];
 const ADMIN: readonly Who[] = ['admin'];
 
 /** Who can do what. Every request of the server must be here (criterion 5 of 6.11). */
@@ -35,6 +36,10 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
   'GET /api/boards/:board': [ON_ALPHA],
   'POST /api/boards': [ADMIN, () => ({ name: 'New' })],
   'PATCH /api/boards/:board': [ADMIN, () => ({ name: 'New' })],
+  'POST /api/boards/:board/ticket': [ON_ALPHA],
+  'GET /api/boards/:board/history': [ON_ALPHA],
+  'GET /api/boards/:board/files/:sha': [ON_ALPHA],
+  'PUT /api/boards/:board/files/:sha': [WRITERS],
   'DELETE /api/boards/:board': [ADMIN, () => ({ name: 'Alpha' })],
   'PUT /api/boards/:board/people/:user': [ADMIN, () => ({ rights: 'edit' })],
   'GET /api/users': [ADMIN],
@@ -49,8 +54,10 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
 };
 
 /** These requests answer that the secret, or the password, is wrong: it means that they were taken into consideration. */
-const PAST_THE_DOOR = new Set(['no-such-link', 'wrong-sign-in', 'last-admin', 'not-found']);
-const tables = ['org', 'users', 'boards', 'access', 'invitations', 'resets', 'setup_token'];
+const PAST_THE_DOOR = new Set(['no-such-link', 'wrong-sign-in', 'last-admin', 'not-found', 'wrong-content']);
+const tables = ['org', 'users', 'boards', 'access', 'invitations', 'resets', 'setup_token', 'connections', 'file_space', 'deleted_boards'];
+/** For who cannot see the board, it does not exist. */
+const hidden = (path: string, method: string, who: Who): boolean => who === 'other' && path.startsWith('/api/boards/:board') && (method === 'GET' || !ALLOWED[`${method} ${path}`]![0].every((each) => each === 'admin'));
 
 let org: TestOrg;
 let invitation: string;
@@ -63,7 +70,7 @@ beforeEach(async () => {
 const as = (who: Who): Browser => (who === 'nobody' || who === 'operator' ? new Browser(org.server) : org[who]);
 const snapshot = (): string => JSON.stringify(tables.map((table) => org.server.db.all(`SELECT * FROM ${table}`)));
 const fill = (path: string): string => path
-  .replace(':board', org.alpha).replace(':user', org.otherId).replace(':invitation', invitation).replace(':session', 'x'.repeat(12));
+  .replace(':board', org.alpha).replace(':user', org.otherId).replace(':invitation', invitation).replace(':session', 'x'.repeat(12)).replace(':sha', 'a'.repeat(64));
 
 it('every request of the server is in this list', () => {
   expect(ROUTES.map(({ method, path }) => `${method} ${path}`).sort()).toEqual(Object.keys(ALLOWED).sort());
@@ -74,12 +81,12 @@ describe.each(Object.entries(ALLOWED))('%s', (route, [allowed, body]) => {
 
   it.each(EVERYONE)('%s', async (who) => {
     const before = snapshot();
-    const answer = await as(who).call(method, fill(path), body?.(org), who === 'operator' ? operator : {});
+    const answer = await as(who).call(method, fill(path), body?.(org), { ...(who === 'operator' ? operator : {}), ...(method === 'PUT' && path.endsWith(':sha') ? { 'content-length': '0' } : {}) });
     if (allowed.includes(who)) {
       expect(answer.status === 200 || PAST_THE_DOOR.has(answer.error!.code), JSON.stringify(answer.error)).toBe(true);
       return;
     }
-    const code = who === 'nobody' || who === 'operator' || path.startsWith('/api/operator/') ? 'signed-out' : path === '/api/boards/:board' && method === 'GET' ? 'not-found' : 'not-allowed';
+    const code = who === 'nobody' || who === 'operator' || path.startsWith('/api/operator/') ? 'signed-out' : hidden(path, method, who) ? 'not-found' : 'not-allowed';
     expect(answer.error).toEqual({ code });
     expect(answer.data).toBeUndefined();
     expect(snapshot()).toBe(before);

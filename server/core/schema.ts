@@ -1,7 +1,9 @@
 import type { Db } from './ports';
 
+export type Migrations = readonly (readonly string[])[];
+
 /** Never change a migration already published: add another. */
-const MIGRATIONS: readonly (readonly string[])[] = [[
+export const ORG_SCHEMA: Migrations = [[
   `CREATE TABLE org (
     one INTEGER PRIMARY KEY CHECK (one = 1),
     id TEXT NOT NULL, public_key TEXT NOT NULL, private_key TEXT NOT NULL,
@@ -21,7 +23,12 @@ const MIGRATIONS: readonly (readonly string[])[] = [[
   ) STRICT, WITHOUT ROWID`,
   'CREATE INDEX sessions_user ON sessions (user)',
   `CREATE TABLE boards (
-    id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, color TEXT, created_at INTEGER NOT NULL
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, color TEXT, created_at INTEGER NOT NULL,
+    created_by TEXT NOT NULL REFERENCES users (id),
+    -- Goes up when who can use it changes, or how they are called. The board itself has been told up to the other one.
+    version INTEGER NOT NULL DEFAULT 1, told INTEGER NOT NULL DEFAULT 0,
+    -- Up to which of its changes the name, the description and the color are.
+    copied INTEGER NOT NULL DEFAULT 0
   ) STRICT, WITHOUT ROWID`,
   // Admins are not here: they can do everything on all of them.
   `CREATE TABLE access (
@@ -45,6 +52,18 @@ const MIGRATIONS: readonly (readonly string[])[] = [[
     user TEXT PRIMARY KEY REFERENCES users (id), secret TEXT UNIQUE, created_by TEXT NOT NULL REFERENCES users (id),
     created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER
   ) STRICT, WITHOUT ROWID`,
+  // On which boards each session has opened a connection, and which sessions have ended since: the boards must know.
+  `CREATE TABLE connections (session TEXT NOT NULL, board TEXT NOT NULL, PRIMARY KEY (session, board)) STRICT, WITHOUT ROWID`,
+  `CREATE TABLE ended (board TEXT NOT NULL, session TEXT NOT NULL, PRIMARY KEY (board, session)) STRICT, WITHOUT ROWID`,
+  `CREATE TRIGGER session_ended AFTER DELETE ON sessions BEGIN
+    INSERT OR IGNORE INTO ended (board, session) SELECT board, session FROM connections WHERE session = OLD.id;
+    UPDATE boards SET version = version + 1 WHERE id IN (SELECT board FROM connections WHERE session = OLD.id);
+    DELETE FROM connections WHERE session = OLD.id;
+  END`,
+  // Deleted here, but not yet where their content is.
+  'CREATE TABLE deleted_boards (id TEXT PRIMARY KEY) STRICT, WITHOUT ROWID',
+  // In bytes, for each of the objects that keep the files.
+  'CREATE TABLE file_space (object TEXT PRIMARY KEY, bytes INTEGER NOT NULL) STRICT, WITHOUT ROWID',
   // The browsers from which somebody has already signed in.
   `CREATE TABLE devices (
     secret TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users (id), used_at INTEGER NOT NULL
@@ -55,10 +74,10 @@ const MIGRATIONS: readonly (readonly string[])[] = [[
   ) STRICT, WITHOUT ROWID`,
 ]];
 
-export function migrate(db: Db): void {
+export function migrate(db: Db, migrations: Migrations): void {
   db.all('CREATE TABLE IF NOT EXISTS migrations (version INTEGER PRIMARY KEY) STRICT');
   const done = db.all<{ version: number | null }>('SELECT max(version) AS version FROM migrations')[0]?.version ?? 0;
-  MIGRATIONS.forEach((statements, index) => {
+  migrations.forEach((statements, index) => {
     const version = index + 1;
     if (version <= done) return;
     db.transaction(() => {

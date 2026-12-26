@@ -1,28 +1,20 @@
-import { DatabaseSync } from 'node:sqlite';
 import { createApp } from '../http/app';
 import { guard } from '../http/guard';
+import { tellBoards } from '../core/telling';
+import { Pace } from '../core/pace';
 import type { Db, Hasher } from '../core/ports';
+import { copyBoard } from '../core/boards';
+import { setFileSpace } from '../core/space';
+import { serveFile } from '../http/files';
+import { memoryDb } from './memory-db';
+import { World, type Socket } from './world';
+import { newId } from '../../src/model/ids';
+import type { Op } from '../../src/model/schema';
+import { PROTOCOL, type FromServer, type Hello } from '../../src/sync/protocol';
 
 export const ORIGIN = 'https://kanban.example';
 export const OPERATOR = 'the-key-of-the-operator';
 export const PASSWORD = 'plum-Tractor-42';
-
-export function memoryDb(): Db {
-  const db = new DatabaseSync(':memory:');
-  const all = <T>(sql: string, ...params: readonly (string | number | null)[]): readonly T[] => db.prepare(sql).all(...params) as T[];
-  const transaction = <T>(work: () => T): T => {
-    db.exec('BEGIN');
-    try {
-      const result = work();
-      db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
-  };
-  return { all, transaction };
-}
 
 /** As slow as nothing: the real one is tried in runtime.test.ts. */
 export class FakeHasher implements Hasher {
@@ -56,14 +48,27 @@ export interface TestServer {
   readonly db: Db;
   readonly hasher: FakeHasher;
   readonly serve: (request: Request) => Promise<Response>;
+  /** The boards and the files, each with its own database. */
+  readonly world: World;
+  /** What was asked to happen later, for the Org. */
+  readonly wake: () => Promise<void>;
   now: number;
 }
 
 export async function newServer(): Promise<TestServer> {
   const db = memoryDb();
   const hasher = new FakeHasher();
-  const server = { db, hasher, now: Date.UTC(2027, 0, 1), serve: async (request: Request): Promise<Response> => guard(request) ?? handle(request) };
-  const handle = await createApp({ db, hasher, now: () => server.now, operatorKey: OPERATOR, version: '2.0.0', addressOf });
+  const world = new World(() => server.now, {
+    copy: (board, copy) => copyBoard(db, board, copy),
+    space: (object, bytes) => setFileSpace(db, object, bytes),
+  });
+  const server: TestServer = {
+    db, hasher, world, now: Date.UTC(2027, 0, 1),
+    serve: async (request) => guard(request) ?? await serveFile(request, handle, world.store) ?? handle(request),
+    wake: () => tellBoards(services),
+  };
+  const services = { db, hasher, boards: world.boards, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => server.now), operatorKey: OPERATOR, version: '2.0.0' };
+  const handle = await createApp({ ...services, addressOf });
   return server;
 }
 
@@ -159,4 +164,27 @@ export async function newOrg(): Promise<TestOrg> {
     server, admin, adminId, alpha, beta,
     writer: writer.browser, writerId: writer.id, reader: reader.browser, readerId: reader.id, other: other.browser, otherId: other.id,
   };
+}
+
+/** Opens a board, as the web app does, and says hello. */
+export async function openBoard({ server }: Pick<TestOrg, 'server'>, browser: Browser, board: string, hello: Partial<Hello> = {}): Promise<Socket> {
+  const { ticket } = await browser.ok('POST', `/api/boards/${board}/ticket`);
+  const socket = server.world.connect(board, ticket)!;
+  await socket.tell({ t: 'hello', v: PROTOCOL, generation: null, after: 0, pending: [], ...hello });
+  return socket;
+}
+
+/** Makes a change, and gives back its ID and what the server says to who made it. */
+export async function send(socket: Socket, ...ops: readonly object[]): Promise<{ readonly batch: string; readonly answer: readonly FromServer[] }> {
+  const batch = newId();
+  socket.take();
+  await socket.tell({ t: 'send', batches: [{ id: batch, kind: 'do', ops: ops as readonly Op[] }] });
+  return { batch, answer: socket.take() };
+}
+
+export async function step(socket: Socket, kind: 'undo' | 'redo', target: string): Promise<{ readonly batch: string; readonly answer: readonly FromServer[] }> {
+  const batch = newId();
+  socket.take();
+  await socket.tell({ t: 'send', batches: [{ id: batch, kind, target }] });
+  return { batch, answer: socket.take() };
 }

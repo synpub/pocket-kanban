@@ -12,7 +12,7 @@ import { commit, createBoard, deleteBoard, listBoards, loadBoard, openBoard } fr
 import { watchBoards, type BoardEvent } from '../src/storage/channel';
 import { db, MIGRATIONS, openDatabase } from '../src/storage/db';
 
-const STORES = ['boards', 'states', 'ops', 'blobs'] as const;
+const STORES = ['boards', 'states', 'ops', 'blobs', 'shared', 'outbox', 'lost'] as const;
 
 beforeEach(async () => {
   const database = await db();
@@ -71,7 +71,7 @@ describe('commit', () => {
     expect(log.map((entry) => entry.seq)).toEqual(log.map((_, n) => n + 1));
     expect(new Set(log.map((entry) => entry.batch)).size).toBe(2);
     const { emptyState } = await import('../src/model/state');
-    expect(log.reduce((s, { op, author, at }) => apply(s, op, { author, at, msg: null }), emptyState(state.id))).toEqual(saved.state);
+    expect(log.reduce((s, { op, author, at }) => apply(s, op, { author, at }), emptyState(state.id))).toEqual(saved.state);
   });
   it('saves all the ops or none', async () => {
     const { state } = await createBoard('Work');
@@ -232,12 +232,26 @@ describe('database', () => {
     expect((await upgraded.get('states', 'one'))!.state.cards[card]).toEqual({
       id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [],
     });
+    expect((await upgraded.get('states', 'one'))!.state).toMatchObject({ description: '' });
     expect(await upgraded.get('states', 'one')).toMatchObject({ undo: null, redo: null });
     expect((await upgraded.get('states', 'one'))!.state.color).toBeNull();
     expect((await upgraded.get('states', 'two'))!.state.cards[card]).toMatchObject({ checklists: [], checks: [] });
     expect((await upgraded.getAll('ops')).map((logged) => logged.op)).toEqual([{ ...op, list: card }, { t: 'board.set', name: 'X' }]);
     // It is in the history of its card, but it cannot be undone.
     expect(await upgraded.getAllFromIndex('ops', 'card')).toMatchObject([{ seq: 1, undo: [], kind: 'do', cards: [['one', card, 1]] }]);
+    upgraded.close();
+  });
+  it('forgets what the boards of version 1.0.0 had for a plan that was withdrawn', async () => {
+    const old = await openDatabase('withdrawn', () => undefined, MIGRATIONS.slice(0, 4));
+    const { description: _, ...state } = emptyState('one');
+    const file = { id: 'file00000000', name: 'a', mime: 'a/b', size: 1, sha: 'x' };
+    await old.put('states', { id: 'one', seq: 1, undo: null, redo: null, state: { ...state, notify: { created: true }, cards: { c: { id: 'c', files: [{ ...file, msg: null }] } } } } as never);
+    await old.put('ops', { board: 'one', seq: 1, op: { t: 'board.set', name: 'X', notify: { created: true } }, undo: [{ t: 'board.set', notify: {} }], cards: [] } as never);
+    old.close();
+    const upgraded = await openDatabase('withdrawn', () => undefined);
+    expect((await upgraded.get('states', 'one'))!.state).toEqual({ ...state, description: '', cards: { c: { id: 'c', files: [file] } } });
+    expect(await upgraded.get('ops', ['one', 1])).toMatchObject({ op: { t: 'board.set', name: 'X' }, undo: [{ t: 'board.set' }] });
+    expect(JSON.stringify(await upgraded.getAll('ops'))).not.toContain('notify');
     upgraded.close();
   });
   it('leaves everything as it was if a migration fails', async () => {

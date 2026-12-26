@@ -19,7 +19,7 @@ const rights = v.picklist(['edit', 'read']);
 const board = FIELDS.board;
 
 /** The parts of the addresses of the requests. */
-export const IDS = { user, board, session: FIELDS.id, invitation: FIELDS.id } as const;
+export const IDS = { user, board, session: FIELDS.id, invitation: FIELDS.id, sha: FIELDS.sha } as const;
 
 const person = { firstName: personName, lastName: personName, nickname, password };
 const org = v.strictObject({ name: line(SERVER_LIMITS.orgName), description });
@@ -54,6 +54,12 @@ export const BODIES = {
     v.strictObject({ ...invited, role: v.literal('admin') }),
     v.strictObject({ ...invited, role: v.literal('user'), boards: invitedTo }),
   ]),
+} as const;
+
+/** What follows the ? in an address, where everything is text. */
+const count = (max: number) => v.pipe(v.string(), v.regex(/^\d{1,15}$/), v.transform(Number), v.minValue(1), v.maxValue(max));
+export const QUERIES = {
+  history: v.strictObject({ before: may(count(2 ** 48), String(2 ** 48)), count: may(count(SERVER_LIMITS.historyPage), String(SERVER_LIMITS.historyPage)), card: may(FIELDS.id) }),
 } as const;
 
 export type Input<K extends keyof typeof BODIES> = v.InferOutput<(typeof BODIES)[K]>;

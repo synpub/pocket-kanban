@@ -83,7 +83,9 @@ export async function append(tx: FullTx, saved: SavedState, ops: readonly (Op | 
   const { id } = saved;
   const { now: at = Date.now(), kind = 'do' } = options;
   const info = { board: id, seq: saved.seq, batch: newId(), kind, prev: kind === 'undo' ? saved.redo : saved.undo };
-  const { entries, state } = logOps(saved.state, ops, info, { author: null, at, msg: null });
+  const { entries, state, refused } = logOps(saved.state, ops, info, { author: null, at });
+  // One that is not valid refuses them all.
+  if (refused[0]) throw new KanbanError(refused[0].why === 'limit' ? 'limit' : 'invalid-op', { cause: refused[0].why });
   // Saving something as it was is not an action: what could be redone still can.
   if (!entries.length && kind === 'do') return boardOf(saved);
   await saveFiles(tx, entries, options.files ?? []);
