@@ -363,7 +363,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
   6. show the address and the **setup token** for the first admin.
 - **F2-212** An installation that stops halfway can be run again: it goes on from where it was, and never creates a second server by mistake.
 - **F2-213** The setup token is random, of at least 128 bits, works once and expires after 24 hours. The server keeps only its hash. `pocket-kanban token` makes a new one. On a server that already has admins, a new token gives one of them a new password, or creates another admin: it is the way back in when the only admin is locked out. A new password given this way ends all the sessions of that person.
-- **F2-214** `pocket-kanban update` installs a new version, after a backup. If the new version changes neither the protocol nor the way data is saved, `update --undo` goes back to the previous one and loses nothing. Otherwise the CLI says, before updating, that going back means restoring the backup, and losing what was done after it. An update MUST NOT delete or rename the classes that hold the data.
+- **F2-214** `pocket-kanban update` installs a new version, after a backup. If the new version changes neither the protocol nor the way data is saved, and adds no class of Durable Objects (Cloudflare refuses to go back across one), `update --undo` goes back to the previous one and loses nothing. Otherwise the CLI says, before updating, that going back means restoring the backup, and losing what was done after it. An update MUST NOT delete or rename the classes that hold the data.
 - **F2-219** The releases are signed. `update` checks the signature of what it downloads with a key contained in the CLI, and refuses anything else.
 - **F2-215** `pocket-kanban backup` saves everything in one file on the computer: Org, users, rights, boards, history and attachments, with the ID and the keys of the server (F2-204) and what is needed to check the passwords. Sessions, invitations, links and the keys of the external storage are not in it. The file is readable only by the user who made it, and the CLI says that it must be kept safe.
 - **F2-209** `restore` puts a backup on an empty server, also of another account: people sign in with the same password as before. It works in parts and can be resumed; if the daily limits of the free plan are not enough, it says how many days it will take, and the server opens to people only when it is complete. If the attachments do not fit in the database, it asks for an external storage first. System notifications have to be turned on again.
@@ -399,9 +399,9 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-232** **Opening the link does not use it up.** It works once, when the person confirms, and expires after 7 days. Admins see the pending invitations, and can cancel them or make a new link.
 - **F2-233** The page of the invitation shows the name and the description of the Org and the names of the boards the person will see. The person can correct their first and last name, chooses a nickname and a password, and enters the board at once.
 - **F2-234** The nickname has 3 to 30 characters among `a–z 0–9 . _ -`, is unique in the Org, and is what the person signs in with. Capitals make no difference.
-- **F2-235** The password has 10 to 128 characters, of any kind. The most common passwords, and those that contain the nickname, are refused. It is never stored or logged: the server keeps a salted hash, made with an algorithm and a cost recommended by OWASP at the time of release (risk R1).
+- **F2-235** The password has 10 to 128 characters, of any kind. The most common passwords, and those that contain the nickname, are refused. It is never stored or logged: the server keeps a salted hash, made with Argon2id and at least the cost recommended by OWASP at the time of release (19 MiB and 2 rounds in 2026).
 - **F2-236** Without email there is no automatic recovery. An admin makes a **reset link**, with the same rules as an invitation, which expires after 24 hours. Using it ends all the sessions of that person, and the admin sees that it was used. Admins cannot see or choose the passwords of others.
-- **F2-237** Repeated failed attempts slow down the next ones, for that nickname and for that network address. An account is never blocked for good. The answer never tells whether a nickname exists. The computation of the hashes does not run in the object of the Org, so that many attempts do not stop everybody else.
+- **F2-237** Repeated failed attempts slow down the next ones, for that nickname and for that network address. An account is never blocked for good. The answer never tells whether a nickname exists. The hashes are computed in Durable Objects of their own: not in the Worker, where the free plan stops them after 10 ms, and not in the object of the Org, so that many attempts do not stop everybody else.
 - **F2-238** A session lasts 30 days from the last use. In the browser it is a cookie that scripts cannot read, sent only to that server and only over HTTPS. Signing out deletes from the browser every copy of the boards of that server (F2-263).
 
 ### 6.5 The extension and the servers
@@ -423,7 +423,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-251** The server applies each batch with the same reducer as the clients, and saves it before telling anyone. Invalid ops are skipped (C-21) and never reach the log: the sender is told which ones, and why.
 - **F2-252** **What the user sees** is the confirmed state with the user's pending ops applied on top. When other changes arrive, pending ops are applied again over the new confirmed state. If a pending change no longer makes sense, the user is told, and a text is never lost (F1-25).
 - **F2-253** **Sending.** Local ops take effect at once and go to the outbox, which survives a restart. They leave within 300 ms, together with those made in between.
-- **F2-254** **Retries.** Each batch has a unique ID, and the server remembers it with the log: sending it again gives the same answer, and never applies it twice.
+- **F2-254** **Retries.** Each batch has a unique ID, and the server remembers it with the log: sending it again gives the same answer, and never applies it twice. The last IDs are kept in memory, not looked up in the database for each change.
 - **F2-255** **Opening a board.** The client shows its own copy at once, then asks for what comes after the last op it knows. If too much is missing, it gets the whole state instead. The history is read a page at a time.
 - **F2-256** **Gaps.** If the numbers it receives skip something, the client MUST fetch what is missing before applying what follows.
 - **F2-257** **Connection.** There is one connection for each open board. With several tabs on the same board, one tab holds it for all. Idle connections MUST let the server sleep, so that they use none of its daily allowance.
@@ -487,7 +487,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-290** Everything travels over HTTPS and secure WebSockets. The extension refuses any other address.
 - **F2-291** What comes from a client is untrusted for the server, and what comes from a server is untrusted for the extension: both validate schema, limits and size. Nothing received reaches the page as HTML. The extension never runs code received from a server.
 - **F2-292** The server accepts changes only from its own web app and from connected extensions: it checks the origin of each request and connection, besides the session.
-- **F2-293** **Local boards keep the promise of F1-51.** They stay in a page of their own, with a stricter security policy written in the page itself, so that Chrome still blocks every connection from it. Shared boards open in another page, which can connect only to `https:` and `wss:` addresses. The addresses of the servers cannot be known in advance, so there it is our code, with its tests, and not Chrome, that contacts only the connected servers. The documents MUST NOT promise more than this.
+- **F2-293** **Local boards keep the promise of F1-51.** They stay in a page of their own, with a stricter security policy written in the page itself, so that Chrome still blocks every connection from it. The policy of the extension also forbids putting its pages in a frame (`frame-ancestors 'none'`): the shared page, inside the local one, would be a way out. Nor may the code of the local page open the shared page and use it: a test MUST check it. Shared boards open in another page, which can connect only to `https:` and `wss:` addresses. The addresses of the servers cannot be known in advance, so there it is our code, with its tests, and not Chrome, that contacts only the connected servers. The documents MUST NOT promise more than this.
 - **F2-294** New permissions of the extension: `alarms`, and, only when the user asks for what needs them, access to the address of each server and `notifications`. The update to 2.0 MUST NOT make Chrome disable the extension until the user accepts something.
 - **F2-295** Shared boards are not encrypted end to end: whoever manages the server and its Cloudflare account can read everything, and so can Cloudflare. The page of the invitation, the help and the privacy policy MUST say so in plain words.
 - **F2-296** The Org is responsible for the personal data on its server. The documents explain where the data is, how to export and delete it, and how to remove a person.
@@ -519,9 +519,9 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **Notifications in the extension** can arrive up to 5 minutes late when no board is open, and only while Chrome is running.
 - **The CLI** does not run on Windows, except inside WSL. The boards work on any system.
 
-## 8. Risks to verify before phase 2
+## 8. Risks verified before phase 2
 
-A throwaway prototype MUST answer these questions before the rest of phase 2 starts. It needs a free Cloudflare account. None has been tried yet.
+A throwaway prototype MUST answer these questions before the rest of phase 2 starts. The answers are in 8.1.
 
 | # | Question | If the answer is no |
 | --- | --- | --- |
@@ -535,6 +535,23 @@ A throwaway prototype MUST answer these questions before the rest of phase 2 sta
 | R8 | Can a new version be installed and undone without losing data? Can a backup be restored on another account, with clients that realign? | Going back only by restoring a backup |
 
 **Go/no-go:** R1, R2 and R4 decide whether phase 2 exists in this form. The others change details.
+
+### 8.1 Results of the prototype
+
+Tried on December 26, 2026, on an account with the free plan, then deleted.
+
+| # | Answer | Measured |
+| --- | --- | --- |
+| R1 | **Yes**, in a Durable Object | Argon2id (19 MiB, 2 rounds) takes about 60 ms: 100 passwords out of 100. In the Worker, Cloudflare stops it after a few attempts. The built-in PBKDF2 refuses more than 100,000 rounds |
+| R2 | **Yes**, on an account already in use | One command created server, databases, secret and address in 12 seconds. Still to be tried on a new account that has never had a card: before 2.4 |
+| R3 | **Yes** | 20 MB in and out, identical, with 0.3 seconds of computing |
+| R4 | **Yes** | 5,000 cards with 45 MB of text and 50 connections: 2,000 deliveries out of 2,000, 95% within 0.4 seconds; it wakes up in about half a second and reads 88 rows |
+| R5 | **Yes**, by estimate | 2 to 3 rows written for each change. 20 people with 300 changes each would use less than a fifth of the daily rows written. To be measured again in 2.6 |
+| R6 | **Yes**, with `frame-ancestors` | No direct request leaves the page of the local boards. The question that Chrome asks the user is still to be tried by hand: in 2.5 |
+| R7 | **In part** | `notifications` can be optional, and the update to 2.0 adds no warning in Chrome. Push messages are still to be tried: in 2.6 |
+| R8 | **Yes** | Updated and undone with no loss, also of what was written in between. A backup restored on another server is identical. Cloudflare refuses to undo an update that adds a class |
+
+**Decision:** go.
 
 ## 9. Testing
 
