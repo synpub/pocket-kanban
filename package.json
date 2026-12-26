@@ -13,14 +13,16 @@
     "dev": "wxt",
     "web": "vite --config web/vite.config.ts",
     "build": "wxt prepare && tsc --noEmit && wxt build",
-    "typecheck": "wxt prepare && tsc --noEmit",
-    "test": "vitest run",
-    "coverage": "vitest run --coverage",
+    "typecheck": "wxt prepare && tsc --noEmit && tsc -p server/tsconfig.json",
+    "test": "vitest run && vitest run --config server/vitest.config.ts",
+    "coverage": "vitest run --coverage && vitest run --config server/vitest.config.ts --coverage",
+    "server": "wrangler dev --config server/wrangler.jsonc",
     "postinstall": "wxt prepare",
     "e2e": "npm run build && playwright test",
     "zip": "wxt prepare && tsc --noEmit && wxt zip",
     "icons": "node scripts/make-icons.mjs",
-    "store-images": "node scripts/make-store-images.mjs"
+    "store-images": "node scripts/make-store-images.mjs",
+    "common-passwords": "node scripts/make-common-passwords.mjs"
   },
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "^4.0.2",
@@ -43,10 +45,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/workers-types": "5.20261223.1",
     "@playwright/test": "1.60.0",
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^24.19.5",
     "@vitest/coverage-v8": "^5.1.2",
+    "@zxcvbn-ts/language-common": "4.2.0",
+    "argon2-wasm-edge": "1.0.23",
     "fake-indexeddb": "^6.2.9",
     "fast-check": "^5.0.1",
     "happy-dom": "^21.0.4",
@@ -54,6 +59,7 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2",
+    "wrangler": "4.177.0",
     "wxt": "^0.21.5"
   }
 }

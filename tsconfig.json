@@ -8,5 +8,6 @@
     "noUnusedParameters": true,
     "allowImportingTsExtensions": false,
     "types": ["node"]
-  }
+  },
+  "exclude": ["node_modules", "dist", ".output", "server"]
 }

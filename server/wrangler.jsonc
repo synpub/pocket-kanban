@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "pocket-kanban",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "send_metrics": false,
+  "durable_objects": { "bindings": [
+    { "name": "ORG", "class_name": "Org" },
+    { "name": "HASH", "class_name": "Hash" }
+  ] },
+  // These classes hold the data: once published, they must never be renamed or deleted (F2-214).
+  "exports": {
+    "Org": { "type": "durable-object", "storage": "sqlite" },
+    "Hash": { "type": "durable-object", "storage": "sqlite" }
+  }
+}

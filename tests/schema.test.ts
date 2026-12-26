@@ -10,7 +10,8 @@ describe('parseOp', () => {
   it('knows exactly the ops in the specification', () => {
     const spec = readFileSync(new URL('../docs/SPEC.md', import.meta.url), 'utf8');
     const table = spec.slice(spec.indexOf('### 3.3'), spec.indexOf('### 3.4'));
-    const documented = table.split('\n').filter((line) => line.startsWith('| `'))
+    // Those of phase 2 are not there yet.
+    const documented = table.split('\n').filter((line) => line.startsWith('| `') && !line.includes('(F2, '))
       .flatMap((line) => [...line.split('|')[1]!.matchAll(/`([a-z]+\.[a-z]+)`/g)].map((m) => m[1]));
     expect(documented.toSorted()).toEqual([...OP_TYPES].toSorted());
   });
