@@ -1,6 +1,6 @@
 import { MarkdownSerializer, type MarkdownSerializerState } from 'prosemirror-markdown';
 import { Fragment, type Mark, type MarkType, type Node } from 'prosemirror-model';
-import { addressesIn } from '../markdown';
+import { addressesIn, normalized } from '../markdown';
 import { fromMarkdown } from './parse';
 import { isEmpty, schema } from './schema';
 
@@ -42,6 +42,9 @@ const atLineStart = (text: string): string => text
   .replace(/^(#{1,6}(\s|$)|>|[-+*_](\s|$)|[-_*=|:][-_*=|:\s]*$|=+)/, '\\$&')
   .replace(/^(\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
 
+/** In the text of a link: an address would go on past its end, looking for what closes these, or taking a \ as its own. */
+const GOES_ON = /[\\"']|\([^)]*$|\{[^}]*$/;
+
 function escaped(text: string, place: Place): string {
   const { inLink, lineStart, lineEnd } = place;
   const addresses = inLink ? [] : addressesIn(text);
@@ -51,13 +54,14 @@ function escaped(text: string, place: Place): string {
     if (address) {
       const { url, lastIndex } = address;
       // Alone it is a link already. Next to something else, that could be taken for a part of it.
-      const alone = !(place.closed && text.endsWith('!')) && (at === 0 || /[\s(]/.test(text[at - 1]!)) && (lineEnd ? /^[.,;:!?)]*(\s|$)/ : /^[.,;:!?)]*\s/).test(text.slice(lastIndex));
+      // With a ` inside, the parser could take it for the start of code, and miss the code around it.
+      const alone = !url.includes('`') && !(place.closed && text.endsWith('!')) && (at === 0 || /[\s(]/.test(text[at - 1]!)) && (lineEnd ? /^[.,;:!?)]*(\s|$)/ : /^[.,;:!?)]*\s/).test(text.slice(lastIndex));
       out += alone ? url : /[<>]/.test(url) ? `[${escaped(url, { inLink: true, lineStart: false, lineEnd: false, closed: true })}]${target(url, '')}` : `<${url}>`;
       at = lastIndex - 1;
     } else out += isSpecial(text, at, place) || (text[at] === '!' && addresses.some(({ index }) => index === at + 1)) ? `\\${text[at]}` : text[at]!;
   }
   // An address there is not a link of its own, but it would hide what follows it.
-  if (inLink && out.includes('\\')) out = out.replaceAll('://', '\\://');
+  if (inLink && GOES_ON.test(out)) out = out.replaceAll('://', '\\://');
   if (!lineStart) return out;
   const line = out.trimStart();
   return line.startsWith('\\') ? line : atLineStart(line);
@@ -255,8 +259,8 @@ function nested(node: Node, always: boolean): Node {
 
 const plainAddress = (href: string): string => {
   try {
-    // The parser keeps a \ as it is, while URL would turn it into a /.
-    return decodeURI(new URL(href.replaceAll('\\', '%5C')).href);
+    // As the parser does first: URL alone would turn a \ into a /, and read some names of sites in another way.
+    return decodeURI(new URL(normalized(href)).href);
   } catch {
     return href;
   }

@@ -144,7 +144,7 @@ describe('from Markdown to the editor and back', () => {
   });
 
   it('writes addresses next to something else so that they are read as they were', () => {
-    for (const text of ['[a](https://a.it/)https://a.it/x_y(<1)&amp;*', '~~https://a.it\\-~~', '[`*[a](https://a.it/)`*`\\[a](https://a.it/)', '<https://a.it&amp;>_*_', '*```*<https://a.it>https://a.it*', '!()http://x.io_!a@b.co_', '\\https://a.it---```*```*']) {
+    for (const text of ['[a](https://a.it/)https://a.it/x_y(<1)&amp;*', '~~https://a.it\\-~~', '[`*[a](https://a.it/)`*`\\[a](https://a.it/)', '<https://a.it&amp;>_*_', '*```*<https://a.it>https://a.it*', '!()http://x.io_!a@b.co_', '\\https://a.it---```*```*', '\\[```*```https://a.it/x_y*`', 'https://a.itè`-www.a.it*`*`', '||">\t<https://a.it/x_y(>[a](https://a.it/)']) {
       expect(shown(again(text))).toBe(shown(text));
     }
   });

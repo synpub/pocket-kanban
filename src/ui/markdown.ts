@@ -33,6 +33,9 @@ export function parseMarkdown(text: string): Token[] {
   return cells > MAX_CELLS ? parserWithoutTables.parse(text, {}) : tokens;
 }
 
+/** An address as the parser writes it in a link. */
+export const normalized = (address: string): string => parser.normalizeLink(address);
+
 interface Address { readonly index: number; readonly lastIndex: number; readonly url: string }
 
 /** The addresses that become links by themselves, found as the parser does. */
