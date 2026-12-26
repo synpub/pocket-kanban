@@ -2,11 +2,11 @@
 
 | | |
 | --- | --- |
-| Status | Approved, version 1 |
-| Date | December 24, 2026 |
-| Product | Chrome extension (Manifest V3) |
+| Status | Phase 1: approved and done. Phase 2: approved on December 26, 2026 |
+| Date | December 26, 2026 |
+| Product | Chrome extension (Manifest V3); from phase 2, also a server with its web app and a CLI to install it |
 | Phase 1 | Offline board, version 1.x |
-| Phase 2 | Shared boards synchronized through Telegram, version 2.x |
+| Phase 2 | Shared boards on a server of one's own, version 2.x |
 
 **MUST**, **SHOULD** and **MAY** have the meaning given in RFC 2119. Requirements have an ID: `F1-` for phase 1, `F2-` for phase 2, `C-` for both.
 
@@ -15,46 +15,52 @@
 Pocket Kanban is a Trello-style board that lives in Chrome. A board is either:
 
 - **local**: stored only in the browser, with no account and no network;
-- **shared** (phase 2): the same board, kept in sync between the members of a Telegram group.
+- **shared** (phase 2): the same board, kept in sync between the people of an organization by a server that the organization installs for itself, for free.
 
 The board always works on local data. Sharing adds a transport; it does not change the board, its data or its interface.
 
 ### 1.1 Goals
 
 - A complete board that is useful on its own, with no sign-up.
-- Shared boards with near-instant updates and no server run by us or by the team.
-- A shared board that stays readable, as plain messages, from any Telegram app.
+- Shared boards with near-instant updates, on a server that belongs to whoever uses it. Synapsis Publishing runs none.
+- A server that anyone can install with one command, on a free plan, and that can grow on a paid one.
+- Shared boards that work in any modern browser; the extension adds to them, and is not required.
 
 ### 1.2 Non-goals
 
-- Roles or permissions inside a board: all members are equal.
+- Rights on single columns or cards: they are given for a whole board.
 - End-to-end encryption of shared boards.
-- Sharing through Telegram channels, basic groups or bots.
+- Sign-in with Google, Microsoft or other accounts, and messages sent by the server by email.
+- Boards shared between different organizations, and public boards.
 - Due date reminders, calendar views, automations, time tracking.
 - Import from Trello or other tools.
-- Browsers other than Chrome.
+- Extensions for browsers other than Chrome.
 
 ### 1.3 Decisions taken
 
 | # | Decision |
 | --- | --- |
 | D1 | Cards have assignees, due date, labels, named checklists, comments and attachments from the first version |
-| D2 | All members of a shared board have the same rights |
-| D3 | Which changes make Telegram ring is configurable per board |
+| D2 | On a server there are admins and users. For each board, a user has edit or read-only rights |
+| D3 | Each person chooses, for each board, which changes they are told about |
 | D4 | The board opens in a full tab; a popup creates cards from the current page |
-| D5 | A shared board can live in a new dedicated group or in an existing one |
-| D6 | One group holds one board |
-| D7 | Members sign in with their own Telegram account; no bot, no backend |
-| D8 | Work is split into two phases: offline board first, Telegram second |
+| D5 | One server holds one organization, with any number of boards. An extension can be connected to several servers |
+| D6 | People enter with an invitation link, and sign in with a nickname and a password. There is no email |
+| D7 | The server is open source, runs on Cloudflare's free plan, and is installed with a script and a guided CLI |
+| D8 | Work is split into two phases: offline board first, shared boards second |
+| D9 | Shared boards open in the browser too; the extension is recommended, not required |
 
 ### 1.4 Terms
 
 - **Operation (op)**: one change to a board, such as moving a card.
-- **Batch**: one or more ops sent together, in one Telegram message.
+- **Batch**: one or more ops sent together.
 - **State**: the board that results from applying ops in order.
 - **Reducer**: the function that applies one op to a state.
-- **Snapshot**: a file with the full state at a given point.
-- **Confirmed / pending**: an op already in the group's history / one not there yet.
+- **Confirmed / pending**: an op already in the log of the server / one not there yet.
+- **Org**: the organization that a server belongs to.
+- **Admin / user**: the two roles of the people of an Org.
+- **Web app**: the pages served by the server.
+- **CLI**: the `pocket-kanban` command, which installs and maintains a server.
 
 ## 2. Architecture
 
@@ -69,14 +75,15 @@ The board always works on local data. Sharing adds a transport; it does not chan
                                         ▼
                                 SyncTransport (interface)
                                         ▼
-                                Telegram (mtcute)
+                                server of the Org (F2)
+                           same reducer → log → everyone else
 ```
 
 - **C-1** Every change to a board MUST be an op. No code path may change the state directly. Phase 1 records ops exactly as phase 2 will send them.
-- **C-2** The reducer MUST be pure and deterministic: `apply(state, op, context) → state`. It MUST NOT read the clock, random values or storage. `context` carries the author, the time and the position of the op.
+- **C-2** The reducer MUST be pure and deterministic: `apply(state, op, context) → state`. It MUST NOT read the clock, random values or storage. `context` carries the author, the time and the position of the op and, from phase 2, whether it comes from the server itself.
 - **C-3** The reducer MUST return a new state and never modify its input.
-- **C-4** The sync engine MUST depend only on the `SyncTransport` interface, so that it can be tested without Telegram.
-- **C-5** Only the Telegram module may import mtcute. Phase 1 builds MUST NOT contain it.
+- **C-4** The sync engine MUST depend only on the `SyncTransport` interface, so that it can be tested without a server.
+- **C-5** The reducer, the validation and the history MUST NOT depend on the browser: the extension, the web app and the server run the same code. The pages for local boards MUST NOT contain the sync engine.
 
 ### 2.1 Stack
 
@@ -90,18 +97,21 @@ Same as Bolt Reader: WXT, TypeScript, no UI framework, Vitest, Playwright.
 | Validation | `valibot` | MIT | 1 |
 | Export and import archives | `fflate` | MIT | 1 |
 | Property-based tests | `fast-check` (development only) | MIT | 1 |
-| Telegram client | `@mtcute/web`, exact version pinned | MIT | 2 |
-| QR code | `uqr` | MIT | 2 |
+| Server | Cloudflare Workers and Durable Objects, with `wrangler` | MIT / Apache-2.0 | 2 |
+| Requests to storages compatible with S3 | `aws4fetch` | MIT | 2 |
+| Questions in the CLI | `@clack/prompts` | MIT | 2 |
+
+The libraries of phase 2 are the ones expected: each is checked again when it is adopted.
 
 ## 3. Data model
 
 ### 3.1 Entities
 
-IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards), generated by the client that creates the entity. The only exception is in C-13.
+IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards), generated by the client that creates the entity, or by the server for its users.
 
 | Entity | Fields |
 | --- | --- |
-| **Board** | `id`, `name`, `color` (one of the 10 named colors, or none), `notify` (see 6.8) |
+| **Board** | `id`, `name`, `color` (one of the 10 named colors, or none), `description` (F2) |
 | **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
 | **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
@@ -109,12 +119,14 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 | **Checklist** | `id`, `name`, `pos` |
 | **Checklist item** | `id`, `list`, `text`, `done`, `pos` |
 | **Comment** | `id`, `text`, `mentions[]`, `author`, `at`, `editedAt` |
-| **File** | `id`, `name`, `mime`, `size`, `sha` (SHA-256), `msg` (Telegram message ID, shared boards only) |
+| **File** | `id`, `name`, `mime`, `size`, `sha` (SHA-256) |
 
 - **C-10** `pos` is a fractional index: moving an item changes only that item. Items with equal `pos` are ordered by `id`. Before inserting between two items with equal `pos`, the client MUST give them distinct positions in the same batch. If a new position would exceed its limit, the client renumbers the whole list in the same batch.
 - **C-11** `due` is a calendar date, `YYYY-MM-DD`, with no time and no time zone.
 - **C-12** `desc` and comment text are Markdown (CommonMark, with tables, strikethrough and bare addresses as links; a line break is kept). They are stored as written, and formatted only when shown. HTML in them is shown as text. Only `http` and `https` addresses become links. Images become links too: loading them would tell their site who is reading. Tables of more than 1,000 cells are shown as written, and there are no link references.
-- **C-13** A person who is a Telegram member has the ID `tg:<Telegram user ID>`, so that two clients never create the same person twice, and the link to the account cannot be faked. The first time a member changes a board, or is assigned or mentioned, the client adds a `person.add` for them to the same batch.
+- **C-13** On a shared board, a user of the server is a person whose ID is `u:` followed by 12 characters, a form that is invalid in the ops of clients: nobody can take the place of a user. Only the server adds them (`person.add`), the first time they have access to the board, and changes their name. Nobody else can create, rename, merge or remove them. People without an account can still be typed in by hand, as on local boards. Only these count toward the limit of 200 people.
+- **C-14** Version 1.0.0 already accepts, without ever using them, some fields meant for the previous plan: `notify` in the board, `msg` in the files, and person IDs that begin with `tg:`. Phase 2 removes them, with a migration of the database and a new version of the export format. Boards exported by 1.0.0 can still be imported.
+- **C-15** On a shared board, a card has at most 2 MB of data, attachments excluded: an op that would exceed it is invalid.
 
 ### 3.2 Limits
 
@@ -141,11 +153,11 @@ Archived cards and columns count toward the limits.
 
 ### 3.3 Operations
 
-An op is a JSON object whose `t` field is its type. Fields marked `?` are optional; in `.set` ops an absent field is left unchanged, and so is an absent event in `notify`. An op with a field not listed here is invalid.
+An op is a JSON object whose `t` field is its type. Fields marked `?` are optional; in `.set` ops an absent field is left unchanged. An op with a field not listed here is invalid.
 
 | Type | Fields |
 | --- | --- |
-| `board.set` | `name?`, `color?` (null for none), `notify?` |
+| `board.set` | `name?`, `color?` (null for none), `description?` (F2) |
 | `col.add` | `id`, `name`, `pos`, `done?` |
 | `col.set` | `id`, `name?`, `pos?`, `done?` |
 | `col.archive`, `col.restore`, `col.purge` | `id` |
@@ -162,6 +174,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `person.set` | `id`, `name` |
 | `person.merge` | `from`, `to` |
 | `person.remove` | `id` |
+| `person.erase` (F2, only from the server) | `id` (see F2-226) |
 | `list.add` | `card`, `id`, `name`, `pos` |
 | `list.set` | `card`, `id`, `name?`, `pos?` |
 | `list.remove` | `card`, `id` (with its items) |
@@ -181,7 +194,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **C-22** Archiving hides an item and keeps its data. Archiving a column hides its cards with it; restoring it brings them back.
 - **C-23** `purge` deletes for good and is valid only on an archived item. Purging a column purges the cards in it. Purged IDs are remembered, and cannot be used again.
 - **C-24** Removing a label or a person removes it from every card.
-- **C-25** `person.merge` replaces `from` with `to` everywhere, in earlier and later ops alike. Renaming or removing `from` after the merge is invalid, so that it cannot affect `to`. `from` must be a local person: a Telegram member cannot be merged into anyone, or another member could take over their comments.
+- **C-25** `person.merge` replaces `from` with `to` everywhere, in earlier and later ops alike. Renaming or removing `from` after the merge is invalid, so that it cannot affect `to`. `from` must be a person typed in by hand: a user of the server cannot be merged into anyone, or somebody could take over their comments.
 - **C-26** `comment.set` is valid only when its author wrote the comment. Anyone may remove a comment, or restore it. The state keeps the comments removed from a card, so that `comment.restore` brings one back with its author and time: the op cannot carry them (C-27).
 - **C-27** The author and the time of an op come from the context, never from the op itself.
 
@@ -196,13 +209,13 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `ops` | Op log of each board |
 | `blobs` | Attachment content, by SHA-256 (C-38) |
 | `outbox` (F2) | Batches not confirmed yet |
-| `sync` (F2) | Group ID, last message read, snapshot base |
-| Session (F2) | A separate database managed by mtcute |
+| `servers` (F2, extension only) | Connected servers: ID, address, name of the Org, session |
+| `sync` (F2) | For each shared board: its server, the last op received, the user's rights |
 
 - **C-37** Texts not saved yet are kept in `localStorage`, which writes at once even while the page is closing. Each tab has its own; when a tab is closed, reloaded or crashes, another tab, or the next one, takes them over.
 - **C-31** An op and the state it produces MUST be written in the same transaction.
 - **C-32** Boards open in several tabs MUST stay aligned, through `BroadcastChannel`. A board is read, changed and written within one IndexedDB transaction, which Chrome serializes across tabs.
-- **C-33** The log is kept whole. The exception is `purge`: what the log says about the purged items is erased, on this computer, and only the purge itself is left, without names. With each op, the client also saves what depends on the state it found: the ops that take it back, and the names of what it was about. They are not part of the protocol.
+- **C-33** The log is kept whole. The exception is `purge`: what the log says about the purged items is erased, on this computer, and only the purge itself is left, without names. With each op, the client also saves what depends on the state it found: the ops that take it back, and the names of what it was about. On a local board they stay on the computer; on a shared one, the server computes them (F2-260).
 - **C-38** The content of a file is kept while a card has the file, and for 30 days after it was last removed. After that, the history still names the file, but undoing its removal is refused. Purging a card or deleting a board erases its files at once, unless another card uses them.
 - **C-34** The extension MUST request persistent storage, and tell the user when a write fails for lack of space. No change may be lost silently.
 - **C-35** The database has a version number and forward migrations, each with a test.
@@ -259,7 +272,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 ### 5.6 Permissions and privacy
 
 - **F1-50** Permissions: `storage`, `unlimitedStorage`, `activeTab`. No host permissions.
-- **F1-51** The content security policy MUST block every network connection, so that "nothing leaves your computer" is enforced by Chrome and not just promised.
+- **F1-51** The content security policy MUST block every network connection, so that "nothing leaves your computer" is enforced by Chrome and not just promised. In phase 2 this remains true for the pages of the local boards (F2-293).
 - **F1-52** Chrome 133 or later is required: earlier versions cannot move a card on the page without closing what is open in it, such as a title being edited while another tab moves cards.
 
 ### 5.7 Acceptance criteria
@@ -303,7 +316,7 @@ A view of its own, opened from the board, for the main aspects of the extension.
 - **F1-80** The interface is in English, Italian, German, French and Spanish. It starts with the language of Chrome, or English if it is not one of these, and can be changed in the settings. The change loads every open tab again, so that a page is never half in two languages: each tab MUST keep the texts being written in it, a tab with work in progress or an open question changes when that is done, and the settings stay open.
 - **F1-81** Every text the user can read is translated: also the messages, the history, what screen readers say, the names of the columns of a new board, the popup, and what Chrome shows about the extension. What the user has written is never translated.
 - **F1-82** Plurals, numbers and dates follow the rules of the language. A missing translation MUST fail the build.
-- **F1-83** What is written to a shared group (F2-30) stays in English: its members may use different languages.
+- **F1-83** The server (phase 2) answers with codes, never with sentences: each client says them in the language of its user.
 
 ### 5.11 Help and publication
 
@@ -313,189 +326,223 @@ A view of its own, opened from the board, for the main aspects of the extension.
 
 ## 6. Phase 2: shared boards
 
-### 6.1 Sign-in
+Requirements start from F2-201: the numbers below belonged to the withdrawn plan based on Telegram (section 11).
 
-- **F2-1** Telegram is optional: the user is asked to sign in only when sharing or joining a board. Local boards never need it.
-- **F2-2** Sign-in is by QR code, scanned from the user's Telegram app, plus the two-step verification password when the account has one. The password MUST NOT be stored or logged.
-- **F2-3** Before the QR code, a screen MUST explain in plain words that:
-  - the extension gets a full session of the account, private chats included, and uses it only for the groups the user connects;
-  - the session is stored in this browser, and whoever can use this Chrome profile can use it;
-  - it uses the Telegram API and is not an official Telegram app;
-  - the session can be ended here, or in Telegram under Settings > Devices.
-- **F2-4** **Sign out** MUST end the session on Telegram's servers and delete it from the browser. Boards stay, as local copies.
-- **F2-5** If the session is ended elsewhere, shared boards become read-only until the next sign-in. Pending changes are kept.
+### 6.1 The server
 
-### 6.2 Sharing a board
+- **F2-201** A server holds one **Org**: its users, its boards and their attachments. It is installed by whoever wants it, on their own Cloudflare account. Synapsis Publishing runs no server and never receives any data.
+- **F2-202** The server runs on Cloudflare Workers, with its data in Durable Objects backed by SQLite. It MUST work within the free plan, and MUST NOT need a payment card.
+- **F2-203** Data is divided so that boards do not slow each other down:
 
-- **F2-10** **Share** on a local board offers a **new group** (default) or an **existing group**.
-- **F2-11** For a new group, the extension creates a private supergroup named after the board, makes its history visible to new members, lets members pin messages, and shows an invite link.
-- **F2-12** An existing group is accepted only when all these conditions hold. When one does not, the extension MUST say which, and how to fix it. It MUST NOT change the group's settings itself.
+| Object | How many | Content |
+| --- | --- | --- |
+| Org | 1 | Name, description, users, sessions, invitations, list of boards, access rights, notifications, space used |
+| Board | 1 per board | State, log of the ops, open connections. The state is saved in blocks of many cards, not one row per card, and so is the history that is imported: rows read and written are limited each day |
+| Files | 16, chosen by the SHA-256 of the file | Attachments kept in the database (6.8). One object may hold only 1 GB on the free plan |
 
-| Condition | Reason |
-| --- | --- |
-| It is a supergroup | In basic groups, message numbers differ for each user |
-| It is private and has no linked channel | Strangers could read or write the board |
-| History is visible to new members | They need it to rebuild the board |
-| Auto-delete is off | Changes would disappear |
-| Slow mode is off | Changes would be blocked |
-| Members can send messages and files | Every change is a message |
-| The user is not an anonymous admin there | Changes need an author |
+- **F2-204** The server has a random ID and a pair of signing keys, created with it. Clients recognize a server by these, not by its address, which can change, for example when the Org starts using its own domain. The extension remembers the public key at the first connection, and accepts a new address for a known server only if it signs a challenge with that key. Before that, it sends neither the session nor any change.
+- **F2-205** The rules of the server (accounts, rights, order of the ops, attachments) MUST NOT depend on Cloudflare directly, but on interfaces for storage, connections, files and time. A version for Docker is not part of phase 2, but MUST remain possible without rewriting them.
+- **F2-206** The server also serves the web app: sign-up, sign-in, the shared boards and the administration of the Org. It is the same interface as the extension, in the same languages. It has a link to its own source code, as the license requires.
 
-- **F2-13** These conditions are checked again each time the board is opened. If one no longer holds, the board shows a warning, and becomes read-only when sending is impossible.
-- **F2-14** If the group already holds a board, the extension offers to join it. It MUST NOT create a second one. If two boards are started at once, the one with the lower message ID wins.
-- **F2-15** Sharing publishes an `init` message with a snapshot of the board, then one message per attachment. Before confirming, the user is told that all members, present and future, will see the whole board.
-- **F2-16** While sharing, the user can match local people to group members. This produces `person.merge` ops. Comments by "You" become comments by the user.
-- **F2-17** In a group with topics, messages go to a topic named "Pocket Kanban", created if the user has the right to; otherwise to General.
+### 6.2 Installation and maintenance
 
-### 6.3 Joining and leaving
+- **F2-210** The server is installed from Linux or macOS with one command, `curl -fsSL <address of the script on GitHub> | sh`. The script MUST:
+  - need neither `sudo` nor anything already installed, apart from `curl`, `tar` and a tool that computes SHA-256;
+  - do nothing if it is received only in part;
+  - install the CLI, and its own copy of Node, in a folder of the user, from fixed versions, each checked against a SHA-256 written in the script;
+  - ask its questions on the terminal, since its input is the script itself;
+  - stop with a clear message on systems it does not support.
 
-- **F2-20** A member joins a board by pasting an invite link, or by choosing from their groups. Only the group chosen is searched for a board.
-- **F2-21** The board is found through its pinned message or, failing that, by searching the group for `#PocketKanban`.
-- **F2-22** **Disconnect** stops the sync and keeps a local copy with a new board ID. The same happens when the user leaves the group or is removed from it. Messages in the group are not touched.
+  The guide also shows how to download the script, read it and then run it.
+- **F2-211** `pocket-kanban install` guides the user through the whole installation, and says at each step what it is about to do:
+  1. open Cloudflare's page to create an account, if there is none, and wait for it;
+  2. sign in to Cloudflare in the browser, asking only for the rights it needs, and choose the account if there are several;
+  3. choose the name of the server, which becomes part of its address, and register the free `workers.dev` name of the account if it has none;
+  4. create the server, its database and its secrets, and upload the web app;
+  5. check that the server answers;
+  6. show the address and the **setup token** for the first admin.
+- **F2-212** An installation that stops halfway can be run again: it goes on from where it was, and never creates a second server by mistake.
+- **F2-213** The setup token is random, of at least 128 bits, works once and expires after 24 hours. The server keeps only its hash. `pocket-kanban token` makes a new one. On a server that already has admins, a new token gives one of them a new password, or creates another admin: it is the way back in when the only admin is locked out. A new password given this way ends all the sessions of that person.
+- **F2-214** `pocket-kanban update` installs a new version, after a backup. If the new version changes neither the protocol nor the way data is saved, `update --undo` goes back to the previous one and loses nothing. Otherwise the CLI says, before updating, that going back means restoring the backup, and losing what was done after it. An update MUST NOT delete or rename the classes that hold the data.
+- **F2-219** The releases are signed. `update` checks the signature of what it downloads with a key contained in the CLI, and refuses anything else.
+- **F2-215** `pocket-kanban backup` saves everything in one file on the computer: Org, users, rights, boards, history and attachments, with the ID and the keys of the server (F2-204) and what is needed to check the passwords. Sessions, invitations, links and the keys of the external storage are not in it. The file is readable only by the user who made it, and the CLI says that it must be kept safe.
+- **F2-209** `restore` puts a backup on an empty server, also of another account: people sign in with the same password as before. It works in parts and can be resumed; if the daily limits of the free plan are not enough, it says how many days it will take, and the server opens to people only when it is complete. If the attachments do not fit in the database, it asks for an external storage first. System notifications have to be turned on again.
+- **F2-208** Every restore gives the logs a new **generation**, a random value exchanged at each connection. A client that finds a different one discards its confirmed copy, downloads the state again, sends its pending changes, and tells the user that what was done after the date of the backup may be missing.
+- **F2-216** `pocket-kanban status` shows version, address, users, boards, space used and whether an update exists. `storage` changes where the attachments are kept (6.8). `remove` deletes the server after asking to type its name, and suggests a backup first.
+- **F2-217** The CLI talks to the server with an **operator key**, created during the installation, kept on Cloudflare as a secret and on the computer in a file readable only by the user. If it is lost, or from another computer, signing in to Cloudflare again makes a new one, and the old one stops working.
+- **F2-218** `status` says when a new version exists, and the extension says it to admins. The web app does not check: the request would tell GitHub the address of the server.
 
-### 6.4 Message format
+### 6.3 Org, users and rights
 
-A board message has a part for people and a part for the extension:
+- **F2-220** The first admin enters the setup token, then first name, last name, nickname and password; then the name (at most 80 characters) and the description (at most 1,000) of the Org. Admins can change both later.
+- **F2-221** There are two roles:
 
-```
-Anna moved “Fix login” to Done
-▸ {"pk":1,"b":"Zk3…","i":"q81…","o":[{"t":"card.move","id":"c8f…","col":"d2k…","pos":"a3"}]}
-```
+| | Admin | User |
+| --- | --- | --- |
+| Boards | All of them, with edit rights | Those given to them, each with **edit** or **read-only** rights |
+| Create and delete boards, change their name, description and color | Yes | No |
+| Invite and remove people, change roles and rights | Yes | No |
+| Change the Org, see the space used | Yes | No |
 
-- **F2-30** The first part is a summary in English, at most 500 characters. It MUST describe the real content of the batch, so that the group makes sense without the extension.
-- **F2-31** The second part, the **envelope**, is compact JSON formatted as code inside a collapsed quote:
+- **F2-222** Boards have a name and a description of at most 1,000 characters. Deleting one asks to type its name, as in F1-3. The server refuses `board.set` from anybody who is not an admin. The name in the board is the one that counts; the list of the boards has a copy.
+- **F2-223** With **read-only** rights, a person sees the board, its attachments and its history, and can use the filters. They cannot change, comment, undo or export. The interface does not offer what is not allowed, and the server MUST refuse it anyway.
+- **F2-224** The server checks the rights at every request and for every batch. When they change, open connections follow at once: whoever loses a board sees it close, and its copy is deleted from their browser at the first contact with the server, as in F2-263.
+- **F2-225** There is always at least one admin: the last one cannot leave, be removed or become a user.
+- **F2-226** Removing a person ends their sessions and their access. If they were an admin, the invitations, the reset links and the connection codes they made stop working; the same happens when an admin becomes a user. What they did stays, with their name. The admin can also have the name replaced with "Former member" in every board, history included, with an op from the server (`person.erase`) that works like `purge`. The admin is told that names written inside texts, and backups already made, are not changed.
+- **F2-227** Everyone can change their own first name, last name, nickname and password, see where they are signed in, and end any of those sessions.
+- **F2-228** Limits: 200 users and 100 boards for each Org.
 
-| Field | Meaning |
-| --- | --- |
-| `pk` | Protocol version needed to read the message. This document defines version 1 |
-| `k` | Kind: `ops` (default), `init`, `snap` |
-| `b` | Board ID |
-| `i` | Batch ID, unique |
-| `o` | Array of ops |
-| `f` | For content in an attached file: `{ "sha", "size" }` |
+### 6.4 Invitations and sign-in
 
-- **F2-32** In JSON strings, `@`, `#` and `/` MUST be written as Unicode escapes, so that Telegram does not turn the board's text into mentions, hashtags or links. Link previews are off.
-- **F2-33** The whole message MUST fit in 4,096 characters. A larger batch is split. A single op that does not fit is sent as an attached JSON file, with the envelope in the caption (at most 1,024 characters).
-- **F2-34** `file.add` travels alone in its batch, in the caption of the message that carries the file. `msg` is that message's ID.
-- **F2-35** Messages that are not board messages are ignored, and MUST NOT be stored.
-- **F2-36** The summary of an assignment or a mention contains a real Telegram mention of the person, when known.
+- **F2-230** To invite somebody, an admin enters first name, last name, role and, for a user, the boards with their rights. The result is a link, shown only once, that the admin sends by any means they like. The server sends nothing.
+- **F2-231** The link contains a random secret of at least 128 bits, after the `#`, so that it reaches neither the logs of the server nor the previews made by chat apps. The server keeps only its hash.
+- **F2-232** **Opening the link does not use it up.** It works once, when the person confirms, and expires after 7 days. Admins see the pending invitations, and can cancel them or make a new link.
+- **F2-233** The page of the invitation shows the name and the description of the Org and the names of the boards the person will see. The person can correct their first and last name, chooses a nickname and a password, and enters the board at once.
+- **F2-234** The nickname has 3 to 30 characters among `a–z 0–9 . _ -`, is unique in the Org, and is what the person signs in with. Capitals make no difference.
+- **F2-235** The password has 10 to 128 characters, of any kind. The most common passwords, and those that contain the nickname, are refused. It is never stored or logged: the server keeps a salted hash, made with an algorithm and a cost recommended by OWASP at the time of release (risk R1).
+- **F2-236** Without email there is no automatic recovery. An admin makes a **reset link**, with the same rules as an invitation, which expires after 24 hours. Using it ends all the sessions of that person, and the admin sees that it was used. Admins cannot see or choose the passwords of others.
+- **F2-237** Repeated failed attempts slow down the next ones, for that nickname and for that network address. An account is never blocked for good. The answer never tells whether a nickname exists. The computation of the hashes does not run in the object of the Org, so that many attempts do not stop everybody else.
+- **F2-238** A session lasts 30 days from the last use. In the browser it is a cookie that scripts cannot read, sent only to that server and only over HTTPS. Signing out deletes from the browser every copy of the boards of that server (F2-263).
 
-### 6.5 Valid messages
+### 6.5 The extension and the servers
 
-- **F2-40** Message content is untrusted input. A message counts only when all of these are true:
-  - its envelope parses, respects the schema and has the right board ID;
-  - its sender is a user: not a channel, not an anonymous admin;
-  - it is not forwarded and was not sent through a bot;
-  - it was not edited (an edit date with the "hide edit" flag, set for example by a reaction, does not count as an edit);
-  - its batch ID has not been seen before.
-- **F2-41** A board message that is later edited or deleted becomes **void**: its ops no longer count, unless a snapshot already includes them (6.7).
-- **F2-42** `pk` is read before anything else in the envelope is validated. Any new op type or field needs a higher `pk`. If a message for this board, from a valid sender, has a `pk` higher than the version supported, the board becomes read-only and asks to update the extension. The client MUST NOT skip the message and go on, or its board would differ from the others.
+- **F2-240** The extension is recommended, not required. The web app does everything on the shared boards, apart from what needs the extension: local boards, cards from any page, several servers in one place, and opening a board without a connection. After signing up, a page explains this and helps to install it and connect it.
+- **F2-241** To connect it, the web app shows a **connection code**, with the address of the server and a secret that works once and expires after 10 minutes. The user pastes it into the extension. Chrome asks for access to that address only, then the extension gets a session of its own, which the user can end from either side. The server records the origin of the extension, and accepts that session only from there.
+- **F2-242** An extension can be connected to several servers. The menu of the boards groups them: local ones first, then those of each Org, with its name.
+- **F2-243** Disconnecting a server ends the session, deletes its boards from the browser and gives back to Chrome the access to its address. If there are changes not sent yet, it asks first.
+- **F2-244** The popup can add a card to any board, local or shared, that the user can edit. If there is no connection, the card waits in the outbox, and the popup says so.
+- **F2-248** The extension has a service worker, which sends the outbox and checks the notifications when no shared board is open. A lock (Web Locks) makes sure that only one, the worker or a page, sends at any time.
+- **F2-245** **Copying a local board to a server** is possible for its admins, from the menu of the board. The history and the attachments go with it, after telling that everyone with access will be able to read texts that were changed and comments that were deleted. The admin gives people their rights first, and can then match the people of the board to users (`person.merge`). What was done by "You" is rewritten as done by that admin, in the state and in the history. The times stay those of the local board: it is the only exception to F2-250. The server checks everything as for an import (F1-42). The copy is sent in parts, can be resumed, is seen by nobody until it is complete, and leaves nothing behind if it is abandoned.
+- **F2-246** Once the copy is complete, the extension asks whether to delete the local board or keep it. Kept, it is a separate board, with no link to the shared one.
+- **F2-247** Nothing about the local boards is ever sent to a server, except by F2-245.
+- **F2-249** Admins can export a shared board to a file. When it is imported as a local board, its users become people typed in by hand, with new IDs. The comments already there keep the name of their author and cannot be edited, only deleted: nobody can prove who wrote them.
 
 ### 6.6 Synchronization
 
-- **F2-50** **Order.** The order of confirmed ops is the message ID, then the position in the batch. It is the same for everyone. Clocks are never used to order changes.
-- **F2-51** **What the user sees** is the confirmed state with the user's pending ops applied on top. When other changes arrive, pending ops are applied again over the new confirmed state.
-- **F2-52** **Sending.** Local ops take effect at once and go to the outbox. A batch leaves 500 ms after the first op, with at most one message every 3 seconds per client. Ops made in between go together in the next batch.
-- **F2-53** On `FLOOD_WAIT` or `SLOWMODE_WAIT` the client MUST wait for the time requested, and show that sync is delayed.
-- **F2-54** **Retries.** The outbox survives a restart. Before resending a batch, the client MUST read the group's new messages and check that it is not already there. Retries reuse the same batch ID and the same Telegram `random_id`.
-- **F2-55** **Opening a board.** The client:
-  1. looks for a newer snapshot;
-  2. checks again, by ID, the board messages after its base, to find those edited or deleted;
-  3. reads the messages after the last one it knows;
-  4. sends its outbox.
-- **F2-56** **Gaps.** If live updates skip something, the client MUST fetch what is missing before applying what follows.
-- **F2-57** **Connection.** The connection exists only while a shared board is open. With several tabs, one holds it for all, chosen with Web Locks. Cards created in the popup with no board open wait in the outbox until the next opening, and the popup says so.
-- **F2-58** **Status.** The board always shows one of: synced, sending (with the number of pending changes), offline, read-only (with the reason).
+- **F2-250** **Order.** The server gives each op a number, its author and its time. This order is the same for everyone. The clocks of the clients are never used.
+- **F2-251** The server applies each batch with the same reducer as the clients, and saves it before telling anyone. Invalid ops are skipped (C-21) and never reach the log: the sender is told which ones, and why.
+- **F2-252** **What the user sees** is the confirmed state with the user's pending ops applied on top. When other changes arrive, pending ops are applied again over the new confirmed state. If a pending change no longer makes sense, the user is told, and a text is never lost (F1-25).
+- **F2-253** **Sending.** Local ops take effect at once and go to the outbox, which survives a restart. They leave within 300 ms, together with those made in between.
+- **F2-254** **Retries.** Each batch has a unique ID, and the server remembers it with the log: sending it again gives the same answer, and never applies it twice.
+- **F2-255** **Opening a board.** The client shows its own copy at once, then asks for what comes after the last op it knows. If too much is missing, it gets the whole state instead. The history is read a page at a time.
+- **F2-256** **Gaps.** If the numbers it receives skip something, the client MUST fetch what is missing before applying what follows.
+- **F2-257** **Connection.** There is one connection for each open board. With several tabs on the same board, one tab holds it for all. Idle connections MUST let the server sleep, so that they use none of its daily allowance.
+- **F2-258** **Status.** The board always shows one of: up to date, sending (with the number of pending changes), offline, read-only, server not available (with the reason, such as the daily limit reached and when it ends).
+- **F2-259** **Without a connection** the board can still be used in full. The web app keeps working only if it is already open; the extension also opens the boards it already has.
+- **F2-260** **History and undo.** With each op, the server computes and saves what phase 1 saves on the computer (C-33): the ops that take it back, the names, what is only a consequence. It sends them with the history. Each person undoes and redoes their own actions, from any of their browsers, and never those of others. A batch that undoes or redoes says which action it is about: the server checks F1-63 on the confirmed state, and refuses the whole batch if somebody has changed something since; the client does the same when it applies its pending batches again. The saves of the same text (F1-68) are joined by the server.
+- **F2-261** Two people changing the same text at the same time: the last one wins, and the other version is in the history. While somebody is writing in a text, a change by others does not replace what is being written.
+- **F2-262** Purging and the 30 days of the removed files (C-33, C-38) apply on the server and, from there, in every browser.
+- **F2-263** **No unsent change is lost silently** (C-34), also when access ends:
+  - session expired or ended from elsewhere: the board closes, and its copy, the pending changes and the drafts wait, hidden, for the same person to sign in again; anybody else who signs in there is asked whether to delete them;
+  - rights reduced to read-only, or board taken away: the person sees which changes were not sent, can copy their texts, and only then they are deleted;
+  - signing out or disconnecting with changes still pending: it asks first.
+- **F2-264** A connection is opened with a ticket that works once, for 30 seconds, obtained with the session over HTTPS. The session is never in an address.
 
-### 6.7 Snapshots
+### 6.7 Versions
 
-- **F2-60** A snapshot is a message of kind `snap` with a compressed JSON file attached: the confirmed state, the message ID it goes up to (`upTo`), its SHA-256, purged IDs, person merges, and the last 500 batch IDs.
-- **F2-61** A snapshot is due after 200 batches since the last one. The author of the 200th sends it. If none appears within 5 minutes, any client online sends it, after a random delay of up to 60 seconds.
-- **F2-62** A read-only client, or one that has not read everything up to `upTo`, MUST NOT send snapshots.
-- **F2-63** The **base** of a board is the valid snapshot with the highest `upTo`; between equals, the one with the lowest message ID. The `init` message is the first base; its `upTo` is its own message ID. The confirmed state is the base plus the valid messages after `upTo`.
-- **F2-64** What the base includes is frozen: editing or deleting a message up to `upTo` has no effect.
-- **F2-65** The base always wins, so that all clients agree. When a new base differs from the client's own state at the same point, the client MUST keep a copy of its previous state for 30 days, tell the user, and let them open it as a local board.
-- **F2-66** The latest snapshot is pinned silently when the user has the right to, and the user's previous one is unpinned. Its summary contains `#PocketKanban`.
+- **F2-265** The extension updates by itself, the servers do not. The protocol has a version number, exchanged before anything else.
+- **F2-266** The web app always has the version of its server. The extension MUST support the current version of the protocol and every one published in the previous 12 months, and at least the previous one.
+- **F2-267** Any new op, field or change in the rules of the reducer needs a new version of the protocol. With an older server, the extension does not offer what that server does not know, and tells admins that an update exists.
+- **F2-268** If the two have no version in common, the board is read-only on the last copy, and says which of them must be updated. Pending changes are kept.
 
-### 6.8 Notifications
+### 6.8 Attachments
 
-- **F2-70** Every board message is sent either silently or with sound. The sound is decided by the sender, from the board's `notify` setting:
+- **F2-270** Attachments go through the server, which checks the rights each time. There are no public links.
+- **F2-271** At the beginning they are kept in the database of the server, up to **3 GB** in total, so that the rest of the 5 GB of the free plan is always left for the boards.
+- **F2-272** `pocket-kanban storage` can move them to an external storage, during the installation or at any later time:
 
-| Event | Key | Default |
+| Storage | Free | What the user has to do |
 | --- | --- | --- |
-| A card is assigned to someone else | `assigned` | on |
-| Someone else is mentioned in a comment | `mentioned` | on |
-| A card moves from another column to a `done` column | `completed` | on |
-| A card is created | `created` | off |
-| A comment is added | `commented` | off |
+| Cloudflare R2 | 10 GB | Activate R2 on Cloudflare, with a payment method. The CLI does the rest |
+| Backblaze B2, or any other compatible with S3 | 10 GB on B2, with no card | Create an account and a key, and give it to the CLI |
 
-- **F2-71** A batch rings if at least one of its ops does. `init`, snapshots and everything else are silent.
-- **F2-72** Any member can change the setting; it applies to the whole board. The interface MUST make clear that a sound reaches the whole group, not only the person concerned.
+- **F2-273** Moving them MUST NOT interrupt the work or lose files: each one is deleted from the old place only after it has been read back from the new one and its SHA-256 matches. The move can be interrupted and resumed, and can go back to the database if they fit.
+- **F2-274** The external storage has a limit too, 10 GB unless the admin changes it, so that nobody pays without having chosen to. Before raising it, the CLI links the page with the current prices, and says that some storages also charge for downloads beyond a threshold.
+- **F2-275** The administration page shows the space used, by attachments and by each board. At 80% of a limit (attachments, one board, the whole server) it warns the admins and explains how to get more. When the attachments reach 100%, new files are refused, with the reason, and everything else goes on working. When a board or the server is full, boards become read-only, and changes wait in the outbox: only deleting forever is still possible. The 5 GB are shared with whatever else is in the same Cloudflare account.
+- **F2-276** The same content is stored once for the whole Org. Its key is its SHA-256, checked when it is received and again by the client that downloads it (it is discarded if it does not match). Knowing the SHA-256 is not enough to read a file: `file.add` is valid only if that person has just uploaded the content, or can already read it on another board.
+- **F2-278** The content is sent first, and the op after. The server refuses an op without its content. If a file added without a connection is then refused, it stays in the browser until the user saves it elsewhere or discards it.
+- **F2-279** The objects of the files keep the list of the boards that need each content. It is deleted 24 hours after the last one stops needing it, after checking again. What was uploaded and never used is deleted in the same way.
+- **F2-277** Attachments are not downloaded with the board, but when they are opened; the previews of the images, when the card is opened. The limits and the types with a preview are those of phase 1 (F1-22). The server sends a file only as a download, never as a page.
 
-### 6.9 Attachments
+### 6.9 Notifications
 
-- **F2-80** Attachments are not downloaded with the board. They are fetched when opened, then kept in the browser. Image previews are fetched when the card is opened.
-- **F2-81** A downloaded file MUST match its size and SHA-256, or it is discarded with an error.
-- **F2-82** If its message was deleted, the file is shown as no longer available.
+- **F2-280** Each person decides, for each board, what to be told about. Nobody is told about what they did themselves.
+
+| Event | Default |
+| --- | --- |
+| A card is assigned to me | on |
+| I am mentioned in a comment | on |
+| A card moves from another column to a `done` column | on |
+| A card is created | off |
+| A comment is added | off |
+
+- **F2-281** In a comment, `@` opens the list of the people who can see the board.
+- **F2-282** Notifications are in a list, in the web app and in the extension, with the board, the card, the author and the time. Opening one opens the card. The list keeps the last 200 of the last 90 days.
+- **F2-283** The icon of the extension shows how many are unread, for all its servers together. With a board open it changes at once; otherwise, the extension asks each server every 5 minutes, while Chrome is open.
+- **F2-284** **System notifications** are off until the user turns them on, in the web app or in the extension: only then the browser asks for the permission. They can be turned off for each server. Several events close together make one notification.
+- **F2-285** The web app receives them also when it is closed, through the push service of the browser, whose maker sees that something has arrived but not its content. The server sends them in small groups, since each request can make only 50 calls on the free plan. The extension uses the check of F2-283, with no push service.
 
 ### 6.10 Security and privacy
 
-- **F2-90** The Telegram module MUST expose only the functions this document needs, all limited to connected groups. Listing groups is allowed only while the user is choosing one.
-- **F2-91** Updates from other chats, which Telegram delivers anyway, MUST be discarded without being stored by our code, logged or shown. mtcute keeps its own cache of the account's contacts and chats: the privacy policy says so.
-- **F2-92** The session is stored unencrypted in the browser profile: whoever can read the profile can use it. The privacy policy and the sign-in screen say so.
-- **F2-93** No content from a message may reach the page as HTML. Text is inserted as text.
-- **F2-94** Every update of mtcute is reviewed before it is adopted, with the lockfile's integrity hashes. No remote code.
-- **F2-95** The content security policy allows connections only to `wss://*.web.telegram.org`, and WebAssembly (`wasm-unsafe-eval`), which mtcute needs.
-- **F2-96** `api_id` and `api_hash` are provided at build time, not committed. They can be extracted from the published extension: they identify the app, and are not treated as a secret that protects users.
-- **F2-97** No analytics, no error reporting to third parties.
+- **F2-290** Everything travels over HTTPS and secure WebSockets. The extension refuses any other address.
+- **F2-291** What comes from a client is untrusted for the server, and what comes from a server is untrusted for the extension: both validate schema, limits and size. Nothing received reaches the page as HTML. The extension never runs code received from a server.
+- **F2-292** The server accepts changes only from its own web app and from connected extensions: it checks the origin of each request and connection, besides the session.
+- **F2-293** **Local boards keep the promise of F1-51.** They stay in a page of their own, with a stricter security policy written in the page itself, so that Chrome still blocks every connection from it. Shared boards open in another page, which can connect only to `https:` and `wss:` addresses. The addresses of the servers cannot be known in advance, so there it is our code, with its tests, and not Chrome, that contacts only the connected servers. The documents MUST NOT promise more than this.
+- **F2-294** New permissions of the extension: `alarms`, and, only when the user asks for what needs them, access to the address of each server and `notifications`. The update to 2.0 MUST NOT make Chrome disable the extension until the user accepts something.
+- **F2-295** Shared boards are not encrypted end to end: whoever manages the server and its Cloudflare account can read everything, and so can Cloudflare. The page of the invitation, the help and the privacy policy MUST say so in plain words.
+- **F2-296** The Org is responsible for the personal data on its server. The documents explain where the data is, how to export and delete it, and how to remove a person.
+- **F2-297** Secrets (session keys, operator key, push keys, keys of the external storage) are only on Cloudflare, and never in the repository or in the logs. The backup contains only those listed in F2-215. The logs of the server contain no names, texts or links.
+- **F2-298** No analytics, and no error reports to third parties.
+- **F2-299** Before 2.0.0 is published, the server, the sign-in and the CLI have an independent security review, and the privacy policy, the store listing and its data disclosure are updated: from then on, the extension can send data to the servers the user connects.
 
-### 6.11 Telegram and Chrome Web Store rules
+### 6.11 Acceptance criteria
 
-- **F2-100** The name and the icon MUST NOT contain the word "Telegram" or its logo. The store listing and the first-run screen MUST state clearly that shared boards use the Telegram API.
-- **F2-101** The extension acts on the account only after an explicit action by the user: connecting a group is the consent to post board messages there.
-- **F2-102** The extension does not open channels. This is our reading of the rule on sponsored messages, which concerns access to channel content; it is to be checked again before release.
-- **F2-103** The privacy policy and the store's data disclosure MUST be updated before phase 2 is published.
-
-### 6.12 Acceptance criteria
-
-1. With two clients online, a change made on one appears on the other within 2 seconds in 95% of cases.
-2. For any sequence of ops, delays, disconnections, retries, edits and deletions, all clients that have read the same history have the same state. Checked with property-based tests on a simulated group.
+1. With two clients online, a change made on one appears on the other within 1 second in 95% of cases.
+2. For any sequence of ops, delays, disconnections, repetitions and restarts of the server, all clients that have received the same ops have the same state as the server. Checked with property-based tests.
 3. A client offline for a week, with 100 pending changes, realigns without losing or repeating any.
-4. A new member sees the complete board of a group with 10,000 board messages in under 10 seconds.
-5. Ordinary conversation in the group never changes the board and is never stored.
-6. After signing out, the session is no longer listed in Telegram under Devices.
+4. A person opens for the first time a board with 1,000 cards and 10,000 past changes in under 3 seconds.
+5. No request of a user changes, or reads, a board they have no right to. Every request of the server has a test for each role.
+6. A link opened 100 times by programs that make previews still works for the person invited, once.
+7. Starting from a computer with nothing installed and from no Cloudflare account, a person who has never seen the project has a working server in under 15 minutes, on macOS and on Linux.
+8. A server restored from a backup on another account has the same users, rights, boards, history and attachments.
+9. A normal working day of 20 people uses less than half of each daily limit of the free plan.
+10. With the network off, the local boards work exactly as in phase 1.
+11. After a restore, or after losing access, no client shows changes that the server does not have as confirmed, and no pending change disappears without the user being told.
 
 ## 7. Known limits
 
-- **Trust.** Members are equal: any of them can empty a board or publish a wrong snapshot. Archive, history and local copies reduce the damage; they do not prevent it. Shared boards are for people who trust each other.
-- **Blocking a board.** A member can stop everyone by writing a message with a protocol version that does not exist. Deleting that message unblocks the board.
-- **Concurrent edits to the same text.** The last one wins. Texts are not merged.
-- **Account restrictions.** Telegram puts accounts that use unofficial clients under observation, and may limit unusual activity. We keep the volume low, but cannot exclude it.
-- **Service dependency.** If Telegram changes its rules or its API, sync may stop. Boards remain usable locally.
+- **The free plan is not guaranteed.** Cloudflare can change it or end it. When a daily limit is reached, the server answers with errors until midnight UTC, with no charge; people go on working on their copy, and changes leave later. The free `workers.dev` address is meant for personal projects: the guide suggests the paid plan and a domain of its own to whoever depends on the server for work.
+- **Trust.** Admins can read and delete everything, and people with edit rights can empty a board. Archive, history and backups reduce the damage; they do not prevent it.
+- **Unwanted traffic.** Whoever knows the address of a server can send it requests until its daily limits run out. Nobody pays, and no data is exposed, but the server stops until the next day. The paid plan and a domain of its own, with Cloudflare's filters, reduce the risk.
+- **Lost server.** Whoever deletes the server from Cloudflare deletes the data. Only a backup brings it back.
+- **Concurrent edits to the same text** are not merged (F2-261).
+- **Notifications in the extension** can arrive up to 5 minutes late when no board is open, and only while Chrome is running.
+- **The CLI** does not run on Windows, except inside WSL. The boards work on any system.
 
 ## 8. Risks to verify before phase 2
 
-A throwaway prototype, with two Chrome profiles and a test group, MUST answer these questions before phase 2 starts. None has been tried yet.
+A throwaway prototype MUST answer these questions before the rest of phase 2 starts. It needs a free Cloudflare account. None has been tried yet.
 
 | # | Question | If the answer is no |
 | --- | --- | --- |
-| R1 | Does mtcute work in an extension page, with its WebSocket and WebAssembly? | Another library, or phase 2 is redesigned |
-| R2 | Are code and collapsed quote accepted together, and does the text come back unchanged? | Code only, or an attached file |
-| R3 | Do the escapes in F2-32 prevent mentions, hashtags and links? | Encode the envelope |
-| R4 | Do edited and deleted messages show up the same way for those online and those who read later? | Review F2-40 and F2-41 |
-| R5 | Is one message every 3 seconds sustainable for an hour without `FLOOD_WAIT`? | Longer interval |
-| R6 | Does search find `#PocketKanban` within seconds of sending? | Rely on the pinned message |
-| R7 | Is the time between two clients under 2 seconds? | Review the target |
+| R1 | Can a password be checked at a safe cost, with Argon2id in WebAssembly, on the free plan? The documentation gives 10 ms of computing for each request, and 30 seconds for Durable Objects, but it is not clear that they apply to the free plan. The built-in PBKDF2 seems to stop at 100,000 rounds, against the 600,000 recommended | The browser does most of the work before sending, and the server adds a fast hash with a secret of its own, kept in the backup too. Length, common passwords and nickname are then checked only in the browser, and an unknown nickname gets a false but constant salt |
+| R2 | On a new account without a payment card, can the CLI create the server, the database, the secrets and the address without other steps by hand? | Guide the user through the missing steps, or another platform |
+| R3 | Can files of 20 MB be received, checked and sent back from the database? | Send them in parts, or a lower limit until an external storage is connected |
+| R4 | Does a board with 5,000 cards and 50 open connections wake up within the limits of time and memory, and with how many rows read? | Change the size of the blocks, or lower the limits |
+| R5 | How much of the daily limits does a working day of 20 people use? And restoring, or copying, a board with 10,000 past changes? | Send changes together, fewer checks for the notifications, bigger blocks |
+| R6 | In the extension, does a stricter policy written in the page of the local boards really block every connection, while the other page connects to an address allowed by the user? | Block the connections of the local page in another way, or withdraw the promise before 2.0 and say so |
+| R7 | Can `notifications` be asked for only when needed, and do push messages work from the server? | System notifications only while a board is open |
+| R8 | Can a new version be installed and undone without losing data? Can a backup be restored on another account, with clients that realign? | Going back only by restoring a backup |
 
-**Go/no-go:** R1 decides whether phase 2 exists in this form. The others change details.
+**Go/no-go:** R1, R2 and R4 decide whether phase 2 exists in this form. The others change details.
 
 ## 9. Testing
 
-- **Unit:** reducer, validation, positions, message format, store migrations. Coverage of at least 80%, and 100% of op types.
-- **Property-based:** convergence (6.12, criterion 2); no input, however malformed, makes the reducer or the parser fail.
-- **Integration:** sync engine on a simulated `SyncTransport` with delays, duplicates, gaps, edits and deletions.
-- **End-to-end:** Playwright on the built extension: board, popup, keyboard, export and import. In phase 2, two browser profiles on the simulated group.
-- **Telegram:** a manual suite on Telegram's test servers before each release. Never with personal accounts in automated tests.
+- **Unit:** reducer, validation, positions, protocol, rights, store migrations. Coverage of at least 80%, and 100% of op types.
+- **Property-based:** convergence (6.11, criterion 2); no input, however malformed, makes the reducer or the parsers fail.
+- **Integration:** the server in Cloudflare's local runtime, with its real database; the sync engine on a simulated network with delays, repetitions and gaps.
+- **End-to-end:** Playwright on the built extension and on the web app served by a local server: several people, roles, invitations, offline. The same tests of the board run on local and shared boards.
+- **CLI:** the script and the commands on macOS and on two Linux distributions, against a simulated Cloudflare; before each release, by hand on a real test account.
 
 ## 10. Delivery plan
 
@@ -511,11 +558,13 @@ A throwaway prototype, with two Chrome profiles and a test group, MUST answer th
 | **1.8** | Languages: English, Italian, German, French, Spanish | 5.10 complete |
 | **1.9** | Help, privacy policy, store listing | **1.0.0 on the Chrome Web Store** |
 | **2.0** | Prototype for the risks in section 8 | Go/no-go decided |
-| **2.1** | Sync engine on a simulated group | Criterion 2 of 6.12 met |
-| **2.2** | Telegram module: sign-in, sending, receiving, catching up | Two profiles in sync |
-| **2.3** | Sharing, joining, existing groups, snapshots | Criteria 3 and 4 of 6.12 met |
-| **2.4** | Notifications, attachments, status, errors | All criteria in 6.12 met |
-| **2.5** | Security review, privacy policy, store listing | **2.0.0 on the Chrome Web Store** |
+| **2.1** | Server: Org, users, invitations, sign-in, roles and rights | 6.3 and 6.4 complete; criteria 5 and 6 of 6.11 met |
+| **2.2** | Synchronization, history and attachments, in the database of the server | 6.6 complete; criteria 1 to 4 met |
+| **2.3** | Web app: shared boards, invitations, profile, administration | An Org can work with the browser alone |
+| **2.4** | Script and CLI: install, update, backup, restore, external storage | 6.2 complete; criteria 7 and 8 met |
+| **2.5** | Extension: connected servers, cards from the popup, copy of a local board | 6.5 complete; criterion 10 met |
+| **2.6** | Notifications: list, icon, system | 6.9 complete; criterion 9 met |
+| **2.7** | Security review, change of license, guides, privacy policy, store listing | **2.0.0 on GitHub and on the Chrome Web Store** |
 
 ## 11. Further decisions
 
@@ -524,16 +573,25 @@ Confirmed on December 24, 2026.
 1. Due dates have no time, and there are no reminders.
 2. Descriptions and comments are Markdown (changed on December 24, 2026; at first, plain text with links).
 3. Attachments are at most 20 MB each.
-4. Only its author can edit a comment; anyone can delete it.
+4. Only its author can edit a comment; anyone can delete it (on shared boards, anyone with edit rights).
 5. The interface is in English, Italian, German, French and Spanish (changed on December 24, 2026; at first, English only).
-6. Public groups, and groups linked to a channel, are refused.
-7. The license is PolyForm Noncommercial 1.0.0, as for Bolt Reader.
+6. The license is PolyForm Noncommercial 1.0.0, as for Bolt Reader (until version 1.x; see 8).
+
+Confirmed on December 26, 2026.
+
+7. Shared boards no longer go through Telegram: a server of one's own is more robust. The previous plan is in the history of this file, up to version 1.0.0.
+8. From version 2.0 the whole repository (extension, server, web app and CLI) is under the AGPL-3.0: companies can use it freely, and whoever offers a modified version over the network must publish it. Synapsis Publishing can still grant other licenses, so contributions from others need an agreement that allows it. The versions already published keep their license.
+9. The platform is Cloudflare. Vercel's free plan is only for personal or non-commercial use, and its connections close after 5 minutes. Google Cloud needs a billing account. Supabase pauses after a week without use. Render deletes its free database after 30 days.
+10. Attachments start in the database, and can move to a storage compatible with S3. Google Drive would need a Google project for each Org, and GitHub is not meant to store files.
 
 ## 12. References
 
-- [Telegram API terms](https://core.telegram.org/api/terms)
-- [Unofficial clients under observation](https://core.telegram.org/api/obtaining_api_id)
-- [QR code sign-in](https://core.telegram.org/api/qr-login)
-- [Supergroups and channels](https://core.telegram.org/api/channel)
-- [Handling updates and gaps](https://core.telegram.org/api/updates)
-- [mtcute guide](https://mtcute.dev/guide/)
+- [Cloudflare Workers: limits](https://developers.cloudflare.com/workers/platform/limits/)
+- [Durable Objects: limits](https://developers.cloudflare.com/durable-objects/platform/limits/) and [prices](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+- [Durable Objects: WebSockets and hibernation](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)
+- [Cloudflare R2: prices](https://developers.cloudflare.com/r2/pricing/)
+- [Backblaze B2: S3-compatible API](https://www.backblaze.com/docs/cloud-storage-s3-compatible-api)
+- [OWASP: password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- [Chrome: optional permissions](https://developer.chrome.com/docs/extensions/reference/api/permissions)
+- [Web Push](https://www.rfc-editor.org/rfc/rfc8030)
+- [AGPL-3.0](https://www.gnu.org/licenses/agpl-3.0.html)
