@@ -60,11 +60,14 @@ export class Link {
   }
 
   /** Closes this connection, which is no good, and opens another one. */
-  restart(): void {
+  restart(why: Trouble = 'server'): void {
     const wire = this.#wire;
-    this.#lost('server');
+    this.#lost(why);
     wire?.close();
   }
+
+  /** There is no network: without this, only the next ping would find out. */
+  cut(): void { if (this.#wire) this.restart('offline'); }
 
   close(): void {
     this.#closed = true;

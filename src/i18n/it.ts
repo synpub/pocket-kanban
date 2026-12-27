@@ -1,5 +1,6 @@
 import type { Words } from './en';
 import { grammarOf } from './grammar';
+import { org } from './org/it';
 
 const { quote: q, quoteOr: or, number, count, stop } = grammarOf('it', '“', '”');
 const cards = (n: number): string => count(n, 'card', 'card');
@@ -7,6 +8,8 @@ const files = (n: number): string => count(n, 'file', 'file');
 const toward = (up: boolean | null): string => (up === null ? '' : up ? ' più in alto' : ' più in basso');
 
 export const it: Words = {
+  org,
+
   chrome: {
     description: 'Una bacheca kanban che vive in Chrome. Tutto resta sul tuo computer.',
     addCard: 'Aggiungi una card a Pocket Kanban',
@@ -34,12 +37,13 @@ export const it: Words = {
 
   errors: {
     'not-found': 'Questa bacheca non esiste più.',
-    'invalid-op': 'Questa modifica non è più possibile. La bacheca potrebbe essere cambiata in un’altra scheda.',
+    'invalid-op': 'Questa modifica non è più possibile. Nel frattempo la bacheca potrebbe essere cambiata.',
     'limit': 'Qui non c’è più posto. Rimuovi qualcosa che non ti serve e riprova.',
     'missing-file': 'Non è stato possibile leggere il file. Prova ad aggiungerlo di nuovo.',
     'file-too-large': 'Il file supera i 20 MB.',
     'storage-full': 'Non c’è più spazio, quindi la modifica non è stata salvata. Libera spazio sul disco o elimina qualche allegato.',
     'outdated': 'Pocket Kanban è stato aggiornato. Ricarica questa pagina per continuare.',
+    'read-only': 'Puoi solo leggere questa bacheca.',
     'storage': 'Non è stato possibile salvare la modifica. Riprova.',
     'not-a-board': 'Questo file non è una bacheca esportata da Pocket Kanban.',
     'damaged-file': 'Questo file è danneggiato, quindi non è stato importato nulla.',
@@ -74,7 +78,7 @@ export const it: Words = {
       `Questa card è stata ${archived ? 'archiviata' : 'eliminata'}${inOtherTab ? ' in un’altra scheda' : ''}${unsaved ? ' prima che questo fosse salvato:' : '.'}`,
     cardDeletedUnsaved: 'La card è stata eliminata prima che questo fosse salvato:',
     partRemoved: (inOtherTab) => `Ciò a cui questo apparteneva è stato rimosso${inOtherTab ? ' in un’altra scheda' : ''}:`,
-    changedElsewhere: 'Non salvato, perché modificato in un’altra scheda:',
+    changedElsewhere: 'Non salvato, perché nel frattempo è stato modificato:',
     noColumn: 'Non aggiunto, perché la sua colonna non c’è più:',
     fromClosedTab: 'Questo era in corso di scrittura in un’altra scheda, ora chiusa:',
     columnAdded: (col) => `Colonna ${q(col)} aggiunta`,
@@ -328,7 +332,7 @@ export const it: Words = {
     editing: 'Modifica il commento',
     edited: ' (modificato)',
     replace: 'Sostituire il testo più recente?',
-    replaceText: (now) => `Questo commento è stato modificato in un’altra scheda, e ora è: ${q(now)}`,
+    replaceText: (now) => `Nel frattempo questo commento è stato modificato, e ora è: ${q(now)}`,
     delete: 'Eliminare questo commento?',
     deleteText: 'Sarà rimosso dalla card.',
     deleted: 'Commento eliminato',

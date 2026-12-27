@@ -1,5 +1,6 @@
 import type { Drafts } from '../../board/drafts';
 import { cleanLine } from '../../board/text';
+import { isReading } from '../access';
 import { el } from '../dom';
 import { SavedText } from './saved-text';
 
@@ -20,7 +21,7 @@ export class TextField {
 
   constructor({ label, maxLength, drafts, field, save, onEnter }: TextFieldOptions) {
     const area = el('textarea', {
-      attrs: { rows: 1, maxlength: maxLength, 'aria-label': label },
+      attrs: { rows: 1, maxlength: maxLength, 'aria-label': label, readonly: isReading() },
       on: {
         input: () => this.#text.typed(),
         keydown: (event) => {

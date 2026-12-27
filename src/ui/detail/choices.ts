@@ -1,9 +1,10 @@
 import { addLabel, addPerson } from '../../board/details';
 import { t } from '../../i18n';
-import type { Op } from '../../model/schema';
+import { isUser, type Op } from '../../model/schema';
 import type { BoardState, Card } from '../../model/types';
 import { el } from '../dom';
-import { labelChip, personBadge, textButton } from '../parts';
+import { personName } from '../names';
+import { labelChip, onlyToEdit, personBadge, textButton } from '../parts';
 import { Picker, type Choice } from './picker';
 import { sectionBox, type CardContext, type Section } from './section';
 
@@ -25,6 +26,7 @@ class ChoiceSection implements Section {
     };
     const button = textButton(t.buttons.edit, () => show(button.getAttribute('aria-expanded') !== 'true'), 'small');
     show(false);
+    onlyToEdit(button);
     this.element = sectionBox(words.title, [button], this.#chosen, picker.element);
   }
 
@@ -62,9 +64,12 @@ export const peopleSection = (card: CardContext): Section => new ChoiceSection(t
   add: (name) => card.change((state) => addPerson(state, card.id, name)),
   change: (id, name) => card.change(() => [{ t: 'person.set', id, name }]),
   remove: (id, name) => removeWithUndo(card, { t: 'person.remove', id }, name),
+  // On a shared board people are those who use it: a name typed by hand would be nobody.
+  closed: card.me !== null,
 }), (state, { people }) => ({
-  chosen: people.map((id) => el('span', { class: 'assignee' }, personBadge(state.people[id]!), state.people[id]!.name)),
-  choices: Object.values(state.people).map(({ id, name }) => ({
-    id, name, on: people.includes(id), used: count(state, (other) => other.people.includes(id)),
+  chosen: people.map((id) => el('span', { class: 'assignee' }, personBadge(state.people[id]!), personName(state.people[id]!))),
+  // Who left stays only where they already are.
+  choices: Object.values(state.people).filter(({ id, erased }) => !erased || people.includes(id)).map((person) => ({ person, id: person.id })).map(({ person, id }) => ({
+    id, name: personName(person), fixed: isUser(id), on: people.includes(id), used: count(state, (other) => other.people.includes(id)),
   })),
 }));

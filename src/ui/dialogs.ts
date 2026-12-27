@@ -7,7 +7,7 @@ import { cleanLine } from '../board/text';
 import { iconButton, swatch } from './parts';
 
 /** Shows a dialog and waits for its form: null if the user goes back. */
-function ask(title: string, body: readonly Node[], confirm: HTMLButtonElement, read: () => string): Promise<string | null> {
+export function ask(title: string, body: readonly Node[], confirm: HTMLButtonElement, read: () => string): Promise<string | null> {
   return new Promise((resolve) => {
     let result: string | null = null;
     const form = el('form', {
@@ -31,7 +31,7 @@ function ask(title: string, body: readonly Node[], confirm: HTMLButtonElement, r
   });
 }
 
-const submit = (text: string, danger = false): HTMLButtonElement =>
+export const submit = (text: string, danger = false): HTMLButtonElement =>
   el('button', { class: danger ? 'button danger' : 'button primary', text, attrs: { type: 'submit' } });
 
 export function askName(title: string, confirmText: string, value = ''): Promise<string | null> {
@@ -97,8 +97,8 @@ export async function confirmExport(name: string): Promise<boolean> {
   ], button, () => name)) !== null;
 }
 
-/** Deleting a board cannot be undone, so its name must be typed. Null if the user goes back. */
-export function confirmDelete(name: string): Promise<string | null> {
+/** Deleting a board cannot be undone, so its name must be typed. `mayExport` offers a copy first. Null if the user goes back. */
+export function confirmDelete(name: string, mayExport = true): Promise<string | null> {
   const confirm = submit(t.buttons.deleteForever, true);
   confirm.disabled = true;
   const input = el('input', {
@@ -113,7 +113,7 @@ export function confirmDelete(name: string): Promise<string | null> {
   } } });
   return ask(t.boards.delete(name), [
     el('p', { text: t.boards.deleteText }),
-    el('p', {}, t.boards.copyFirst, first),
+    ...(mayExport ? [el('p', {}, t.boards.copyFirst, first)] : []),
     el('label', { attrs: { for: 'board-name' } }, t.boards.typeToConfirm[0], el('strong', { text: name }), t.boards.typeToConfirm[1]), input,
   ], confirm, () => result);
 }

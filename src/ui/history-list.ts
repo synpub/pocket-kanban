@@ -2,10 +2,11 @@ import { formatMoment } from '../board/dates';
 import { describe, type Line } from '../history/describe';
 import { t } from '../i18n';
 import type { BoardState } from '../model/types';
-import { readHistory, type Action } from '../storage/history';
+import type { Action, History } from '../storage/history';
 import { el } from './dom';
 import { KeyedList, type ItemView } from './keyed';
 import { markdown } from './markdown';
+import { authorName } from './names';
 import { textButton } from './parts';
 
 const PAGE = 15;
@@ -23,21 +24,28 @@ function versionsView({ before, after }: NonNullable<Line['versions']>): HTMLEle
   return details;
 }
 
-const authorOf = (state: BoardState, author: string | null): string => (author === null ? t.history.you : state.people[author]?.name ?? t.history.somebody);
+export interface HistorySource {
+  /** The person who is reading. */
+  readonly me: string | null;
+  history(count: number, card?: string): Promise<History>;
+}
 
 /** What was done to a board, or to one of its cards, from the last action. */
 export class HistoryList {
   readonly element: HTMLElement;
+  readonly #source: HistorySource;
   readonly #card: string | undefined;
   readonly #list: KeyedList<Action>;
   readonly #older = textButton(t.history.showOlder, () => void this.#showOlder(), 'small');
   readonly #empty: HTMLElement;
   #state: BoardState | null = null;
   #count = PAGE;
-  /** Reads may finish out of order: only the last one counts. */
-  #reading = 0;
+  #reading: Promise<void> | null = null;
+  /** Something has changed while reading. */
+  #again = false;
 
-  constructor(empty: string, card?: string) {
+  constructor(source: HistorySource, readonly empty: string, card?: string) {
+    this.#source = source;
     this.#card = card;
     this.#empty = el('p', { class: 'none', text: empty, attrs: { hidden: true } });
     this.#older.hidden = true;
@@ -45,21 +53,33 @@ export class HistoryList {
     this.element = el('div', { class: 'history-box' }, this.#list.element, this.#empty, this.#older);
   }
 
-  async update(state: BoardState): Promise<void> {
+  /** One reading at a time, however many changes there are: on a shared board each one is a request. */
+  update(state: BoardState): Promise<void> {
     this.#state = state;
-    this.#reading += 1;
-    const reading = this.#reading;
-    try {
-      const { actions, more } = await readHistory(state.id, this.#count, this.#card);
-      if (reading !== this.#reading) return;
-      this.#empty.hidden = actions.length > 0;
-      this.#list.render(actions);
-      this.#older.hidden = !more;
-    } catch (error) {
-      console.error('[Pocket Kanban]', error);
-      if (reading !== this.#reading) return;
-      this.#empty.textContent = t.history.failed;
-      this.#empty.hidden = false;
+    this.#again = true;
+    this.#reading ??= this.#read().finally(() => { this.#reading = null; });
+    return this.#reading;
+  }
+
+  /** Something that was done can be read only now. */
+  refresh(): void {
+    if (this.#state) void this.update(this.#state);
+  }
+
+  async #read(): Promise<void> {
+    while (this.#again) {
+      this.#again = false;
+      try {
+        const { actions, more } = await this.#source.history(this.#count, this.#card);
+        this.#empty.textContent = this.empty;
+        this.#empty.hidden = actions.length > 0;
+        this.#list.render(actions);
+        this.#older.hidden = !more;
+      } catch (error) {
+        console.warn('[Pocket Kanban]', error);
+        this.#empty.textContent = t.history.failed;
+        this.#empty.hidden = false;
+      }
     }
   }
 
@@ -72,8 +92,7 @@ export class HistoryList {
   }
 
   #view({ entries }: Action): ItemView<Action> {
-    const state = this.#state!;
-    const linesNow = (): readonly Line[] => entries.slice(0, MAX_LINES).map((entry) => describe(entry, state, this.#card !== undefined));
+    const linesNow = (): readonly Line[] => entries.slice(0, MAX_LINES).map((entry) => describe(entry, this.#state!, this.#card !== undefined));
     const lines = linesNow().map((line) => ({ ...line, element: el('p') }));
     const left = entries.length - lines.length;
     const { at, author, kind } = entries[0]!;
@@ -85,7 +104,7 @@ export class HistoryList {
         ...(kind === 'do' ? [] : [el('span', { class: 'step', text: t.history[kind] })])));
     // What was done does not change, but the format of the dates may.
     return { element, update: () => {
-      when.textContent = `${authorOf(state, author)} · ${formatMoment(at)}`;
+      when.textContent = `${authorName(this.#state!, author, this.#source.me)} · ${formatMoment(at)}`;
       for (const [n, { text }] of linesNow().entries()) lines[n]!.element.textContent = text;
     } };
   }

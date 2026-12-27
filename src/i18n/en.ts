@@ -1,4 +1,5 @@
 import { grammarOf } from './grammar';
+import { org } from './org/en';
 
 const { quote: q, quoteOr: or, number, count, stop } = grammarOf('en', '“', '”');
 const cards = (n: number): string => count(n, 'card', 'cards');
@@ -11,6 +12,8 @@ const toward = (up: boolean | null): string => (up === null ? '' : up ? ' up' : 
  * does not compile. Each function is a whole sentence, because the order of the words changes.
  */
 export const en = {
+  org,
+
   /** Shown by Chrome itself. */
   chrome: {
     description: 'A kanban board that lives in Chrome. Everything stays on your computer.',
@@ -41,12 +44,13 @@ export const en = {
 
   errors: {
     'not-found': 'This board no longer exists.',
-    'invalid-op': 'This change is no longer possible. The board may have changed in another tab.',
+    'invalid-op': 'This change is no longer possible. The board may have changed in the meantime.',
     'limit': 'There is no room for more here. Remove something you do not need, and try again.',
     'missing-file': 'The file could not be read. Try adding it again.',
     'file-too-large': 'The file is larger than 20 MB.',
     'storage-full': 'There is no space left, so the change was not saved. Free some space on your disk, or delete some attachments.',
     'outdated': 'Pocket Kanban has been updated. Reload this page to go on.',
+    'read-only': 'You can only read this board.',
     'storage': 'The change could not be saved. Please try again.',
     'not-a-board': 'This file is not a board exported from Pocket Kanban.',
     'damaged-file': 'This file is damaged, so nothing was imported.',
@@ -83,7 +87,7 @@ export const en = {
       `This card was ${archived ? 'archived' : 'deleted'}${inOtherTab ? ' in another tab' : ''}${unsaved ? ', before this was saved:' : '.'}`,
     cardDeletedUnsaved: 'The card was deleted before this was saved:',
     partRemoved: (inOtherTab: boolean): string => `What this belonged to was removed${inOtherTab ? ' in another tab' : ''}:`,
-    changedElsewhere: 'Not saved, because it was changed in another tab:',
+    changedElsewhere: 'Not saved, because it was changed in the meantime:',
     noColumn: 'Not added, because its column is no longer here:',
     fromClosedTab: 'This was being written in another tab, now closed:',
     columnAdded: (col: string): string => `Column ${q(col)} added`,
@@ -346,7 +350,7 @@ export const en = {
     /** After the date. */
     edited: ' (edited)',
     replace: 'Replace the newer text?',
-    replaceText: (now: string): string => `This comment was changed in another tab, and now it is: ${q(now)}`,
+    replaceText: (now: string): string => `This comment was changed in the meantime, and now it is: ${q(now)}`,
     delete: 'Delete this comment?',
     deleteText: 'It will be removed from the card.',
     deleted: 'Comment deleted',

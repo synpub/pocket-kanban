@@ -5,6 +5,12 @@ import { moment } from '../model/state-schema';
 import type { Batch, RefusedOp, Refusal, Rights } from './ledger';
 import type { LogRow, NewsRow } from './rows';
 
+/**
+ * Who the page is for. The session is in a cookie, and somebody else may have signed in from another tab: what one
+ * person did must never arrive as done by another.
+ */
+export const PERSON_HEADER = 'x-pocket-kanban-person';
+
 /** What travels on the connection of a board, as JSON. To raise when the other side could no longer understand it. */
 export const PROTOCOL = 1;
 

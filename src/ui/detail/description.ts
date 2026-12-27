@@ -2,9 +2,10 @@ import { FIELD } from '../../board/drafts';
 import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
 import type { BoardState, Card } from '../../model/types';
+import { EDITS, isReading } from '../access';
 import { afterPress, el } from '../dom';
 import { markdown } from '../markdown';
-import { textButton } from '../parts';
+import { onlyToEdit, textButton } from '../parts';
 import { RichText } from '../rich/rich-text';
 import { SavedText } from './saved-text';
 import { sectionBox, type CardContext, type Section } from './section';
@@ -15,9 +16,11 @@ export class Description implements Section {
   readonly #editor: RichText;
   readonly #field: SavedText;
   readonly #editing: HTMLElement;
-  readonly #edit = textButton(t.buttons.edit, () => this.#open(), 'small');
-  readonly #empty = el('button', { class: 'placeholder', text: t.detail.addDescription, attrs: { type: 'button' }, on: { click: () => this.#open() } });
+  readonly #edit = onlyToEdit(textButton(t.buttons.edit, () => this.#open(), 'small'));
+  readonly #empty = el('button', { class: 'placeholder', text: t.detail.addDescription, attrs: { type: 'button', ...EDITS }, on: { click: () => this.#open() } });
   readonly #shown = el('div', { class: 'written', on: { click: (event) => this.#onClick(event) } });
+  /** For who can only read. */
+  readonly #none = el('p', { class: 'none', text: t.org.noDescription });
   /** What is shown, to format it only when it changes. */
   #text: string | null = null;
 
@@ -36,7 +39,8 @@ export class Description implements Section {
       save: (desc) => card.change(() => [{ t: 'card.set', id: card.id, desc }]),
     });
     this.#editing = el('div', { class: 'editing', attrs: { hidden: true } }, this.#editor.element);
-    this.element = sectionBox(t.detail.description, [this.#edit], this.#shown, this.#empty, this.#editing);
+    this.#none.hidden = !isReading();
+    this.element = sectionBox(t.detail.description, [this.#edit], this.#shown, this.#empty, this.#none, this.#editing);
   }
 
   update(_: BoardState, { desc }: Card): void {
@@ -59,6 +63,7 @@ export class Description implements Section {
   }
 
   #open(): void {
+    if (isReading()) return;
     this.#editing.hidden = false;
     for (const element of [this.#shown, this.#empty, this.#edit]) element.hidden = true;
     this.#editor.focus();
@@ -74,5 +79,6 @@ export class Description implements Section {
     this.#shown.hidden = blank;
     this.#edit.hidden = blank;
     this.#empty.hidden = !blank;
+    this.#none.hidden = !blank || !isReading();
   }
 }

@@ -2,21 +2,16 @@ import { fileOp, formatSize, isPreviewable } from '../../board/files';
 import { KanbanError, messageFor } from '../../errors';
 import { t } from '../../i18n';
 import type { BoardState, Card, FileRef } from '../../model/types';
-import { prepareFile, readBlob, type PreparedFile } from '../../storage/blobs';
+import { prepareFile, type PreparedFile } from '../../storage/blobs';
 import { confirmRemoval, showImage } from '../dialogs';
+import { EDITS } from '../access';
 import { el, isTyping } from '../dom';
 import { icon } from '../icons';
 import { KeyedList, type ItemView } from '../keyed';
 import { working } from '../language-change';
-import { iconButton } from '../parts';
+import { iconButton, onlyToEdit } from '../parts';
 import { saveAs } from '../save-as';
 import { sectionBox, type CardContext, type Section } from './section';
-
-async function download({ sha, name }: FileRef): Promise<boolean> {
-  const blob = await readBlob(sha);
-  if (blob) saveAs(blob, name);
-  return blob !== null;
-}
 
 export class Files implements Section {
   readonly element: HTMLElement;
@@ -31,10 +26,10 @@ export class Files implements Section {
       // So that choosing the same file again is a change.
       chooser.value = '';
     } } });
-    const button = el('button', { class: 'button small', text: t.files.add, attrs: { type: 'button' }, on: { click: () => chooser.click() } });
+    const button = el('button', { class: 'button small', text: t.files.add, attrs: { type: 'button', ...EDITS }, on: { click: () => chooser.click() } });
     this.#list = new KeyedList(el('ul', { class: 'file-list' }), (file) => this.#fileView(file), () => button);
     this.element = sectionBox(t.files.title, [button], chooser, this.#list.element, this.#adding,
-      el('p', { class: 'hint', text: t.files.hint }));
+      el('p', { class: 'hint', text: t.files.hint, attrs: EDITS }));
   }
 
   update(_: BoardState, card: Card): void {
@@ -86,8 +81,13 @@ export class Files implements Section {
     let address: string | null = null;
     let gone = false;
     const preview = el('span', { class: 'preview' }, icon('file'));
+    const download = async (): Promise<void> => {
+      const blob = await card.file(sha);
+      if (blob) saveAs(blob, name);
+      else card.show(t.files.missing);
+    };
     const showPreview = async (): Promise<void> => {
-      const blob = await readBlob(sha);
+      const blob = await card.file(sha);
       if (!blob || gone) return;
       address = URL.createObjectURL(new Blob([blob], { type: mime }));
       const image = el('img', { attrs: { src: address, alt: '' } });
@@ -104,8 +104,8 @@ export class Files implements Section {
     if (isPreviewable(mime)) showPreview().catch(report);
     return {
       element: el('li', {}, preview, el('div', { class: 'file-name' }, el('span', { text: name }), el('span', { class: 'when', text: formatSize(size) })),
-        iconButton('download', t.files.download(name), () => { download(file).then((found) => { if (!found) card.show(t.files.missing); }).catch(report); }),
-        iconButton('close', t.removeIt(name), () => void remove())),
+        iconButton('download', t.files.download(name), () => void download().catch(report)),
+        onlyToEdit(iconButton('close', t.removeIt(name), () => void remove()))),
       // A file never changes: only the whole of it can be removed.
       update: () => undefined,
       destroy: () => {

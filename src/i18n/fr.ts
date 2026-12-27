@@ -1,5 +1,6 @@
 import type { Words } from './en';
 import { grammarOf } from './grammar';
+import { org } from './org/fr';
 
 /** Between a word and `:`, `;`, `!`, `?` or a quotation mark goes a space that does not break the line (U+00A0). */
 const { quote: q, quoteOr: or, number, count, stop } = grammarOf('fr', '« ', ' »');
@@ -13,6 +14,8 @@ const theLabel = (label: string | undefined): string => (label === undefined ? '
 const theList = (list: string | undefined): string => (list === undefined ? 'une checklist' : `la checklist ${q(list)}`);
 
 export const fr: Words = {
+  org,
+
   chrome: {
     description: 'Un tableau kanban intégré à Chrome. Tout reste sur votre ordinateur.',
     addCard: 'Ajouter une carte à Pocket Kanban',
@@ -40,12 +43,13 @@ export const fr: Words = {
 
   errors: {
     'not-found': 'Ce tableau n’existe plus.',
-    'invalid-op': 'Cette modification n’est plus possible. Le tableau a peut-être changé dans un autre onglet.',
+    'invalid-op': 'Cette modification n’est plus possible. Le tableau a peut-être changé entre-temps.',
     'limit': 'Il n’y a plus de place ici. Retirez quelque chose dont vous n’avez pas besoin, puis réessayez.',
     'missing-file': 'Le fichier n’a pas pu être lu. Essayez de l’ajouter à nouveau.',
     'file-too-large': 'Le fichier dépasse 20 Mo.',
     'storage-full': 'Il n’y a plus d’espace, la modification n’a donc pas été enregistrée. Libérez de l’espace sur votre disque ou supprimez des pièces jointes.',
     'outdated': 'Pocket Kanban a été mis à jour. Rechargez cette page pour continuer.',
+    'read-only': 'Vous pouvez seulement lire ce tableau.',
     'storage': 'La modification n’a pas pu être enregistrée. Veuillez réessayer.',
     'not-a-board': 'Ce fichier n’est pas un tableau exporté depuis Pocket Kanban.',
     'damaged-file': 'Ce fichier est endommagé, rien n’a donc été importé.',
@@ -80,7 +84,7 @@ export const fr: Words = {
       `Cette carte a été ${archived ? 'archivée' : 'supprimée'}${inOtherTab ? ' dans un autre onglet' : ''}${unsaved ? ' avant l’enregistrement de ceci :' : '.'}`,
     cardDeletedUnsaved: 'La carte a été supprimée avant l’enregistrement de ceci :',
     partRemoved: (inOtherTab) => `L’élément dont ceci faisait partie a été retiré${inOtherTab ? ' dans un autre onglet' : ''} :`,
-    changedElsewhere: 'Non enregistré, car modifié dans un autre onglet :',
+    changedElsewhere: 'Non enregistré, car modifié entre-temps :',
     noColumn: 'Non ajouté, car sa colonne n’existe plus :',
     fromClosedTab: 'Ceci était en cours de rédaction dans un autre onglet, maintenant fermé :',
     columnAdded: (col) => `Colonne ${q(col)} ajoutée`,
@@ -334,7 +338,7 @@ export const fr: Words = {
     editing: 'Modifier le commentaire',
     edited: ' (modifié)',
     replace: 'Remplacer le texte plus récent ?',
-    replaceText: (now) => `Ce commentaire a été modifié dans un autre onglet, et devient maintenant : ${q(now)}`,
+    replaceText: (now) => `Ce commentaire a été modifié entre-temps, et devient maintenant : ${q(now)}`,
     delete: 'Supprimer ce commentaire ?',
     deleteText: 'Il sera retiré de la carte.',
     deleted: 'Commentaire supprimé',

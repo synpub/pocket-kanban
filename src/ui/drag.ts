@@ -1,5 +1,6 @@
 import { combine } from '@atlaskit/pragmatic-drag-and-drop/combine';
 import { draggable, dropTargetForElements, monitorForElements } from '@atlaskit/pragmatic-drag-and-drop/element/adapter';
+import { isReading } from './access';
 import type { CardItem } from './card-item';
 import type { ColumnItem } from './column-item';
 import type { BoardCommands } from './commands';
@@ -44,7 +45,7 @@ export class DropLine {
 export function dragCard(item: CardItem, id: string): Stop {
   return draggable({
     element: item.box,
-    canDrag: () => !item.editing,
+    canDrag: () => !item.editing && !isReading(),
     getInitialData: () => ({ kind: 'card', id }),
     onDragStart: () => item.box.classList.add('dragging'),
     onDrop: () => item.box.classList.remove('dragging'),
@@ -56,7 +57,7 @@ export function dragColumn(item: ColumnItem, id: string): Stop {
     draggable({
       element: item.element,
       dragHandle: item.header,
-      canDrag: () => !item.editing,
+      canDrag: () => !item.editing && !isReading(),
       getInitialData: () => ({ kind: 'column', id }),
       onDragStart: () => item.element.classList.add('dragging'),
       onDrop: () => item.element.classList.remove('dragging'),

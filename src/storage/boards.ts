@@ -1,13 +1,12 @@
-import { generateNKeysBetween } from 'fractional-indexing';
 import { cut } from '../board/text';
 import { KanbanError } from '../errors';
 import { t } from '../i18n';
-import { newBoardId, newId } from '../model/ids';
+import { newBoardId } from '../model/ids';
 import { LIMITS } from '../model/limits';
 import type { Op } from '../model/schema';
 import { emptyState } from '../model/state';
 import type { Card } from '../model/types';
-import { newColumns } from '../settings/new-columns';
+import { columnOps, newColumns } from '../settings/new-columns';
 import type { NewColumn } from '../settings/settings';
 import { sweepBlobs } from './blobs';
 import { announce } from './channel';
@@ -19,13 +18,9 @@ export type CommitOptions = Pick<AppendOptions, 'now' | 'files'>;
 
 export async function createBoard(name: string, now = Date.now(), columns: readonly NewColumn[] = newColumns()): Promise<Board> {
   const id = newBoardId();
-  const positions = generateNKeysBetween(null, null, columns.length);
   const board = await write(ALL_STORES, async (tx) => {
     await tx.objectStore('boards').put({ id, name, createdAt: now, openedAt: now });
-    return append(tx, { id, seq: 0, state: emptyState(id), undo: null, redo: null }, [
-      { t: 'board.set', name },
-      ...columns.map((col, n): Op => ({ t: 'col.add', id: newId(), name: col.name, pos: positions[n]!, ...(col.done ? { done: true } : {}) })),
-    ], { now, final: true });
+    return append(tx, { id, seq: 0, state: emptyState(id), undo: null, redo: null }, [{ t: 'board.set', name }, ...columnOps(columns)], { now, final: true });
   });
   announce({ type: 'changed', board: id, seq: board.seq });
   return board;

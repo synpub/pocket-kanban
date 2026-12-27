@@ -1,5 +1,6 @@
 import type { Words } from './en';
 import { grammarOf } from './grammar';
+import { org } from './org/de';
 
 const { quote: q, quoteOr: or, number, count, stop } = grammarOf('de', '„', '“');
 const cards = (n: number): string => count(n, 'Karte', 'Karten');
@@ -13,6 +14,8 @@ const theLabel = (label: string | undefined): string => (label === undefined ? '
 const theList = (list: string | undefined): string => (list === undefined ? 'Eine Checkliste' : `Checkliste ${q(list)}`);
 
 export const de: Words = {
+  org,
+
   chrome: {
     description: 'Ein Kanban-Board direkt in Chrome. Alles bleibt auf Ihrem Computer.',
     addCard: 'Karte zu Pocket Kanban hinzufügen',
@@ -40,12 +43,13 @@ export const de: Words = {
 
   errors: {
     'not-found': 'Dieses Board gibt es nicht mehr.',
-    'invalid-op': 'Diese Änderung ist nicht mehr möglich. Das Board wurde vielleicht in einem anderen Tab geändert.',
+    'invalid-op': 'Diese Änderung ist nicht mehr möglich. Das Board wurde vielleicht inzwischen geändert.',
     'limit': 'Hier ist kein Platz mehr. Entfernen Sie etwas, das Sie nicht brauchen, und versuchen Sie es erneut.',
     'missing-file': 'Die Datei konnte nicht gelesen werden. Fügen Sie sie erneut hinzu.',
     'file-too-large': 'Die Datei ist größer als 20 MB.',
     'storage-full': 'Es ist kein Speicherplatz mehr frei, daher wurde die Änderung nicht gespeichert. Schaffen Sie Platz auf der Festplatte oder löschen Sie einige Anhänge.',
     'outdated': 'Pocket Kanban wurde aktualisiert. Laden Sie diese Seite neu, um fortzufahren.',
+    'read-only': 'Sie können dieses Board nur lesen.',
     'storage': 'Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     'not-a-board': 'Diese Datei ist kein aus Pocket Kanban exportiertes Board.',
     'damaged-file': 'Diese Datei ist beschädigt, daher wurde nichts importiert.',
@@ -80,7 +84,7 @@ export const de: Words = {
       `Diese Karte wurde${inOtherTab ? ' in einem anderen Tab' : ''} ${archived ? 'archiviert' : 'gelöscht'}${unsaved ? ', bevor dies gespeichert wurde:' : '.'}`,
     cardDeletedUnsaved: 'Die Karte wurde gelöscht, bevor dies gespeichert wurde:',
     partRemoved: (inOtherTab) => `Das, wozu dies gehörte, wurde${inOtherTab ? ' in einem anderen Tab' : ''} entfernt:`,
-    changedElsewhere: 'Nicht gespeichert, weil es in einem anderen Tab geändert wurde:',
+    changedElsewhere: 'Nicht gespeichert, weil es inzwischen geändert wurde:',
     noColumn: 'Nicht hinzugefügt, weil es die Spalte nicht mehr gibt:',
     fromClosedTab: 'Dies wurde in einem anderen Tab geschrieben, der jetzt geschlossen ist:',
     columnAdded: (col) => `Spalte ${q(col)} hinzugefügt`,
@@ -334,7 +338,7 @@ export const de: Words = {
     editing: 'Kommentar bearbeiten',
     edited: ' (bearbeitet)',
     replace: 'Den neueren Text ersetzen?',
-    replaceText: (now) => `Dieser Kommentar wurde in einem anderen Tab geändert und lautet jetzt: ${q(now)}`,
+    replaceText: (now) => `Dieser Kommentar wurde inzwischen geändert und lautet jetzt: ${q(now)}`,
     delete: 'Diesen Kommentar löschen?',
     deleteText: 'Er wird von der Karte entfernt.',
     deleted: 'Kommentar gelöscht',

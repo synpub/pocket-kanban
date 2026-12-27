@@ -13,6 +13,8 @@ export interface Choice {
   readonly id: string;
   readonly name: string;
   readonly color?: Color;
+  /** It cannot be changed from here: it is somebody with an account. */
+  readonly fixed?: boolean;
   /** On this card. */
   readonly on: boolean;
   /** On how many cards. */
@@ -21,6 +23,8 @@ export interface Choice {
 
 interface PickerOptions {
   readonly noun: 'label' | 'person';
+  /** Nothing can be added: only what is already there can be chosen, or changed. */
+  readonly closed?: boolean;
   readonly toggle: (id: string, on: boolean) => Promise<boolean>;
   readonly add: (name: string, color: Color) => Promise<boolean>;
   readonly change: (id: string, name: string, color: Color) => Promise<boolean>;
@@ -34,6 +38,7 @@ export class Picker {
   readonly #list: KeyedList<Choice>;
   readonly #name: HTMLInputElement;
   readonly #colors: HTMLElement;
+  readonly #form: HTMLFormElement;
   readonly #submit = el('button', { class: 'button primary', attrs: { type: 'submit' } });
   readonly #cancel = textButton(t.buttons.cancel, () => this.#edit(null));
   readonly #delete = textButton(t.buttons.delete, () => void this.#remove(), 'danger');
@@ -50,7 +55,7 @@ export class Picker {
     this.#colors = el('div', { class: 'swatches', attrs: { role: 'radiogroup', 'aria-label': t.labels.color, hidden: noun !== 'label' } }, ...COLORS.map((color) => swatch('label-color', color, () => { this.#picked = true; })));
     this.#list = new KeyedList(el('ul', { class: 'choices' }), (choice) => this.#choiceView(choice), () => this.#name);
     this.element = el('div', { class: 'picker', attrs: { hidden: true } }, this.#list.element,
-      el('form', { on: { submit: (event) => { event.preventDefault(); void this.#save(); } } }, this.#name, this.#colors,
+      this.#form = el('form', { on: { submit: (event) => { event.preventDefault(); void this.#save(); } } }, this.#name, this.#colors,
         el('div', { class: 'row' }, this.#submit, this.#cancel, this.#delete)));
     this.#edit(null, false);
   }
@@ -63,7 +68,7 @@ export class Picker {
   }
 
   focus(): void {
-    (this.#list.element.querySelector('input') ?? this.#name).focus();
+    (this.#editing ? this.#name : this.#list.element.querySelector('input') ?? this.#name).focus();
   }
 
   get #color(): Color {
@@ -86,6 +91,7 @@ export class Picker {
     });
     const name = el('span');
     const edit = iconButton('edit', '', () => this.#edit(id));
+    edit.hidden = first.fixed ?? false;
     return {
       element: el('li', {}, el('label', {}, box, name), edit),
       update: (choice) => {
@@ -108,7 +114,8 @@ export class Picker {
     this.#submit.textContent = choice ? t.buttons.save : t.buttons.add;
     this.#cancel.hidden = !choice;
     this.#delete.hidden = !choice;
-    if (focus) this.#name.focus();
+    this.#form.hidden = !choice && (this.#options.closed ?? false);
+    if (focus) this.focus();
   }
 
   async #save(): Promise<void> {

@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
 import { columnsOf } from '../../model/select';
 import type { BoardState, Card } from '../../model/types';
+import { EDITS, isReading } from '../access';
 import { closeFromOutside, el } from '../dom';
 import { iconButton } from '../parts';
 import { Checklists } from './checklists';
@@ -34,6 +35,7 @@ export class CardPanel {
   readonly #column: ColumnChoice;
   readonly #created = el('p', { class: 'hint' });
   readonly #sections: readonly Section[];
+  readonly #timeline: Timeline;
   #shown = false;
   #gone = false;
 
@@ -48,12 +50,13 @@ export class CardPanel {
     this.#title.area.classList.add('title');
     this.#column = new ColumnChoice(events.onMove);
     const files = new Files(context);
+    this.#timeline = new Timeline(context);
     this.#sections = [
-      new Due(context), labelsSection(context), peopleSection(context), new Description(context), new Checklists(context), files, new Comments(context),
-      new Timeline(context),
+      new Due(context), labelsSection(context), peopleSection(context), new Description(context), new Checklists(context), files, new Comments(context), this.#timeline,
     ];
     const close = iconButton('close', t.buttons.close, () => this.close());
     const archive = iconButton('archive', t.archiving.button, () => events.onArchive());
+    archive.dataset.edits = EDITS['data-edits'];
     close.autofocus = true;
     this.dialog = el('dialog', { class: 'panel' },
       el('div', { class: 'panel-body' },
@@ -75,6 +78,11 @@ export class CardPanel {
   close(): void {
     this.flush();
     this.dialog.close();
+  }
+
+  /** Something that was done can be read only now. */
+  onLogged(): void {
+    this.#timeline.refresh();
   }
 
   flush(): void {
@@ -112,6 +120,8 @@ export class CardPanel {
       dialog.remove();
       events.onClose(this.#gone);
     });
+    // The page itself refuses the files that nobody takes.
+    if (isReading()) return;
     dialog.addEventListener('paste', (event) => files.onPaste(event));
     const mark = (event: DragEvent): void => { dialog.classList.toggle('dropping', event.type === 'dragover' && !!event.dataTransfer?.types.includes('Files')); };
     dialog.addEventListener('dragover', (event) => {

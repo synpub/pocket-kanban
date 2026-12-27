@@ -1,4 +1,5 @@
 import { t } from '../i18n';
+import { EDITS } from './access';
 import { el } from './dom';
 import { cleanLine } from '../board/text';
 import { icon } from './icons';
@@ -48,7 +49,7 @@ export class Composer {
     this.#form = el('form', { class: 'composer', attrs: { hidden: true }, on: { submit } }, this.#area, el('div', { class: 'composer-buttons' },
       el('button', { class: 'button primary', text: add, attrs: { type: 'submit' } }),
       el('button', { class: 'button', text: t.buttons.close, attrs: { type: 'button' }, on: { click: () => this.#close() } })));
-    this.element = el('div', { class: 'composer-slot' }, this.#opener, this.#form);
+    this.element = el('div', { class: 'composer-slot', attrs: EDITS }, this.#opener, this.#form);
   }
 
   /** What was typed and not added yet. */
@@ -64,6 +65,13 @@ export class Composer {
     this.#from = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.restore(this.#area.value);
     this.#area.focus();
+  }
+
+  /** Gives back what was typed, and closes. */
+  take(): string {
+    const { draft } = this;
+    this.#close(false);
+    return draft;
   }
 
   /** Open, with this text, but without taking the focus. */

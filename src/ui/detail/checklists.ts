@@ -8,7 +8,7 @@ import { el, mayFocus } from '../dom';
 import { countBefore, DropLine } from '../drag';
 import { KeyedList } from '../keyed';
 import { UNSAVED } from '../language-change';
-import { textButton } from '../parts';
+import { onlyToEdit, textButton } from '../parts';
 import { ChecklistView, type ChecklistContent } from './checklist';
 import { sectionBox, type CardContext, type Section } from './section';
 
@@ -18,7 +18,7 @@ export class Checklists implements Section {
   readonly #card: CardContext;
   readonly #views = new Map<string, ChecklistView>();
   readonly #list: KeyedList<ChecklistContent>;
-  readonly #opener = textButton(t.checklists.add, () => this.#open(true), 'small');
+  readonly #opener = onlyToEdit(textButton(t.checklists.add, () => this.#open(true), 'small'));
   readonly #name: HTMLInputElement;
   readonly #form: HTMLFormElement;
   readonly #stop: () => void;

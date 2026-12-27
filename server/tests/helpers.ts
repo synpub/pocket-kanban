@@ -4,7 +4,7 @@ import { tellBoards } from '../core/telling';
 import { Pace } from '../core/pace';
 import type { Db, Hasher } from '../core/ports';
 import { copyBoard } from '../core/boards';
-import { setFileSpace } from '../core/space';
+import { setBoardSpace, setFileSpace } from '../core/space';
 import { serveFile } from '../http/files';
 import { memoryDb } from './memory-db';
 import { World, type Socket } from './world';
@@ -61,6 +61,7 @@ export async function newServer(): Promise<TestServer> {
   const world = new World(() => server.now, {
     copy: (board, copy) => copyBoard(db, board, copy),
     space: (object, bytes) => setFileSpace(db, object, bytes),
+    boardSpace: (board, space) => setBoardSpace(db, board, space),
   });
   const server: TestServer = {
     db, hasher, world, now: Date.UTC(2027, 0, 1),

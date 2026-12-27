@@ -79,6 +79,20 @@ export async function countUnsent(server: string, user: string): Promise<number>
   return (await db()).countFromIndex('outbox', 'board', allOf(server, user));
 }
 
+/** The boards of a person that have something here, and whether some of it has not been sent. */
+export async function boardsHere(server: string, user: string): Promise<readonly { readonly board: string; readonly pending: boolean }[]> {
+  const tx = (await db()).transaction(['shared', 'outbox']);
+  const [copies, queued] = await Promise.all([tx.objectStore('shared').getAllKeys(allOf(server, user)), tx.objectStore('outbox').index('board').getAll(allOf(server, user))]);
+  const pending = new Set(queued.map(({ board }) => board));
+  return [...new Set([...pending, ...copies.map(([, , board]) => board)])].map((board) => ({ board, pending: pending.has(board) }));
+}
+
+/** All that was refused to a person, or never sent, on any board. */
+export async function lostBy(server: string, user: string): Promise<readonly Lost[]> {
+  return (await db()).getAllFromIndex('lost', 'board', allOf(server, user));
+}
+export const countLost = async (server: string, user: string): Promise<number> => (await db()).countFromIndex('lost', 'board', allOf(server, user));
+
 /** Who has something here from a server: after signing out nobody should, but a session may also end from elsewhere. */
 export async function whoIsHere(server: string): Promise<readonly string[]> {
   const tx = (await db()).transaction(['shared', 'outbox', 'lost']);

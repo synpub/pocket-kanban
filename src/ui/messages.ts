@@ -40,9 +40,9 @@ export class Messages {
   }
 
   /** With words of the user that are nowhere else: it stays until they close it. */
-  keep(text: string, words: readonly string[], onClose: () => void): void {
+  keep(text: string, words: readonly string[], onClose: () => void, buttons: readonly HTMLElement[] = []): void {
     const toast = el('div', { class: 'toast' }, el('div', { class: 'lost', attrs: { tabindex: 0, role: 'group', 'aria-label': text } },
-      el('p', { text }), ...words.map((word) => el('blockquote', { text: word }))), iconButton('close', t.buttons.close, () => { toast.remove(); onClose(); }));
+      el('p', { text }), ...words.map((word) => el('blockquote', { text: word })), ...buttons), iconButton('close', t.buttons.close, () => { toast.remove(); onClose(); }));
     this.#kept.append(toast);
     this.say(text);
   }

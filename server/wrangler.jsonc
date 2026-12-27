@@ -6,6 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "send_metrics": false,
+  // The web app (F2-206). Only the requests to the API wake up the server: the rest does not count for the limits of the day.
+  "assets": { "directory": "../dist/web-app", "run_worker_first": ["/api/*"] },
   "durable_objects": { "bindings": [
     { "name": "ORG", "class_name": "Org" },
     { "name": "BOARD", "class_name": "Board" },

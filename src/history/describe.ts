@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
 import type { LoggedOp } from './entry';
+import { ERASED } from '../reducer/people';
 import { namesOf, type Names } from './names';
 
 export interface Line {
@@ -13,6 +14,8 @@ export interface Line {
 
 const LONGEST = 80;
 const short = (name: string): string => (name.length > LONGEST ? `${name.slice(0, LONGEST - 1).replace(/[\uD800-\uDBFF]$/, '')}…` : name);
+
+const nameNow = (person: string): string => (person === ERASED ? t.org.formerMember : person);
 
 interface Told {
   readonly op: Op;
@@ -107,8 +110,8 @@ function describeBoard({ op, names: { col, label, person }, old }: Told): Line {
     case 'label.add': return { text: did.labelAdd(short(op.name)) };
     case 'label.set': return { text: op.name === undefined || short(op.name) === label ? did.labelColor(label) : did.labelRename(short(op.name), label) };
     case 'label.remove': return { text: did.labelRemove(label) };
-    case 'person.add': return { text: did.personAdd(op.name) };
-    case 'person.set': return { text: did.personRename(op.name, person) };
+    case 'person.add': return { text: did.personAdd(nameNow(op.name)) };
+    case 'person.set': return { text: did.personRename(nameNow(op.name), person) };
     case 'person.merge': return { text: did.personMerge(person) };
     case 'person.remove': return { text: did.personRemove(person) };
     case 'person.erase': return { text: did.personErase };
@@ -124,6 +127,6 @@ export function describe(entry: LoggedOp, state: BoardState, here = false): Line
   // Older entries have no names: today's are better than none.
   const { person, ...names }: Names = { ...namesOf(state, state, op), ...entry.names };
   const shorter: Names = Object.fromEntries(Object.entries(names).map(([kind, name]) => [kind, short(name)]));
-  const told: Told = { op, names: person === undefined ? shorter : { ...shorter, person }, old: old as Readonly<Record<string, unknown>>, here };
+  const told: Told = { op, names: person === undefined ? shorter : { ...shorter, person: nameNow(person) }, old: old as Readonly<Record<string, unknown>>, here };
   return describeCard(told) ?? describeInside(told) ?? describeBoard(told);
 }

@@ -6,6 +6,7 @@ import type { BoardState, Card } from '../model/types';
 import { settings } from '../settings/settings';
 import { CardItem } from './card-item';
 import { ColumnItem } from './column-item';
+import { isReading } from './access';
 import type { BoardCommands } from './commands';
 import { Composer } from './composer';
 import { adopt, el, isTyping, reconcile } from './dom';
@@ -65,6 +66,11 @@ export class BoardView {
       return !composer;
     });
     if (lost.length) this.#commands.showLostTexts(lost.map(([, text]) => text));
+  }
+
+  /** Nothing can be added any more: gives back what was being typed. */
+  takeTexts(): readonly string[] {
+    return [...[...this.#columns.values()].map(({ item }) => item.composer.take()), this.#composer.take()].filter(Boolean);
   }
 
   destroy(): void {
@@ -191,10 +197,12 @@ export class BoardView {
     if (arrow) {
       const [dx, dy] = arrow;
       if (!shiftKey) this.#go(place, dx, dy);
+      else if (isReading()) return false;
       else if (card === null) this.#commands.nudgeColumn(column.id, dx);
       else this.#commands.nudgeCard(card, dx, dy);
       return true;
     }
+    if (isReading() && key !== 'Enter') return false;
     // Holding a key down must not archive one card after the other.
     if (repeat) return key === 'Delete' || key === 'Backspace';
     if (key === 'n' || key === 'N') this.#columns.get(column.id)!.item.composer.open();

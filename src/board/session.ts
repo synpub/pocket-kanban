@@ -1,10 +1,12 @@
 import { KanbanError } from '../errors';
 import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
-import type { PreparedFile } from '../storage/blobs';
+import { readBlob, type PreparedFile } from '../storage/blobs';
 import { commit, loadBoard, openBoard, type Board } from '../storage/boards';
+import { readHistory, type History } from '../storage/history';
 import { stepBoard, type StepResult } from '../storage/steps';
 import { watchBoards } from '../storage/channel';
+import type { Mark, OpenBoard } from './open-board';
 import { reuseEqual } from './reuse';
 
 export interface SessionEvents {
@@ -15,7 +17,9 @@ export interface SessionEvents {
 }
 
 /** The board shown in this page: applies the user's changes one after the other, and follows the other tabs. */
-export class BoardSession {
+export class BoardSession implements OpenBoard {
+  readonly me = null;
+  readonly readOnly = false;
   #board: Board | null = null;
   #queue: Promise<unknown> = Promise.resolve();
   readonly #events: SessionEvents;
@@ -35,9 +39,8 @@ export class BoardSession {
     return this.#board?.state ?? null;
   }
 
-  /** The number of the last change. */
-  get seq(): number {
-    return this.#board?.seq ?? 0;
+  next(): Mark | null {
+    return this.#board?.seq ?? null;
   }
 
   get can(): { readonly undo: boolean; readonly redo: boolean } {
@@ -81,12 +84,12 @@ export class BoardSession {
   }
 
   /** Undoes, or redoes, the last action: with `only`, just that one. `onDone` runs before the board is shown. Null if it failed. */
-  step(kind: 'undo' | 'redo', only?: number, onDone?: () => void): Promise<StepResult | null> {
+  step(kind: 'undo' | 'redo', only?: Mark, onDone?: () => void): Promise<StepResult | null> {
     const board = this.state?.id;
     const run = async (): Promise<StepResult | null> => {
       try {
         if (board === undefined || this.state?.id !== board) return null;
-        const result = await stepBoard(board, kind, only === undefined ? {} : { only });
+        const result = await stepBoard(board, kind, only === undefined ? {} : { only: Number(only) });
         if (result.outcome === 'done') onDone?.();
         this.#show(result.board);
         return result;
@@ -100,6 +103,12 @@ export class BoardSession {
     this.#queue = result;
     return result;
   }
+
+  async history(count: number, card?: string): Promise<History> {
+    return this.state ? readHistory(this.state.id, count, card) : { actions: [], more: false };
+  }
+
+  file(sha: string): Promise<Blob | null> { return readBlob(sha); }
 
   /** Reads the board again, in case something was missed. */
   async refresh(): Promise<void> {

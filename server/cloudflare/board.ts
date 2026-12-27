@@ -39,8 +39,8 @@ export class Board extends DurableObject<Env> {
       copy: (board, copy) => orgOf(env).copyBoard(board, copy),
       wakeAt: this.#alarm.at,
       wipe: () => storage.deleteAll(),
-      space: SERVER_LIMITS.boardSpace,
-      stateSpace: SERVER_LIMITS.boardState,
+      tellSpace: (board, space) => orgOf(env).boardSpace(board, space),
+      space: { bytes: SERVER_LIMITS.boardSpace, characters: SERVER_LIMITS.boardState },
     });
   }
 

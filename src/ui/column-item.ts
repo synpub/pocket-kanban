@@ -1,6 +1,7 @@
 import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import type { Column } from '../model/types';
+import { EDITS, isReading } from './access';
 import type { BoardCommands } from './commands';
 import { Composer } from './composer';
 import { adopt, el, reconcile } from './dom';
@@ -27,7 +28,7 @@ export class ColumnItem {
     this.#col = col;
     this.#commands = commands;
     const menuButton = el('button', {
-      class: 'icon-button', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, on: { click: () => this.#openMenu(menuButton) },
+      class: 'icon-button', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', ...EDITS }, on: { click: () => this.#openMenu(menuButton) },
     }, icon('more'));
     this.#menuButton = menuButton;
     this.composer = new Composer({
@@ -68,7 +69,7 @@ export class ColumnItem {
 
   /** `text` is what could not be saved, to try again. */
   rename(text?: string): void {
-    if (this.#editing) return;
+    if (this.#editing || isReading()) return;
     this.#editing = true;
     const area = editor({
       value: this.#col.name,

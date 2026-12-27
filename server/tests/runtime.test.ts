@@ -59,3 +59,21 @@ it('makes the same hashes as another implementation, with the cost of OWASP', as
   const same = argon2Sync('argon2id', { message: 'perché-no?', nonce: Buffer.from(salt!, 'base64'), parallelism: 1, tagLength: 32, memory: 19_456, passes: 2 });
   expect(value).toBe(same.toString('base64').replace(/=+$/, ''));
 });
+
+it('gives the web app to whoever opens its address, or a link', async () => {
+  const get = (path: string) => harness.fetch(origin + path);
+  const page = await (await get('/')).text();
+  for (const path of ['/setup', '/invite', '/reset']) expect(await (await get(path)).text()).toBe(page);
+  const { status, headers } = await get('/');
+  expect(status).toBe(200);
+  expect(headers.get('content-security-policy')).toMatch(/^default-src 'none'; script-src 'self'; .*frame-ancestors 'none'$/);
+  expect(headers.get('x-content-type-options')).toBe('nosniff');
+  expect(headers.get('strict-transport-security')).toMatch(/^max-age=\d+$/);
+  const script = await get(/src="([^"]+)"/.exec(page)![1]!);
+  expect(script.headers.get('content-type')).toMatch(/javascript/);
+  expect(script.headers.get('cache-control')).toContain('immutable');
+  expect(await (await get('/THIRD-PARTY-NOTICES.txt')).text()).toContain('prosemirror-view');
+  // What does not exist is not a page, and the API stays what it is.
+  expect((await get('/nothing')).status).toBe(404);
+  expect((await get('/api/me')).headers.get('content-type')).toMatch(/json/);
+});

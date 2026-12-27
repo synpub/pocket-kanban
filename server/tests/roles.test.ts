@@ -32,6 +32,7 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
   'DELETE /api/me/sessions/:session': [SIGNED_IN],
   'GET /api/org': [SIGNED_IN],
   'PATCH /api/org': [ADMIN, () => ({ name: 'New' })],
+  'GET /api/space': [ADMIN],
   'GET /api/boards': [SIGNED_IN],
   'GET /api/boards/:board': [ON_ALPHA],
   'POST /api/boards': [ADMIN, () => ({ name: 'New' })],

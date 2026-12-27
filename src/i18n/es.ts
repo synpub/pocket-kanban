@@ -1,5 +1,6 @@
 import type { Words } from './en';
 import { grammarOf } from './grammar';
+import { org } from './org/es';
 
 const { quote: q, quoteOr: or, number, count, stop } = grammarOf('es', '“', '”');
 const cards = (n: number): string => count(n, 'tarjeta', 'tarjetas');
@@ -10,6 +11,8 @@ const theLabel = (label: string | undefined): string => (label === undefined ? '
 const theList = (list: string | undefined): string => (list === undefined ? 'una lista' : `la lista ${q(list)}`);
 
 export const es: Words = {
+  org,
+
   chrome: {
     description: 'Un tablero kanban que vive en Chrome. Todo se queda en tu ordenador.',
     addCard: 'Añadir una tarjeta a Pocket Kanban',
@@ -37,12 +40,13 @@ export const es: Words = {
 
   errors: {
     'not-found': 'Este tablero ya no existe.',
-    'invalid-op': 'Este cambio ya no es posible. Puede que el tablero haya cambiado en otra pestaña.',
+    'invalid-op': 'Este cambio ya no es posible. Puede que el tablero haya cambiado mientras tanto.',
     'limit': 'Aquí no cabe nada más. Quita algo que no necesites e inténtalo de nuevo.',
     'missing-file': 'No se ha podido leer el archivo. Prueba a añadirlo otra vez.',
     'file-too-large': 'El archivo supera los 20 MB.',
     'storage-full': 'No queda espacio, así que el cambio no se ha guardado. Libera espacio en el disco o elimina algunos adjuntos.',
     'outdated': 'Pocket Kanban se ha actualizado. Recarga esta página para continuar.',
+    'read-only': 'Solo puedes leer este tablero.',
     'storage': 'No se ha podido guardar el cambio. Inténtalo de nuevo.',
     'not-a-board': 'Este archivo no es un tablero exportado desde Pocket Kanban.',
     'damaged-file': 'Este archivo está dañado, así que no se ha importado nada.',
@@ -77,7 +81,7 @@ export const es: Words = {
       `Esta tarjeta se ha ${archived ? 'archivado' : 'eliminado'}${inOtherTab ? ' en otra pestaña' : ''}${unsaved ? ' antes de guardar esto:' : '.'}`,
     cardDeletedUnsaved: 'La tarjeta se eliminó antes de guardar esto:',
     partRemoved: (inOtherTab) => `Aquello a lo que esto pertenecía se ha quitado${inOtherTab ? ' en otra pestaña' : ''}:`,
-    changedElsewhere: 'Sin guardar, porque se cambió en otra pestaña:',
+    changedElsewhere: 'Sin guardar, porque se cambió mientras tanto:',
     noColumn: 'Sin añadir, porque su columna ya no está:',
     fromClosedTab: 'Esto se estaba escribiendo en otra pestaña, ya cerrada:',
     columnAdded: (col) => `Columna ${q(col)} añadida`,
@@ -331,7 +335,7 @@ export const es: Words = {
     editing: 'Editar el comentario',
     edited: ' (editado)',
     replace: '¿Reemplazar el texto más reciente?',
-    replaceText: (now) => `Este comentario se cambió en otra pestaña, y ahora es: ${q(now)}`,
+    replaceText: (now) => `Este comentario se cambió mientras tanto, y ahora es: ${q(now)}`,
     delete: '¿Eliminar este comentario?',
     deleteText: 'Se quitará de la tarjeta.',
     deleted: 'Comentario eliminado',

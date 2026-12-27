@@ -1,14 +1,14 @@
 import { LIMITS } from '../../src/model/limits';
+import { ORG_LIMITS } from '../../src/org/limits';
 
 const MINUTE = 60_000;
 export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 
 export const SERVER_LIMITS = {
-  /** First and last name, with a space between them, must fit in the name of a person on a board. */
-  personName: Math.floor((LIMITS.name - 1) / 2),
-  orgName: 80,
-  description: 1_000,
+  personName: ORG_LIMITS.personName,
+  orgName: ORG_LIMITS.orgName,
+  description: ORG_LIMITS.description,
   users: LIMITS.people,
   boards: 100,
   /** For each user: beyond these, the one used least recently ends. The last use is known to the nearest hour. */
@@ -28,6 +28,8 @@ export const SERVER_LIMITS = {
   uploads: 4,
   /** All the attachments kept in the database (F2-271). */
   filesSpace: 3 * 1024 ** 3,
+  /** In bytes, everything together. The free plan has 5 GB: the rest is for what grows between a count and the next. */
+  serverSpace: 4_800_000_000,
   /** How many actions at a time. */
   historyPage: 50,
   /** In bytes, for the requests of this API. */
@@ -53,6 +55,8 @@ export const LASTS = {
   device: 180 * DAY,
   /** From the first failure. */
   attempts: DAY,
+  /** A board that has no room, because the whole server has none, asks again after this time. */
+  noRoom: HOUR,
   /** How often the old ones are deleted. */
   attemptsCleaning: HOUR,
 } as const;

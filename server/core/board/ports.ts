@@ -28,6 +28,14 @@ export interface BoardCopy {
   readonly seq: number;
 }
 
+/** How much room a board takes. */
+export interface BoardSpace {
+  /** In the database. */
+  readonly bytes: number;
+  /** What there is on it now: all of it has to fit in memory. */
+  readonly characters: number;
+}
+
 export interface BoardPerson {
   readonly id: string;
   readonly name: string;
@@ -78,12 +86,12 @@ export interface BoardServices {
   readonly files: FilesOfBoards;
   /** Gives the Org its copy. */
   readonly copy: (board: string, copy: BoardCopy) => Promise<void>;
+  /** Tells the Org how much room it takes. False if the whole server has no more. */
+  readonly tellSpace: (board: string, space: BoardSpace) => Promise<boolean>;
   /** Asks for `wake` to be called at that time, or before. */
   readonly wakeAt: (time: number) => void;
   /** Deletes everything. */
   readonly wipe: () => Promise<void>;
-  /** In the database, in bytes. */
-  readonly space: number;
-  /** What there is on the board now, in characters: all of it has to fit in memory. */
-  readonly stateSpace: number;
+  /** How much it can take. */
+  readonly space: BoardSpace;
 }

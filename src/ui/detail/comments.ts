@@ -5,9 +5,11 @@ import { newId } from '../../model/ids';
 import { LIMITS } from '../../model/limits';
 import type { BoardState, Card, Comment } from '../../model/types';
 import { confirmAction, confirmRemoval } from '../dialogs';
+import { EDITS, isReading } from '../access';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
 import { markdown } from '../markdown';
+import { authorName } from '../names';
 import { textButton } from '../parts';
 import { RichText } from '../rich/rich-text';
 import { sectionBox, type CardContext, type Section } from './section';
@@ -67,6 +69,9 @@ export class Comments implements Section {
   readonly #card: CardContext;
   readonly #list: KeyedList<Comment>;
   readonly #editors = new Set<RichText>();
+  /** For who can only read: the others see where to write. */
+  readonly #none = el('p', { class: 'none', text: t.org.noComments });
+  #state: BoardState | null = null;
 
   constructor(card: CardContext) {
     this.#card = card;
@@ -76,10 +81,13 @@ export class Comments implements Section {
     });
     this.#list = new KeyedList(el('ol', { class: 'comment-list' }), (comment) => this.#commentView(comment), () => editor);
     this.#editors.add(editor);
-    this.element = sectionBox(t.comments.title, [], this.#list.element, element);
+    element.dataset.edits = EDITS['data-edits'];
+    this.element = sectionBox(t.comments.title, [], this.#list.element, this.#none, element);
   }
 
-  update(_: BoardState, card: Card): void {
+  update(state: BoardState, card: Card): void {
+    this.#state = state;
+    this.#none.hidden = !isReading() || card.comments.length > 0;
     this.#list.render(card.comments);
   }
 
@@ -95,7 +103,8 @@ export class Comments implements Section {
     const when = el('span', { class: 'when' });
     const text = el('div', { class: 'written' });
     const edit = textButton(t.buttons.edit, () => open().focus(), 'small');
-    const tools = el('span', { class: 'tools' }, edit, textButton(t.buttons.delete, () => void remove(), 'small'));
+    const author = el('strong');
+    const tools = el('span', { class: 'tools', attrs: EDITS }, edit, textButton(t.buttons.delete, () => void remove(), 'small'));
     const body = el('div', {}, text);
     let editor: RichText | null = null;
     const close = (): void => {
@@ -138,8 +147,11 @@ export class Comments implements Section {
     };
     return {
       destroy: drop,
-      element: el('li', {}, el('div', { class: 'comment-head' }, el('strong', { text: t.history.you }), when, tools), body),
+      element: el('li', {}, el('div', { class: 'comment-head' }, author, when, tools), body),
       update: (next) => {
+        author.textContent = authorName(this.#state!, next.author, card.me);
+        // Nobody writes in the name of somebody else.
+        edit.hidden = next.author !== card.me;
         when.textContent = formatMoment(next.at) + (next.editedAt ? t.comments.edited : '');
         // The same elements for the same text: there may be a selection, or the focus, in it.
         if (next === comment) return;
@@ -147,7 +159,7 @@ export class Comments implements Section {
         if (next.text !== comment?.text) text.replaceChildren(markdown(next.text));
         comment = next;
         // Being edited when the card was closed.
-        if (opening && card.drafts.get(field)) open();
+        if (opening && !isReading() && card.drafts.get(field)) open();
       },
     };
   }

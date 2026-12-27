@@ -1,6 +1,7 @@
 import { boardFor, boardsOf, createBoard, deleteBoard, giveBoard } from '../../core/boards';
 import { BODIES } from '../../core/input';
 import { changeOrg, orgInfo } from '../../core/org';
+import { spaceInfo } from '../../core/space';
 import { changeRole, listMembers, removeUser } from '../../core/users';
 import { route, type Route } from '../route';
 import { signedOut } from './account';
@@ -8,6 +9,7 @@ import { signedOut } from './account';
 export const ORG: readonly Route[] = [
   route('GET /api/org', 'user', null, ({ services: { db } }) => orgInfo(db)),
   route('PATCH /api/org', 'admin', BODIES.org, ({ services: { db }, body }) => changeOrg(db, body)),
+  route('GET /api/space', 'admin', null, ({ services: { db } }) => spaceInfo(db)),
 
   route('GET /api/users', 'admin', null, ({ services: { db } }) => listMembers(db)),
   route('PATCH /api/users/:user', 'admin', BODIES.role, ({ services: { db }, params, body }) => changeRole(db, params.user, body.role)),

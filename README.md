@@ -48,7 +48,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 | `npm run web` | Opens the board as a plain web page, at `http://localhost:5199`. Add `?demo=100` for a board with 100 cards |
 | `npm run dev` | Rebuilds the extension at every change |
 | `npm test` | Runs the unit tests |
-| `npm run e2e` | Tries both the web page and the extension in Chromium. The first time, run `npx playwright install chromium` |
+| `npm run e2e` | Tries the web page, the extension and the shared boards in Chromium. The first time, run `npx playwright install chromium` |
 | `npm run zip` | Makes the package for the Chrome Web Store |
 | `npm run icons`, `npm run store-images` | Draw the icons, and take the pictures for the store. They need Node 22.18 or later |
 

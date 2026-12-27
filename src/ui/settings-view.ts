@@ -9,35 +9,42 @@ import { boardSpaces, type BoardSpace } from '../storage/space';
 import { confirmAction } from './dialogs';
 import { el } from './dom';
 import { KeyedList, type ItemView } from './keyed';
-import { textButton } from './parts';
+import { hint, part, textButton } from './parts';
 import { choiceField, colorField, ColumnsField, switchField, type Field } from './settings-fields';
 
-interface SettingsContext {
+export interface SettingsOptions {
+  /** The choice of the language that follows the browser. */
+  readonly asBrowser: (language: string) => string;
+  /** Only for the boards of this browser. */
+  readonly boards?: { readonly export: (id: string, name: string) => void; readonly import: () => void };
+}
+
+interface SettingsContext extends SettingsOptions {
   readonly show: (text: string) => void;
   /** Only for screen readers. */
   readonly say: (text: string) => void;
-  readonly exportBoard: (id: string, name: string) => void;
-  readonly importBoard: () => void;
 }
-
-const part = (title: string, ...body: readonly Node[]): HTMLElement => el('section', { class: 'part', attrs: { 'aria-label': title } }, el('h3', { text: title }), ...body);
-const hint = (text: string): HTMLElement => el('p', { class: 'hint', text });
 
 /** The preferences of the user. Each change is saved and shown at once, here and in the other tabs. */
 export class SettingsView {
   readonly element: HTMLElement;
   readonly #context: SettingsContext;
   readonly #shown: ((settings: Settings) => void)[] = [];
-  readonly #boards: KeyedList<BoardSpace>;
+  readonly #boards: KeyedList<BoardSpace> | null = null;
   readonly #fields: { destroy?(): void }[] = [];
   readonly #stop: () => void;
 
   constructor(context: SettingsContext) {
     this.#context = context;
-    this.#boards = new KeyedList(el('ul', { class: 'file-list' }), (board) => this.#boardView(board), () => importButton);
-    const importButton = textButton(t.boards.items.import, context.importBoard);
+    const { boards } = context;
+    const space: Node[] = [];
+    if (boards) {
+      const importButton = textButton(t.boards.items.import, boards.import);
+      this.#boards = new KeyedList(el('ul', { class: 'file-list' }), (board) => this.#boardView(board, boards.export), () => importButton);
+      space.push(part(t.settings.space, this.#boards.element, hint(t.settings.spaceHint), el('div', { class: 'row' }, importButton)));
+    }
     this.element = el('div', { class: 'settings' }, ...this.#appearance(), ...this.#behavior(),
-      part(t.settings.space, this.#boards.element, hint(t.settings.spaceHint), el('div', { class: 'row' }, importButton)),
+      ...space,
       part(t.settings.initial, hint(t.settings.initialHint),
         el('div', { class: 'row' }, textButton(t.settings.reset, () => void this.#reset()))));
     this.#show(settings());
@@ -46,7 +53,8 @@ export class SettingsView {
 
   /** The boards may have changed. */
   update(): void {
-    boardSpaces().then((boards) => this.#boards.render(boards), (error: unknown) => this.#context.show(messageFor(error)));
+    const list = this.#boards;
+    if (list) boardSpaces().then((boards) => list.render(boards), (error: unknown) => this.#context.show(messageFor(error)));
   }
 
   destroy(): void {
@@ -85,7 +93,7 @@ export class SettingsView {
     const today = dayOf(new Date());
     return [
       part(t.settings.appearance,
-        this.#bind('language', (save) => choiceField(t.settings.language, { chrome: t.settings.languageOfChrome(LANGUAGE_NAMES[CHROME_LANGUAGE]), ...LANGUAGE_NAMES }, save)),
+        this.#bind('language', (save) => choiceField(t.settings.language, { chrome: this.#context.asBrowser(LANGUAGE_NAMES[CHROME_LANGUAGE]), ...LANGUAGE_NAMES }, save)),
         this.#bind('theme', (save) => choiceField(t.settings.theme, { system: t.settings.system, light: t.settings.light, dark: t.settings.dark }, save)),
         this.#bind('color', (save) => colorField(t.settings.color, save)), hint(t.settings.colorHint)),
       part(t.settings.cardsAndColumns,
@@ -120,11 +128,11 @@ export class SettingsView {
     ];
   }
 
-  #boardView({ id }: BoardSpace): ItemView<BoardSpace> {
+  #boardView({ id }: BoardSpace, exportBoard: (id: string, name: string) => void): ItemView<BoardSpace> {
     const name = el('span');
     const size = el('span', { class: 'when' });
     let board = '';
-    const button = textButton(t.settings.export, () => this.#context.exportBoard(id, board), 'small');
+    const button = textButton(t.settings.export, () => exportBoard(id, board), 'small');
     return {
       element: el('li', {}, el('div', { class: 'file-name' }, name, size), button),
       update: (space) => {

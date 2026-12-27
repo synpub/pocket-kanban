@@ -3,6 +3,7 @@ import { LOCALE, t } from '../i18n';
 import type { BoardState, Color, Person } from '../model/types';
 import { el } from './dom';
 import { icon, type IconName } from './icons';
+import { personName } from './names';
 import { labelChip, personBadge } from './parts';
 
 export interface Choice {
@@ -26,7 +27,7 @@ const sorted = <T extends { readonly name: string }>(items: Readonly<Record<stri
 export const choicesOf = ({ people, labels }: BoardState): Readonly<Record<FilterGroup, readonly Choice[]>> => ({
   due: DUE, state: STATE,
   labels: [...sorted(labels).map(({ id, name, color }) => ({ id, name, color })), NO_LABEL],
-  people: [...sorted(people).map((person) => ({ id: person.id, name: person.name, person })), NOBODY],
+  people: [...sorted(people).map((person) => ({ id: person.id, name: personName(person), person })), NOBODY],
 });
 
 /** The same signs as on the cards, so that they are recognized without reading. */

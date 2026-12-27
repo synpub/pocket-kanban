@@ -3,10 +3,12 @@ import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import type { BoardState, Card } from '../model/types';
 import type { CardPart, Settings } from '../settings/settings';
+import { EDITS, isReading } from './access';
 import type { BoardCommands } from './commands';
 import { el } from './dom';
 import { editor } from './editor';
 import { icon, type IconName } from './icons';
+import { personName } from './names';
 import { labelChip, personBadge } from './parts';
 
 /** Everything a card's face depends on: if none of it changed, there is nothing to draw. */
@@ -58,7 +60,7 @@ function spokenFace(face: Face): string {
     card.title,
     ...card.labels.map((id) => t.card.spokenLabel(labels[id]!.name)),
     ...(card.due ? [t.card.spokenDue(formatDue(card.due, today), !done && dueStatus(card.due, today) === 'overdue')] : []),
-    ...(card.people.length ? [t.card.spokenPeople(t.list(card.people.map((id) => people[id]!.name)))] : []),
+    ...(card.people.length ? [t.card.spokenPeople(t.list(card.people.map((id) => personName(people[id]!))))] : []),
     ...badges({ ...face, card: { ...card, due: null } }).map((item) => item.title),
   ].join(', ');
 }
@@ -103,7 +105,7 @@ export class CardItem {
   /** `text` is what could not be saved, to try again. */
   edit(text?: string): void {
     const face = this.#face;
-    if (this.#editing || !face) return;
+    if (this.#editing || !face || isReading()) return;
     this.#editing = true;
     const area = editor({
       value: face.card.title,
@@ -139,7 +141,7 @@ export class CardItem {
       ...(card.labels.length ? [el('div', { class: 'labels' }, ...card.labels.map((id) => labelChip(labels[id]!)))] : []),
       el('div', { class: 'card-head' }, ...(settings.hidden.includes('number') ? [] : [this.#number]), el('p', { class: 'card-title', text: card.title })),
       ...(info.length || faces.length ? [el('div', { class: 'card-info' }, ...info, el('span', { class: 'people' }, ...faces))] : []),
-      el('div', { class: 'card-buttons' },
+      el('div', { class: 'card-buttons', attrs: EDITS },
         button('edit', t.card.editTitle, () => this.edit()),
         button('archive', t.archiving.button, () => this.#commands.archiveCard(this.#id))),
     );

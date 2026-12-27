@@ -1,10 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import { version } from '../../package.json';
-import type { BoardCopy } from '../core/board/ports';
+import type { BoardCopy, BoardSpace } from '../core/board/ports';
 import { copyBoard } from '../core/boards';
 import { Pace } from '../core/pace';
 import type { Services } from '../core/ports';
-import { setFileSpace } from '../core/space';
+import { setBoardSpace, setFileSpace } from '../core/space';
 import { tellBoards } from '../core/telling';
 import { createApp } from '../http/app';
 import { boardsOn } from './board';
@@ -48,5 +48,6 @@ export class Org extends DurableObject<Env> {
 
   /** From the boards, and from where the files are. */
   copyBoard(board: string, copy: BoardCopy): void { copyBoard(this.#services.db, board, copy); }
+  boardSpace(board: string, space: BoardSpace): boolean { return setBoardSpace(this.#services.db, board, space); }
   fileSpace(object: string, bytes: number): boolean { return setFileSpace(this.#services.db, object, bytes); }
 }

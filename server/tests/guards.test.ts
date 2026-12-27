@@ -75,7 +75,7 @@ describe('a board that is too big for the memory', () => {
   it('waits for something to be deleted forever', async () => {
     const old = newId();
     await send(writer, { t: 'card.add', id: old, col, title: 'Old', pos: 'a1', desc: 'x'.repeat(5_000) }, { t: 'card.archive', id: old });
-    org.server.world.stateSpace = 4_000;
+    org.server.world.space = { ...org.server.world.space, characters: 4_000 };
     org.server.world.restart(org.alpha);
     expect((await send(writer, { t: 'card.set', id: card, title: 'More' })).answer).toMatchObject([{ why: 'full' }]);
     expect((await send(writer, { t: 'card.purge', id: old })).answer).toMatchObject([{ t: 'news' }]);
@@ -83,14 +83,14 @@ describe('a board that is too big for the memory', () => {
   });
 
   it('keeps count of what is added, without reading it again', async () => {
-    org.server.world.stateSpace = 6_000;
+    org.server.world.space = { ...org.server.world.space, characters: 6_000 };
     org.server.world.restart(org.alpha);
     expect((await send(writer, { t: 'card.set', id: card, desc: 'x'.repeat(6_000) })).answer).toMatchObject([{ t: 'news' }]);
     expect((await send(writer, { t: 'card.set', id: card, title: 'More' })).answer).toMatchObject([{ why: 'full' }]);
   });
 
   it('does not refuse for good what depends on something that has to wait', async () => {
-    org.server.world.space = 1;
+    org.server.world.space = { ...org.server.world.space, bytes: 1 };
     org.server.world.restart(org.alpha);
     writer.take();
     const [added, add, archive, purge] = [newId(), newId(), newId(), newId()];
@@ -102,7 +102,7 @@ describe('a board that is too big for the memory', () => {
   });
 
   it('can be freed also if nothing is archived yet', async () => {
-    org.server.world.space = 1;
+    org.server.world.space = { ...org.server.world.space, bytes: 1 };
     org.server.world.restart(org.alpha);
     expect((await send(writer, { t: 'card.archive', id: card })).answer).toMatchObject([{ t: 'news' }]);
     expect((await send(writer, { t: 'card.restore', id: card })).answer).toMatchObject([{ why: 'full' }]);

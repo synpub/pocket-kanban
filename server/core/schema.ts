@@ -28,7 +28,9 @@ export const ORG_SCHEMA: Migrations = [[
     -- Goes up when who can use it changes, or how they are called. The board itself has been told up to the other one.
     version INTEGER NOT NULL DEFAULT 1, told INTEGER NOT NULL DEFAULT 0,
     -- Up to which of its changes the name, the description and the color are.
-    copied INTEGER NOT NULL DEFAULT 0
+    copied INTEGER NOT NULL DEFAULT 0,
+    -- How much room it takes, as it said the last time: in its database, and what is on it now.
+    bytes INTEGER NOT NULL DEFAULT 0, characters INTEGER NOT NULL DEFAULT 0
   ) STRICT, WITHOUT ROWID`,
   // Admins are not here: they can do everything on all of them.
   `CREATE TABLE access (

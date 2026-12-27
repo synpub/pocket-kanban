@@ -403,6 +403,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-236** Without email there is no automatic recovery. An admin makes a **reset link**, with the same rules as an invitation, which expires after 24 hours. Using it ends all the sessions of that person, and the admin sees that it was used. Admins cannot see or choose the passwords of others.
 - **F2-237** Repeated failed attempts slow down the next ones, for that nickname and for that network address. An account is never blocked for good: after 5 failures the wait doubles each time, up to 1 minute for a nickname; after 20, up to 5 minutes for an address. Failures are forgotten a day after the first. A browser from which that person has already signed in, recognized by a cookie of its own that gives no other right, has a separate count: so nobody can keep them out by failing on purpose with their nickname. The answer to a sign-in never tells whether the nickname exists; choosing a nickname, for who is invited or already in, does tell that it is taken. The hashes are computed in Durable Objects of their own: not in the Worker, where the free plan stops them after 10 ms, and not in the object of the Org, so that many attempts do not stop everybody else.
 - **F2-238** A session lasts 30 days from the last use. In the browser it is a cookie that scripts cannot read, sent only to that server and only over HTTPS. Signing out deletes from the browser every copy of the boards of that server (F2-263).
+- **F2-239** A browser has one session at a time, but may have several pages open. Each page tells the server whom it was opened for, and the server refuses its requests if somebody else has signed in meanwhile: what one person wrote is never sent with the name of another. The page of the person before closes by itself.
 
 ### 6.5 The extension and the servers
 
@@ -579,7 +580,7 @@ Tried on December 26, 2026, on an account with the free plan, then deleted.
 | **2.1** | Server: Org, users, invitations, sign-in, roles and rights | 6.3 and 6.4 complete, except for what needs the content of the boards (2.2); criteria 5 and 6 of 6.11 met |
 | **2.2** | Synchronization, history and attachments, in the database of the server. What the rights change on open connections (F2-224) and on the boards of who is removed (F2-226) | 6.6 complete, except for what is on the screen (2.3); criteria 1 to 4 met |
 | **2.3** | Web app: shared boards, invitations, profile, administration, space used and its warnings (F2-275) | An Org can work with the browser alone |
-| **2.4** | Script and CLI: install, update, backup, restore, external storage | 6.2 complete; criteria 7 and 8 met |
+| **2.4** | Script and CLI: install, update, backup, restore, external storage. With an own domain, the CLI checks that Cloudflare sends every page to HTTPS (F2-238) | 6.2 complete; criteria 7 and 8 met |
 | **2.5** | Extension: connected servers, cards from the popup, copy of a local board | 6.5 complete; criterion 10 met |
 | **2.6** | Notifications: list, icon, system | 6.9 complete; criterion 9 met |
 | **2.7** | Security review, change of license, guides, privacy policy, store listing | **2.0.0 on GitHub and on the Chrome Web Store** |

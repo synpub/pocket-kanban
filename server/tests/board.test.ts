@@ -348,7 +348,7 @@ describe('a board that is deleted', () => {
 describe('a board without space', () => {
   it('refuses everything except deleting forever', async () => {
     await send(admin, { t: 'card.archive', id: card });
-    org.server.world.space = 1;
+    org.server.world.space = { ...org.server.world.space, bytes: 1 };
     org.server.world.restart(org.alpha);
     expect((await send(writer, { t: 'card.set', id: card, title: 'More' })).answer).toMatchObject([{ t: 'nothing', why: 'full' }]);
     expect(rowsIn((await send(writer, { t: 'card.purge', id: card })).answer)).toHaveLength(1);

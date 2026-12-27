@@ -98,6 +98,22 @@ describe('a shared board', () => {
     await vi.waitFor(async () => expect(await countUnsent('', org.writerId)).toBe(0));
   });
 
+  it('listens to the browser about the network', async () => {
+    const page = new EventTarget();
+    vi.stubGlobal('addEventListener', page.addEventListener.bind(page));
+    vi.stubGlobal('removeEventListener', page.removeEventListener.bind(page));
+    const writer = tab('writer');
+    await synced(writer);
+    writer.network.online = false;
+    page.dispatchEvent(new Event('offline'));
+    expect(writer.session.status).toEqual({ kind: 'offline', pending: 0 });
+    writer.network.online = true;
+    page.dispatchEvent(new Event('online'));
+    await synced(writer, admin);
+    await writer.session.close();
+    vi.unstubAllGlobals();
+  });
+
   it('refuses at once what is not valid, and saves nothing', async () => {
     expect(await say(admin, { t: 'card.set', id: newId(), title: 'Nowhere' })).toBe(false);
     expect(admin.seen.errors).toMatchObject([{ code: 'invalid-op' }]);
@@ -220,7 +236,7 @@ describe('undo and redo', () => {
     expect(await writer.session.step('redo')).toMatchObject({ outcome: 'done', board: { canUndo: true, canRedo: false } });
     await until(() => titleIn(admin) === 'Mine');
     expect(await writer.session.step('redo')).toMatchObject({ outcome: 'nothing' });
-    expect(await writer.session.step('undo', 1)).toMatchObject({ outcome: 'later' });
+    expect(await writer.session.step('undo', 'another')).toMatchObject({ outcome: 'later' });
   });
 
   it('say so when somebody has changed the same thing, and then go on to the one before', async () => {
@@ -489,12 +505,12 @@ describe('when the server', () => {
   it('has no space, changes wait', async () => {
     const writer = tab('writer');
     await synced(writer);
-    org.server.world.space = 1;
+    org.server.world.space = { ...org.server.world.space, bytes: 1 };
     org.server.world.restart(org.alpha);
     await rename(writer, 'Waiting');
     await until(() => writer.session.status.kind === 'full');
     expect(writer.session.status).toEqual({ kind: 'full', pending: 1 });
-    org.server.world.space = 1e9;
+    org.server.world.space = { ...org.server.world.space, bytes: 1e9 };
     org.server.world.restart(org.alpha);
     await until(() => titleIn(admin) === 'Waiting');
     await synced(writer);
@@ -506,23 +522,23 @@ describe('when the server', () => {
     await say(admin, { t: 'card.add', id: old, col, pos: 'a5', title: 'Old' }, { t: 'card.archive', id: old });
     await until(() => writer.seen.state!.cards[old]);
     const { world } = org.server;
-    world.space = 1;
+    world.space = { ...world.space, bytes: 1 };
     world.restart(org.alpha);
     const later = newId();
     await say(writer, { t: 'card.add', id: later, col, pos: 'a6', title: 'New' });
     await until(() => writer.session.status.kind === 'full');
     // There is space again, but this change needs the one before.
-    world.space = 1e9;
+    world.space = { ...world.space, bytes: 1e9 };
     world.restart(org.alpha);
     await say(writer, { t: 'card.set', id: later, title: 'Newer' });
     await until(() => admin.seen.state!.cards[later]?.title === 'Newer');
     expect(writer.seen.lost).toEqual([]);
 
-    world.space = 1;
+    world.space = { ...world.space, bytes: 1 };
     world.restart(org.alpha);
     await rename(writer, 'Waiting');
     await until(() => writer.session.status.kind === 'full');
-    world.stateSpace = 1;
+    world.space = { ...world.space, characters: 1 };
     await say(writer, { t: 'card.archive', id: later });
     await say(writer, { t: 'card.purge', id: later });
     await say(writer, { t: 'card.purge', id: old });
@@ -530,8 +546,8 @@ describe('when the server', () => {
     // Archiving is possible too, or nobody could free a board with nothing archived.
     await until(() => !admin.seen.state!.cards[later]);
     expect(titleIn(admin)).not.toBe('Waiting');
-    world.space = 1e9;
-    world.stateSpace = 1e9;
+    world.space = { ...world.space, bytes: 1e9 };
+    world.space = { ...world.space, characters: 1e9 };
     world.restart(org.alpha);
     await synced(writer);
     await until(() => titleIn(admin) === 'Waiting' && !admin.seen.state!.cards[later]);

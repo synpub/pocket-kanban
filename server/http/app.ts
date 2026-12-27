@@ -1,3 +1,4 @@
+import { PERSON_HEADER } from '../../src/sync/protocol';
 import { ensureIdentity } from '../core/identity';
 import { parseInput } from '../core/input';
 import type { Services } from '../core/ports';
@@ -33,13 +34,24 @@ function checkOperator({ operatorKey }: Services, request: Request): void {
   if (!operatorKey || !key || !sameSecret(key, operatorKey)) throw new Refused('signed-out');
 }
 
+/** The page may be of somebody who was here before (F2-239). */
+function checkPerson(request: Request, user: string): void {
+  const expected = request.headers.get(PERSON_HEADER);
+  if (expected !== null && expected !== user) throw new Refused('signed-out');
+}
+
 function identify(services: Services, who: Who, request: Request, cookie: string | null): Signed | null {
-  if (who === 'anyone') return null;
+  if (who === 'anyone') {
+    const session = cookie && request.headers.has(PERSON_HEADER) && useSession(services.db, cookie, services.now());
+    if (session) checkPerson(request, session.user);
+    return null;
+  }
   if (who === 'operator') {
     checkOperator(services, request);
     return null;
   }
   const signed = signedIn(services, cookie);
+  checkPerson(request, signed.user.id);
   if (who === 'admin' && signed.user.role !== 'admin') throw new Refused('not-allowed');
   return signed;
 }

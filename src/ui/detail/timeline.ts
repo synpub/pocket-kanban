@@ -10,9 +10,11 @@ export class Timeline implements Section {
   #shown: Card | null = null;
 
   constructor(card: CardContext) {
-    this.#list = new HistoryList(t.detail.noChanges, card.id);
+    this.#list = new HistoryList(card, t.detail.noChanges, card.id);
     this.element = sectionBox(t.detail.timeline, [], this.#list.element);
   }
+
+  refresh(): void { this.#list.refresh(); }
 
   update(state: BoardState, card: Card): void {
     // The same object as long as nothing in it changes.

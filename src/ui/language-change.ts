@@ -17,6 +17,16 @@ const KEY = 'before-language';
 
 export const leave = (left: Omit<Left, 'tab'>): void => sessionStorage.setItem(KEY, JSON.stringify({ ...left, tab: TAB }));
 
+/** How many texts are waiting in this tab. */
+export function countLeft(): number {
+  try {
+    const result = v.safeParse(Left, JSON.parse(sessionStorage.getItem(KEY) ?? 'null'));
+    return result.success ? result.output.texts.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** Only once: loading the page again later has nothing to do with it. */
 export function takeLeft(): Left | null {
   const text = sessionStorage.getItem(KEY);

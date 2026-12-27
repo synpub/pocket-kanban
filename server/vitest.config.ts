@@ -5,6 +5,7 @@ export default defineConfig({
     root: import.meta.dirname,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    globalSetup: ['tests/web-app.ts'],
     testTimeout: 30_000,
     hookTimeout: 60_000,
     coverage: {

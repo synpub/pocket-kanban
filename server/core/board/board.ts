@@ -16,7 +16,7 @@ import { Attachments } from './attachments';
 import { contentsIn } from './contents';
 import { appendRow, findBatches, hasBatch, hideRow, lastSeq, readPage, rewriteLog, rowsAfter } from './log-store';
 import { peopleOps } from './people';
-import type { Admitted, BoardCopy, BoardNews, BoardPerson, BoardServices, Connection, HistoryQuery, Viewer } from './ports';
+import type { Admitted, BoardCopy, BoardNews, BoardPerson, BoardServices, BoardSpace, Connection, HistoryQuery, Viewer } from './ports';
 import { BOARD_SCHEMA } from './schema';
 import { readStacks, saveStacks } from './stacks-store';
 import { readPieces, saveState, sizesOf, totalOf, type Sizes } from './state-store';
@@ -26,7 +26,17 @@ import { welcome, wholeBoard } from './welcome';
 const RETRY = 60_000;
 /** Of this server: the client opens another connection, at once or after a while. */
 const AGAIN = { renew: 1012, slower: 1013, failed: 1011 } as const;
-const META = { board: 'board', generation: 'generation', version: 'version', people: 'people', uncopied: 'uncopied' } as const;
+const META = { board: 'board', generation: 'generation', version: 'version', people: 'people', uncopied: 'uncopied', space: 'space' } as const;
+
+/** The Org is told how much room the board takes when it has changed by this much: about a thousandth of what it can take. */
+const WORTH_TELLING: BoardSpace = { bytes: 1024 ** 2, characters: 10_000 };
+
+/** What the Org was told the last time. */
+interface ToldSpace extends BoardSpace {
+  /** Whether the server has room. */
+  readonly room: boolean;
+  readonly at: number;
+}
 
 interface Memory {
   readonly state: BoardState;
@@ -328,14 +338,16 @@ export class SharedBoard {
       letGo();
     }
     await this.#giveCopy();
+    await this.#tellSpace();
   }
 
   #apply(batches: readonly Batch[], author: string, rights: Rights): { readonly rows: readonly NewsRow[]; readonly answers: readonly Nothing[] } {
-    const { db, now, space, stateSpace } = this.#services;
+    const { db, now, space: limit } = this.#services;
     const at = now();
-    const { state, seq, sizes } = this.#mustLoad();
+    const { state, seq } = this.#mustLoad();
     const stacks = this.#stacksOf(author);
-    const full = rights !== 'read' && (db.size() >= space || totalOf(sizes) >= stateSpace);
+    const { bytes, characters } = this.#space;
+    const full = rights !== 'read' && (bytes >= limit.bytes || characters >= limit.characters || this.#told?.room === false);
     /** Something before has to wait, and what follows may need it. */
     let waiting = false;
     let ledger = { state, seq, stacks };
@@ -392,6 +404,27 @@ export class SharedBoard {
     }
   }
 
+  get #space(): BoardSpace { return { bytes: this.#services.db.size(), characters: totalOf(this.#mustLoad().sizes) }; }
+  get #told(): ToldSpace | null { return JSON.parse(this.#meta(META.space) ?? 'null') as ToldSpace | null; }
+
+  /** For the admins, who see it, and to know whether the whole server is full (F2-275). */
+  async #tellSpace(): Promise<void> {
+    if (!this.#load()) return;
+    const { now, wakeAt, tellSpace } = this.#services;
+    const [told, space] = [this.#told, this.#space];
+    const asked = told && !told.room ? told.at + LASTS.noRoom : null;
+    const changed = !told || Math.abs(space.bytes - told.bytes) >= WORTH_TELLING.bytes || Math.abs(space.characters - told.characters) >= WORTH_TELLING.characters;
+    if (!changed && (asked === null || asked > now())) return;
+    try {
+      const room = await tellSpace(this.#mustLoad().state.id, space);
+      if (!this.#load()) return;
+      this.#setMeta(META.space, JSON.stringify({ ...space, room, at: now() } satisfies ToldSpace));
+      if (!room) wakeAt(now() + LASTS.noRoom);
+    } catch {
+      wakeAt(now() + RETRY);
+    }
+  }
+
   /** An admin who changes the board from outside of it. */
   change(user: string, change: Partial<Omit<BoardCopy, 'seq'>>): BoardCopy {
     const rights = this.#rightsOf(user);
@@ -409,13 +442,14 @@ export class SharedBoard {
     return readPage(this.#services.db, before, count, card);
   }
 
-  /** What had to wait: the files no longer needed, and the copy for the Org. */
+  /** What had to wait: the files no longer needed, and what the Org has to know. */
   async wake(): Promise<void> {
     const id = this.#load()?.state.id;
     if (!id) return;
     // If it fails, it is tried again a little later.
     await this.#attachments.release(id).catch(() => undefined);
     await this.#giveCopy();
+    await this.#tellSpace();
     if (!this.#load()) return;
     const next = this.#attachments.next();
     if (next !== null) this.#services.wakeAt(next);

@@ -7,9 +7,10 @@ import { LIMITS } from '../../model/limits';
 import type { Op } from '../../model/schema';
 import type { BoardState, Check, Checklist } from '../../model/types';
 import { confirmRemoval } from '../dialogs';
+import { EDITS, isReading } from '../access';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
-import { iconButton } from '../parts';
+import { iconButton, onlyToEdit } from '../parts';
 import type { CardContext } from './section';
 import { TextField } from './text-field';
 
@@ -25,7 +26,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
   readonly #name: TextField;
   readonly #progress = el('span', { class: 'progress' });
   readonly #bar = el('progress', { attrs: { 'aria-label': t.checklists.progress } });
-  readonly #remove = iconButton('close', '', () => void this.#onRemove());
+  readonly #remove = onlyToEdit(iconButton('close', '', () => void this.#onRemove()));
   readonly #list: KeyedList<Check>;
   readonly #fields = new Map<string, TextField>();
   readonly #adder: HTMLInputElement;
@@ -47,7 +48,7 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     this.#list = new KeyedList(el('ul', { class: 'checks' }), (check) => this.#checkView(check), () => this.#adder);
     this.element = el('section', { class: 'checklist' },
       el('div', { class: 'checklist-head' }, this.#name.area, this.#progress, this.#remove), this.#bar, this.#list.element,
-      el('form', { class: 'row', on: { submit: (event) => { event.preventDefault(); void this.#add(); } } }, this.#adder,
+      el('form', { class: 'row', attrs: EDITS, on: { submit: (event) => { event.preventDefault(); void this.#add(); } } }, this.#adder,
         el('button', { class: 'button', text: t.buttons.add, attrs: { type: 'submit' } })));
     this.element.dataset.list = id;
     this.#stop = dropTargetForElements({ element: this.element, getData: () => ({ list: id }), canDrop: ({ source }) => source.data.kind === 'check' });
@@ -101,15 +102,15 @@ export class ChecklistView implements ItemView<ChecklistContent> {
     const card = this.#card;
     const set = (change: { text: string } | { done: boolean }): Promise<boolean> => card.change(() => [{ t: 'check.set', card: card.id, id, ...change }]);
     const box = el('input', {
-      attrs: { type: 'checkbox' }, on: { change: () => void set({ done: box.checked }).then((saved) => { if (!saved) box.checked = !box.checked; }) },
+      attrs: { type: 'checkbox', disabled: isReading() }, on: { change: () => void set({ done: box.checked }).then((saved) => { if (!saved) box.checked = !box.checked; }) },
     });
     const field = new TextField({
       label: t.checklists.item, maxLength: LIMITS.checklistText, drafts: card.drafts, field: FIELD.check(id),
       save: (text) => set({ text }), onEnter: () => this.focus(),
     });
-    const handle = iconButton('grip', '', () => undefined);
+    const handle = onlyToEdit(iconButton('grip', '', () => undefined));
     handle.addEventListener('keydown', (event) => this.#onHandleKey(event, id));
-    const remove = iconButton('close', '', () => void this.#onRemoveCheck(id));
+    const remove = onlyToEdit(iconButton('close', '', () => void this.#onRemoveCheck(id)));
     const element = el('li', {}, handle, box, field.area, remove);
     element.dataset.check = id;
     this.#fields.set(id, field);

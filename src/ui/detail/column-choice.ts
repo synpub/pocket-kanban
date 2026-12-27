@@ -1,5 +1,6 @@
 import { t } from '../../i18n';
 import type { Column } from '../../model/types';
+import { isReading } from '../access';
 import { el } from '../dom';
 import { icon } from '../icons';
 import { openMenu } from '../menu';
@@ -13,7 +14,7 @@ export class ColumnChoice {
 
   constructor(onMove: (col: string) => void) {
     this.element = el('button', {
-      class: 'column-choice', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+      class: 'column-choice', attrs: { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', disabled: isReading() },
       on: {
         click: () => openMenu(this.element, t.detail.move, this.#columns.map(({ id, name }) => ({
           label: name, radio: true, checked: id === this.#current, run: () => { if (id !== this.#current) onMove(id); },

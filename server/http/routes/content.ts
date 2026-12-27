@@ -1,11 +1,10 @@
 import { LIMITS } from '../../../src/model/limits';
 import { boardFor, copyBoard } from '../../core/boards';
 import { BODIES, parseInput, QUERIES } from '../../core/input';
-import { SERVER_LIMITS } from '../../core/limits';
 import { COSTS } from '../../core/pace';
 import { Refused } from '../../core/refused';
 import { isOpen } from '../../core/sessions';
-import { filesSpace } from '../../core/space';
+import { fitsFile } from '../../core/space';
 import { tellBoard } from '../../core/telling';
 import { route, type Route } from '../route';
 
@@ -45,7 +44,7 @@ export const CONTENT: readonly Route[] = [
     if (boardFor(db, user, board).rights !== 'edit') throw new Refused('not-allowed');
     if (length === null) throw new Refused('invalid', { field: 'content-length' });
     if (length > LIMITS.fileSize) throw new Refused('too-large');
-    if (filesSpace(db) + length > SERVER_LIMITS.filesSpace) throw new Refused('files-full');
+    if (!fitsFile(db, length)) throw new Refused('files-full');
     return { user: user.id };
   }),
 ];

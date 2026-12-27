@@ -1,4 +1,4 @@
-import { readHistoryPage } from './protocol';
+import { PERSON_HEADER, readHistoryPage } from './protocol';
 import { FileRefused, Unreachable, type Remote, type Trouble } from './remote';
 
 interface Problem { readonly code: string }
@@ -24,21 +24,25 @@ export interface RemoteOptions {
   /** The address of the server. */
   readonly origin: string;
   readonly board: string;
+  /** Who is using it: for the server it must be the one who is signed in. */
+  readonly user: string;
   readonly fetch?: typeof fetch;
 }
 
-export function remoteBoard({ origin, board, fetch: request = (...args) => fetch(...args) }: RemoteOptions): Remote {
+type Init = Omit<RequestInit, 'headers'> & { readonly headers?: Readonly<Record<string, string>> };
+
+export function remoteBoard({ origin, board, user, fetch: request = (...args) => fetch(...args) }: RemoteOptions): Remote {
   const path = `${origin}/api/boards/${board}`;
 
-  async function call(address: string, init: RequestInit = {}): Promise<Response> {
+  async function call(address: string, init: Init = {}): Promise<Response> {
     try {
-      return await request(path + address, { credentials: 'same-origin', cache: 'no-store', ...init });
+      return await request(path + address, { credentials: 'same-origin', cache: 'no-store', ...init, headers: { ...init.headers, [PERSON_HEADER]: user } });
     } catch {
       throw new Unreachable('offline');
     }
   }
 
-  async function data(address: string, init?: RequestInit): Promise<unknown> {
+  async function data(address: string, init?: Init): Promise<unknown> {
     const response = await call(address, init);
     if (!response.ok) throw new Unreachable(troubleOf(response.status, await problemOf(response)), response.status);
     return ((await response.json()) as { data: unknown }).data;

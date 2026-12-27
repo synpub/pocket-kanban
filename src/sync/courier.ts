@@ -75,6 +75,7 @@ export class Courier {
   fileTrouble(batch: string): LostWhy | undefined { return this.#refusedFiles.get(batch); }
 
   hurry(): void { this.#link.hurry(); }
+  cut(): void { this.#link.cut(); }
 
   close(): void {
     this.#closed = true;

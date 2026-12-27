@@ -5,7 +5,7 @@ import type { BoardState, Card, Column } from '../model/types';
 import { confirmAction } from './dialogs';
 import { el } from './dom';
 import { KeyedList, type ItemView } from './keyed';
-import { searchField, textButton } from './parts';
+import { onlyToEdit, searchField, textButton } from './parts';
 
 const PAGE = 50;
 
@@ -72,8 +72,8 @@ export class ArchiveList {
       let item = first;
       const name = el('span');
       const where = el('span', { class: 'when' });
-      const back = textButton(t.buttons.restore, () => void restore(item), 'small');
-      const purgeButton = textButton(t.buttons.deleteForever, () => void remove(item), 'small');
+      const back = onlyToEdit(textButton(t.buttons.restore, () => void restore(item), 'small'));
+      const purgeButton = onlyToEdit(textButton(t.buttons.deleteForever, () => void remove(item), 'small'));
       return {
         element: el('li', {}, el('div', { class: 'file-name' }, name, where), back, purgeButton),
         update: (next) => {

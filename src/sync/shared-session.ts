@@ -6,6 +6,7 @@ import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
 import { readBlob, type PreparedFile } from '../storage/blobs';
 import { endShared, loadPending, loadShared, queue, saveShared } from '../storage/shared';
+import type { Mark } from '../board/open-board';
 import type { SessionEvents } from '../board/session';
 import type { Lost, Pending, Place, SharedCopy } from './copies';
 import { Courier, COURIER_DELAYS, type CourierDelays } from './courier';
@@ -83,6 +84,7 @@ export class SharedSession {
     this.#tabs = new Tabs(place, { onMessage: (message) => this.#hear(message), onLead: () => void this.#lead() });
     this.#tabs.tell({ t: 'behind' });
     globalThis.addEventListener?.('online', this.#hurry);
+    globalThis.addEventListener?.('offline', this.#cut);
   }
 
   /** When what was already here is shown, if there was something. */
@@ -98,6 +100,12 @@ export class SharedSession {
   }
 
   readonly #hurry = (): void => this.#courier?.hurry();
+  readonly #cut = (): void => this.#courier?.cut();
+
+  #stopListening(): void {
+    globalThis.removeEventListener?.('online', this.#hurry);
+    globalThis.removeEventListener?.('offline', this.#cut);
+  }
 
   /** As in `BoardSession`: true if the change was accepted here. The server may still refuse it, and then `onLost` tells. */
   change(make: (state: BoardState) => readonly Op[], files: readonly PreparedFile[] = []): Promise<boolean> {
@@ -108,6 +116,7 @@ export class SharedSession {
       const change = { batch: { id: newId(), kind: 'do', ops }, at: Date.now() } as const;
       const { entries, refused, why } = attempt(this.#replica, { ...change, n: 0 });
       const [problem] = refused;
+      if (why === 'read-only') throw new KanbanError('read-only');
       if (problem || why) throw new KanbanError(problem?.why === 'limit' ? 'limit' : 'invalid-op', { cause: problem?.why ?? why });
       if (!entries.length) return true;
       // It could never be sent.
@@ -117,13 +126,16 @@ export class SharedSession {
     });
   }
 
+  /** Its batch: the numbers change while others are working. */
+  next(kind: 'undo' | 'redo'): Mark | null { return this.#replica.shown.stacks[kind].at(-1)?.[0]!.batch ?? null; }
+
   /** As in `BoardSession`. */
-  step(kind: 'undo' | 'redo', only?: number, onDone?: () => void): Promise<StepResult | null> {
+  step(kind: 'undo' | 'redo', only?: Mark, onDone?: () => void): Promise<StepResult | null> {
     return this.#inOrder<StepResult | null>(null, async () => {
       this.#mustBeOpen();
       const action = this.#replica.shown.stacks[kind].at(-1);
       if (!action) return { board: this.#board, outcome: 'nothing', action: [] };
-      if (only !== undefined && action.at(-1)!.seq !== only) return { board: this.#board, outcome: 'later', action: [] };
+      if (only !== undefined && action[0]!.batch !== only) return { board: this.#board, outcome: 'later', action: [] };
       const change = { batch: { id: newId(), kind, target: action[0]!.batch }, at: Date.now() } as const;
       const { entries, why } = attempt(this.#replica, { ...change, n: 0 });
       if (why === 'limit') throw new KanbanError('limit');
@@ -152,10 +164,13 @@ export class SharedSession {
     return Promise.resolve();
   }
 
+  /** What the server has confirmed so far no longer counts as unsent. */
+  written(): Promise<void> { return this.#save(); }
+
   /** Everything is written down before the end. */
   async close(): Promise<void> {
     this.#silent = true;
-    globalThis.removeEventListener?.('online', this.#hurry);
+    this.#stopListening();
     await this.#queue;
     this.#over = true;
     this.#courier?.close();
@@ -413,7 +428,7 @@ export class SharedSession {
     this.#over = true;
     this.#courier?.close();
     this.#tabs.close();
-    globalThis.removeEventListener?.('online', this.#hurry);
+    this.#stopListening();
     this.#events.onOver(why, lost);
   }
 }

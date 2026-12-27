@@ -25,7 +25,8 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 
 /** Unlike `insertBefore`, keeps focus, scroll, open menus and text being composed. */
 function move(parent: Element, child: Element, before: Element | null): void {
-  if (child.isConnected && parent.isConnected) parent.moveBefore(child, before);
+  // The web app is used also in browsers that do not have it yet.
+  if (child.isConnected && parent.isConnected && 'moveBefore' in parent) parent.moveBefore(child, before);
   else parent.insertBefore(child, before);
 }
 

@@ -185,6 +185,19 @@ describe('the connection', () => {
     expect(events).toHaveLength(1);
   });
 
+  it('believes the browser when it says that there is no network', async () => {
+    await pass(0);
+    fails = new Unreachable('offline');
+    link.cut();
+    expect(closed).toBe(1);
+    link.cut();
+    expect(seen).toEqual(['open', 'offline']);
+    fails = null;
+    link.hurry();
+    await pass(0);
+    expect(seen.at(-1)).toBe('open');
+  });
+
   it.each([[4001, 'signed-out'], [4003, 'ended'], [4004, 'ended'], [4010, 'outdated']])('does not try again after %i', async (code, trouble) => {
     await pass(0);
     events[0]!.onClose(code);
@@ -213,7 +226,7 @@ describe('the requests to the server', () => {
     const calls: (readonly [string, RequestInit])[] = [];
     let n = 0;
     const remote = remoteBoard({
-      origin: 'https://kanban.example', board: BOARD,
+      origin: 'https://kanban.example', board: BOARD, user: 'u:AAAAAAAAAAAA',
       fetch: (async (url: string, init: RequestInit) => { calls.push([url, init]); return answers[Math.min(n++, answers.length - 1)]!(); }) as typeof fetch,
     });
     return { remote, calls };

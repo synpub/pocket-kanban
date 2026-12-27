@@ -3,7 +3,7 @@ import type { BoardState } from '../model/types';
 import { closeFromOutside, el } from './dom';
 import { iconButton } from './parts';
 
-interface Content {
+export interface BoardDialogContent {
   readonly element: HTMLElement;
   update(state: BoardState): unknown;
   destroy?(): void;
@@ -11,7 +11,7 @@ interface Content {
 
 interface BoardDialogOptions {
   readonly title: string;
-  readonly content: Content;
+  readonly content: BoardDialogContent;
   /** Next to the title. */
   readonly tools?: readonly HTMLElement[];
   readonly onClose: () => void;
@@ -20,7 +20,7 @@ interface BoardDialogOptions {
 /** Something about the whole board, or about all of them, over it: it follows its changes. */
 export class BoardDialog {
   readonly dialog: HTMLDialogElement;
-  readonly #content: Content;
+  readonly #content: BoardDialogContent;
 
   constructor({ title, content, tools = [], onClose }: BoardDialogOptions) {
     const close = iconButton('close', t.buttons.close, () => this.dialog.close());

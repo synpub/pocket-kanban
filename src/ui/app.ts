@@ -2,7 +2,7 @@ import { addCard, addColumn, indexInColumn, moveCard, moveColumn, nudgeCard, nud
 import { adoptDrafts, drafted, Drafts, draftTabs, pendingOps, takeLost } from '../board/drafts';
 import { adoptRescued, forget, rescue, rescuedTabs, type Rescued } from '../board/rescued';
 import { countCards, countFilters, matcher, NO_FILTER, savedFilter, saveFilter, type Filter } from '../board/filter';
-import { BoardSession } from '../board/session';
+import type { Mark, OpenBoard } from '../board/open-board';
 import { ClosedTabs, holdTab } from '../board/tabs';
 import { dayOf } from '../board/dates';
 import { messageFor } from '../errors';
@@ -11,22 +11,21 @@ import { LANGUAGE, languageFor, t } from '../i18n';
 import type { Op } from '../model/schema';
 import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState, Card } from '../model/types';
-import { collectBlobs, requestPersistence } from '../storage/blobs';
-import { listBoards } from '../storage/boards';
 import { settings, watchSettings } from '../settings/settings';
+import { isReading, setReading } from './access';
 import { applyAppearance } from './appearance';
 import { ArchiveList } from './archive-list';
-import { BoardDialog } from './board-dialog';
+import { BoardDialog, type BoardDialogContent } from './board-dialog';
 import { BoardView } from './board-view';
-import { BoardsMenu } from './boards-menu';
 import type { BoardCommands } from './commands';
-import { textButton, toolButton } from './parts';
+import { toolButton } from './parts';
 import { confirmArchive } from './dialogs';
 import { el, isTyping } from './dom';
 import { CardPanel } from './detail/panel';
 import { FilterBox } from './filter-box';
 import { HelpView } from './help-view';
 import { HistoryList } from './history-list';
+import type { BoardEvents, BoardHost, MakeHost } from './host';
 import { icon } from './icons';
 import { leave, takeLeft, whenFree, working } from './language-change';
 import { SettingsView } from './settings-view';
@@ -40,7 +39,10 @@ type Change = (state: BoardState) => readonly Op[];
 export class App implements BoardCommands {
   readonly #messages = new Messages();
   readonly #content = el('div', { class: 'content' });
-  readonly #session: BoardSession;
+  readonly #host: BoardHost;
+  readonly #board: OpenBoard;
+  /** The board shown, or on its way here. */
+  #current: string | null = null;
   #view: BoardView | null = null;
   #panel: CardPanel | null = null;
   readonly #closedTabs = new ClosedTabs(() => [...new Set([...draftTabs(), ...rescuedTabs()])], (tab) => this.#takeOver(tab));
@@ -52,43 +54,64 @@ export class App implements BoardCommands {
   readonly #steps = new StepButtons((kind) => void this.#step(kind));
   #filter = NO_FILTER;
   readonly #filters = new FilterBox((filter) => this.#setFilter(filter));
-  readonly #boards = new BoardsMenu({
-    attempt: (work) => this.#try(work),
-    show: (text) => this.#messages.show(text),
-    open: (id) => this.#open(id),
-    refresh: () => this.#session.refresh(),
-  });
   readonly #tools = el('div', { class: 'row', attrs: { hidden: true } }, this.#filters.element, ...this.#steps.elements,
     toolButton('history', t.page.history, () => this.#openHistory()), toolButton('archive', t.page.archive, () => this.#openArchive()));
   /** While undoing: what disappears then is not the work of another tab. */
   #stepping = 0;
   #changingLanguage = false;
+  /** For screen readers: what can be done with the keys. */
+  readonly #cardHelp = el('p', { attrs: { id: 'card-help', hidden: true } });
+  readonly #columnHelp = el('p', { attrs: { id: 'column-help', hidden: true } });
 
   readonly #root: Element;
 
-  constructor(root: Element) {
+  constructor(root: Element, makeHost: MakeHost) {
     this.#root = root;
     applyAppearance(settings());
-    root.replaceChildren(
-      el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#boards.element, this.#tools,
-        el('div', { class: 'row app-tools' }, toolButton('settings', t.page.settings, () => void this.#openSettings()), toolButton('help', t.page.help, () => void this.#openHelp()))),
-      this.#filters.active.element, this.#content, this.#messages.element,
-      el('p', { text: t.page.cardHelp, attrs: { id: 'card-help', hidden: true } }),
-      el('p', { text: t.page.columnHelp, attrs: { id: 'column-help', hidden: true } }));
-    this.#session = new BoardSession({
-      onChange: (state) => this.#show(state),
-      onDeleted: () => this.#try(async () => {
-        const board = this.#view?.board;
-        const words = drafted().filter((drafts) => drafts.board === board).flatMap((drafts) => takeLost(drafts, undefined));
-        await this.#openLatest();
-        if (words.length) this.#keep(t.said.boardDeletedUnsaved, words);
-        else this.#messages.show(t.said.boardDeleted);
-      }),
-      onError: (error) => this.#messages.show(messageFor(error)),
+    this.#host = makeHost({
+      events: this.#events(),
+      attempt: (work) => this.#try(work),
+      show: (text, action) => this.#messages.show(text, action),
+      keep: (why, words, onClose, buttons) => this.#messages.keep(why, words, onClose, buttons),
+      open: (id) => this.#open(id),
+      openLatest: () => this.#openLatest(),
+      openOver: (title, content) => this.#openOver(title, content),
+      setAside: () => this.#setAside(),
+      typing: () => this.#view?.texts.length ?? 0,
     });
+    this.#board = this.#host.board;
+    root.replaceChildren(
+      el('header', { class: 'top' }, el('span', { class: 'brand', attrs: { title: 'Pocket Kanban' } }, icon('logo')), this.#host.menu.element, this.#tools,
+        el('div', { class: 'row app-tools' }, ...this.#host.tools, toolButton('settings', t.page.settings, () => void this.#openSettings()),
+          toolButton('help', t.page.help, () => void this.#openHelp()), ...this.#host.lastTools)),
+      this.#filters.active.element, this.#content, this.#messages.element,
+      this.#cardHelp, this.#columnHelp);
+    this.#setAccess(false);
+    this.#listen();
+  }
+
+  #events(): BoardEvents {
+    return {
+      onChange: (state) => this.#show(state),
+      onError: (error) => this.#messages.show(messageFor(error)),
+      onGone: (text, unsaved) => void this.#try(async () => {
+        const words = this.#takeDrafts(this.#current);
+        await this.#openLatest();
+        if (words.length) this.#keep(unsaved, words);
+        else this.#messages.show(text);
+      }),
+      onLogged: () => {
+        const { state } = this.#board;
+        this.#panel?.onLogged();
+        if (state) this.#over?.update(state);
+      },
+    };
+  }
+
+  #listen(): void {
     watchSettings((next) => {
       if (languageFor(next) !== LANGUAGE) void this.#changeLanguage();
-      const { state } = this.#session;
+      const { state } = this.#board;
       applyAppearance(next, state?.color);
       if (state) this.#show(state);
     });
@@ -109,7 +132,7 @@ export class App implements BoardCommands {
     }
     document.addEventListener('keydown', (event) => {
       const key = event.key.toLowerCase();
-      if (key === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && this.#session.state && !document.querySelector('dialog[open], [role=menu]')) {
+      if (key === 'f' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTyping(event.target) && this.#board.state && !document.querySelector('dialog[open], [role=menu]')) {
         event.preventDefault();
         return this.#filters.open();
       }
@@ -118,7 +141,7 @@ export class App implements BoardCommands {
         return void this.#openHelp();
       }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey))) return;
-      if (isTyping(event.target) || !this.#session.state || document.querySelector('dialog[open]:not(.panel), dialog[open] :is(.settings, .help), [role=menu]')) return;
+      if (isTyping(event.target) || !this.#board.state || isReading() || document.querySelector('dialog[open]:not(.panel), dialog[open] :is(.settings, .help), [role=menu]')) return;
       event.preventDefault();
       void this.#step(key === 'y' || event.shiftKey ? 'redo' : 'undo', { focus: true });
     });
@@ -143,15 +166,12 @@ export class App implements BoardCommands {
       else this.showLostTexts(left.texts.map(([, text]) => text));
     }
     if (left?.settings) await this.#reopenSettings();
-    await this.#try(async () => {
-      await requestPersistence();
-      await collectBlobs();
-    });
+    await this.#try(() => this.#host.started());
   }
 
   async addCard(col: string, title: string): Promise<boolean> {
     let id = '';
-    const saved = await this.#change((state) => {
+    const saved = await this.#write(title, (state) => {
       const added = addCard(state, col, title, settings().newCards === 'top' ? 0 : Infinity);
       id = added.id;
       return added.ops;
@@ -161,14 +181,17 @@ export class App implements BoardCommands {
   }
 
   openCard(id: string): void {
-    const state = this.#session.state;
+    const state = this.#board.state;
     if (this.#panel || !state) return;
     const drafts = new Drafts(state.id, id);
     const lost = takeLost(drafts, state.cards[id], true);
     const panel = new CardPanel({
       id,
       drafts,
-      change: (make, files) => this.#session.change(make, files),
+      me: this.#board.me,
+      change: (make, files) => this.#board.change(make, files),
+      file: (sha) => this.#board.file(sha),
+      history: (count, card) => this.#board.history(count, card),
       say: (text) => this.#messages.say(text),
       show: (text, action) => this.#messages.show(text, action),
       offerUndo: (text, before) => this.#offerUndo(text, before),
@@ -186,7 +209,7 @@ export class App implements BoardCommands {
   }
 
   renameCard(id: string, title: string): Promise<boolean> {
-    return this.#change(() => [{ t: 'card.set', id, title }]);
+    return this.#write(title, () => [{ t: 'card.set', id, title }]);
   }
 
   moveCard(id: string, col: string, index: number): void {
@@ -202,13 +225,13 @@ export class App implements BoardCommands {
   }
 
   async addColumn(name: string): Promise<boolean> {
-    const saved = await this.#change((state) => addColumn(state, name).ops, () => t.said.columnAdded(name));
+    const saved = await this.#write(name, (state) => addColumn(state, name).ops, () => t.said.columnAdded(name));
     if (saved) this.#content.querySelector('.new-column')?.scrollIntoView({ inline: 'nearest' });
     return saved;
   }
 
   renameColumn(id: string, name: string): Promise<boolean> {
-    return this.#change(() => [{ t: 'col.set', id, name }]);
+    return this.#write(name, () => [{ t: 'col.set', id, name }]);
   }
 
   setColumnDone(id: string, done: boolean): void {
@@ -227,40 +250,41 @@ export class App implements BoardCommands {
     void this.#archiveColumn(id);
   }
 
-  /** `only` is the last op of the one action that may be undone. `focus` goes to what has changed. `onDone` runs before it is shown. */
-  async #step(kind: 'undo' | 'redo', { only, focus = false, onDone }: { readonly only?: number; readonly focus?: boolean; readonly onDone?: (() => void) | undefined } = {}): Promise<void> {
+  /** `only` is the one action that may be undone. `focus` goes to what has changed. `onDone` runs before it is shown. */
+  async #step(kind: 'undo' | 'redo', { only, focus = false, onDone }: { readonly only?: Mark | null; readonly focus?: boolean; readonly onDone?: (() => void) | undefined } = {}): Promise<void> {
     const panel = this.#panel;
     this.#stepping += 1;
-    const result = await this.#session.step(kind, only, onDone);
+    const result = await this.#board.step(kind, only ?? undefined, onDone);
+    const again = kind === 'undo' ? 'redo' : 'undo';
+    const opposite = this.#board.next(again);
     // Closed by this, but it will say so only later.
     if (panel && this.#panel === panel && !panel.dialog.open) await new Promise((done) => { panel.dialog.addEventListener('close', done, { once: true }); });
     this.#stepping -= 1;
     if (!result) return;
-    const { seq, state } = result.board;
-    const again = kind === 'undo' ? 'redo' : 'undo';
+    const { state } = result.board;
     this.#messages.show(stepMessage(kind, result), result.outcome === 'done'
-      ? { label: t.buttons[again], run: () => void this.#step(again, { only: seq, focus: true }) } : undefined);
+      ? { label: t.buttons[again], run: () => void this.#step(again, { only: opposite, focus: true }) } : undefined);
     if (!focus) return;
     const box = (this.#panel ?? this.#over)?.dialog;
     // The button of the message is gone.
     if (box) return box.contains(document.activeElement) ? undefined : box.querySelector<HTMLElement>('[autofocus]')?.focus();
     const op = result.action.findLast((entry) => !entry.quiet)?.op;
-    if (!op || this.#session.state?.id !== state.id) return;
+    if (!op || this.#board.state?.id !== state.id) return;
     this.#view?.focusOn(cardOf(op) ?? ('id' in op ? op.id : ''));
   }
 
   #openHistory(): void {
     const steps = new StepButtons((kind) => void this.#step(kind));
-    steps.update(this.#session.can);
+    steps.update(this.#board.can);
     this.#overSteps = steps;
-    this.#openOver(t.page.history, new HistoryList(t.history.empty), steps.elements);
+    this.#openOver(t.page.history, new HistoryList(this.#board, t.history.empty), steps.elements);
   }
 
   #openArchive(): void {
-    const board = this.#session.state?.id;
+    const board = this.#board.state?.id;
     this.#openOver(t.page.archive, new ArchiveList({
       // The browser's history may have led to another board while a question was open.
-      change: async (make) => this.#session.state?.id === board && this.#session.change(make),
+      change: async (make) => this.#board.state?.id === board && this.#board.change(make),
       show: (text) => this.#messages.show(text),
       offerUndo: (text) => this.#offerUndo(text),
       forget: (cards) => { for (const drafts of drafted()) if (drafts.board === board && cards.includes(drafts.card)) takeLost(drafts, undefined); },
@@ -269,12 +293,12 @@ export class App implements BoardCommands {
 
   async #openSettings(): Promise<void> {
     await this.#started.promise;
-    this.#openOver(t.page.settings, new SettingsView({ show: (text) => this.#messages.show(text), say: (text) => this.#messages.say(text), exportBoard: this.#boards.exportBoard, importBoard: this.#boards.chooseFile }));
+    this.#openOver(t.page.settings, new SettingsView({ ...this.#host.settings, show: (text) => this.#messages.show(text), say: (text) => this.#messages.say(text) }));
   }
 
   async #openHelp(): Promise<void> {
     await this.#started.promise;
-    this.#openOver(t.page.help, new HelpView());
+    this.#openOver(t.page.help, new HelpView(this.#host.help));
   }
 
   /** The page is loaded again, as its language never changes: when nothing would be interrupted, or lost. */
@@ -290,14 +314,21 @@ export class App implements BoardCommands {
       this.#panel?.close();
       if (isTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
       // After the changes that are still being saved. If one is refused, its text is back in its field.
-      await this.#session.change(() => []);
+      await this.#board.change(() => []);
       await whenFree(needed);
       if (!needed()) return;
-      leave({ settings: inSettings, board: this.#view?.board ?? null, texts: [...this.#view?.texts ?? []].map(([id, text]) => [id, text]) });
+      this.#setAside(inSettings);
       location.reload();
     } finally {
       this.#changingLanguage = false;
     }
+  }
+
+  /** What is being typed waits for the next page: in the drafts, or here. */
+  #setAside(settingsOpen = false): void {
+    this.#panel?.close();
+    if (isTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    leave({ settings: settingsOpen, board: this.#view?.board ?? null, texts: [...this.#view?.texts ?? []].map(([id, text]) => [id, text]) });
   }
 
   /** Where the user was, on the language just chosen. */
@@ -306,8 +337,8 @@ export class App implements BoardCommands {
     this.#over?.dialog.querySelector('select')?.focus();
   }
 
-  #openOver(title: string, content: ConstructorParameters<typeof BoardDialog>[0]['content'], tools: readonly HTMLElement[] = []): void {
-    const state = this.#session.state;
+  #openOver(title: string, content: BoardDialogContent, tools: readonly HTMLElement[] = []): void {
+    const state = this.#board.state;
     if (this.#over) return;
     const over = new BoardDialog({ title, content, tools, onClose: () => {
       this.#over = null;
@@ -326,7 +357,7 @@ export class App implements BoardCommands {
   }
 
   #setFilter(filter: Filter): void {
-    const state = this.#session.state;
+    const state = this.#board.state;
     if (!state) return;
     this.#filter = filter;
     saveFilter(state.id, filter);
@@ -337,7 +368,7 @@ export class App implements BoardCommands {
 
   /** What the user has just put on the board must not seem lost. */
   #tellIfHidden(id: string): boolean {
-    const state = this.#session.state;
+    const state = this.#board.state;
     const card = state?.cards[id];
     if (!state || !card || card.archived || this.#matcher(state)(card)) return false;
     this.#messages.show(t.said.cardHidden(card.title, state.cols[card.col]!.name), { label: t.buttons.clearFilters, run: () => {
@@ -353,30 +384,37 @@ export class App implements BoardCommands {
 
   /** `say` describes the board after the change, for screen readers. */
   async #change(make: Change, say?: (state: BoardState) => string | null): Promise<boolean> {
-    const saved = await this.#session.change(make);
-    const state = this.#session.state;
+    const saved = await this.#board.change(make);
+    const state = this.#board.state;
     const words = saved && state && say?.(state);
     if (words) this.#messages.say(words);
     return saved;
   }
 
+  /** A text that the user has just written: if the board does not take it any more, it is not lost. */
+  async #write(text: string, make: Change, say?: (state: BoardState) => string | null): Promise<boolean> {
+    if (!this.#host.shared || (this.#board.state && !this.#board.readOnly)) return this.#change(make, say);
+    this.#keep(this.#board.readOnly ? t.org.said.readOnlyUnsaved : t.org.said.notSaved, [text]);
+    return true;
+  }
+
   async #archiveCard(id: string, before?: () => void): Promise<void> {
-    const title = this.#session.state?.cards[id]?.title;
+    const title = this.#board.state?.cards[id]?.title;
     if (title === undefined || !await confirmArchive(t.archiving.card(title), t.archiving.notDeleted)) return;
     // Another tab may have been faster.
-    const card = this.#session.state?.cards[id];
+    const card = this.#board.state?.cards[id];
     if (!card || card.archived) return;
     before?.();
     if (await this.#change(() => [{ t: 'card.archive', id }])) this.#offerUndo(t.said.cardArchived(title));
   }
 
   async #archiveColumn(id: string): Promise<void> {
-    const { state } = this.#session;
+    const { state } = this.#board;
     const name = state?.cols[id]?.name;
     if (!state || name === undefined) return;
     const count = cardsIn(state, id).length;
     if (!await confirmArchive(t.archiving.column(name), count ? t.archiving.withCards(count) : t.archiving.notDeleted)) return;
-    const col = this.#session.state?.cols[id];
+    const col = this.#board.state?.cols[id];
     if (!col || col.archived) return;
     if (await this.#change(() => [{ t: 'col.archive', id }])) this.#offerUndo(t.said.columnArchived(name));
   }
@@ -408,8 +446,13 @@ export class App implements BoardCommands {
   }
 
   #offerUndo(text: string, before?: () => void): void {
-    const only = this.#session.seq;
+    const only = this.#board.next('undo');
     this.#messages.show(text, { label: t.buttons.undo, run: () => void this.#step('undo', { only, focus: true, onDone: before }) });
+  }
+
+  /** On a shared board it may have been anybody. */
+  get #byAnotherTab(): boolean {
+    return !this.#stepping && !this.#host.shared;
   }
 
   #closed(drafts: Drafts, gone: boolean): void {
@@ -418,10 +461,10 @@ export class App implements BoardCommands {
     // Left for later, if this card was among them.
     void this.#try(() => this.#closedTabs.look());
     if (!gone) return void this.#tellIfHidden(drafts.card);
-    const card = this.#session.state?.cards[drafts.card];
+    const card = this.#board.state?.cards[drafts.card];
     // Those of an archived card stay with it, too.
     const words = card ? drafts.all().map(([, { text }]) => text) : takeLost(drafts, undefined);
-    const text = t.said.cardGone(card !== undefined, !this.#stepping, words.length > 0);
+    const text = t.said.cardGone(card !== undefined, this.#byAnotherTab, words.length > 0);
     if (words.length) this.#keep(text, words);
     else this.#messages.show(text);
   }
@@ -439,15 +482,25 @@ export class App implements BoardCommands {
     const words = adoptDrafts(tab, this.#panel?.drafts.card);
     for (const rescued of adoptRescued(tab)) this.#showRescued(rescued);
     if (words.length) this.#keep(t.said.fromClosedTab, words);
-    if (this.#session.state) this.#tidyDrafts();
+    if (this.#board.state) this.#tidyDrafts();
+  }
+
+  /** What was being typed in the cards of a board, that will not be saved. */
+  #takeDrafts(board: string | null): readonly string[] {
+    return drafted().filter((drafts) => drafts.board === board).flatMap((drafts) => takeLost(drafts, undefined));
   }
 
   /** Saves what can be saved, and shows what no longer has a place. */
   #tidyDrafts(): void {
-    this.#savePending();
+    if (this.#board.readOnly) {
+      const words = this.#takeDrafts(this.#current);
+      if (words.length) this.#keep(t.org.said.readOnlyUnsaved, words);
+    } else {
+      this.#savePending();
+    }
     void this.#try(async () => {
-      const boards = new Set((await listBoards()).map((board) => board.id));
-      const state = this.#session.state;
+      const boards = new Set((await this.#host.list()).map((board) => board.id));
+      const state = this.#board.state;
       const words = drafted().filter(({ board, card }) => !boards.has(board) || (board === state?.id && !state.cards[card]))
         .flatMap((drafts) => takeLost(drafts, undefined));
       if (words.length) this.#keep(t.said.cardDeletedUnsaved, words);
@@ -457,25 +510,47 @@ export class App implements BoardCommands {
   /** What the page had no time to save the last time, for example because it was reloaded. */
   #savePending(): void {
     let pending: ReturnType<typeof pendingOps> = [];
-    void this.#session.change((state) => {
+    void this.#board.change((state) => {
       pending = pendingOps(state);
       return pending.map(({ op }) => op);
     }).then((saved) => { if (saved) for (const { done } of pending) done(); });
   }
 
+  /** The page follows what the person can do on the board, also if it changes while they are using it. */
+  #setAccess(reading: boolean): void {
+    setReading(reading);
+    this.#cardHelp.textContent = reading ? t.org.cardHelp : t.page.cardHelp;
+    this.#columnHelp.textContent = reading ? '' : t.page.columnHelp;
+  }
+
+  #followAccess(state: BoardState): void {
+    const { readOnly } = this.#board;
+    if (readOnly === isReading()) return;
+    const same = this.#view?.board === state.id;
+    // It has been made for what the person could do until now.
+    if (same) this.#panel?.close();
+    this.#setAccess(readOnly);
+    if (!same) return;
+    // What was said before about it no longer holds.
+    this.#messages.clear();
+    const words = readOnly ? [...this.#view!.takeTexts(), ...this.#takeDrafts(state.id)] : [];
+    if (words.length) this.#keep(t.org.said.readOnlyUnsaved, words);
+    else this.#messages.show(readOnly ? t.org.said.readOnly : t.org.said.canEdit);
+  }
+
   #show(state: BoardState): void {
+    this.#followAccess(state);
     document.title = `${state.name} · Pocket Kanban`;
     applyAppearance(settings(), state.color);
-    this.#boards.update(state);
+    this.#host.menu.update(state);
     this.#tools.hidden = false;
-    this.#steps.update(this.#session.can);
-    this.#overSteps?.update(this.#session.can);
+    this.#steps.update(this.#board.can);
+    this.#overSteps?.update(this.#board.can);
     this.#over?.update(state);
     if (this.#view?.board !== state.id) {
       this.#filter = savedFilter(state.id);
       this.#filters.close();
       this.#tidyDrafts();
-      this.#messages.clear();
       this.#view?.destroy();
       this.#view = new BoardView(state.id, this);
       this.#content.replaceChildren(this.#view.element);
@@ -487,15 +562,15 @@ export class App implements BoardCommands {
     const { drafts } = this.#panel;
     const card = drafts.board === state.id ? state.cards[drafts.card] : undefined;
     const lost = card ? takeLost(drafts, card) : [];
-    if (lost.length) this.#keep(t.said.partRemoved(!this.#stepping), lost);
+    if (lost.length) this.#keep(t.said.partRemoved(this.#byAnotherTab), lost);
   }
 
   #catchUp(): void {
-    void this.#session.refresh();
-    if (this.#session.state) this.#show(this.#session.state);
-    else void this.#try(async () => {
-      const [latest] = await listBoards();
-      if (latest && !this.#session.state) await this.#open(latest.id);
+    void this.#board.refresh();
+    if (this.#board.state) this.#show(this.#board.state);
+    else if (this.#current === null) void this.#try(async () => {
+      const [latest] = await this.#host.list();
+      if (latest && this.#current === null) await this.#open(latest.id);
     });
   }
 
@@ -504,20 +579,31 @@ export class App implements BoardCommands {
     this.#panel?.close();
     this.#over?.dialog.close();
     if (isTyping(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    await this.#session.open(id);
+    this.#messages.clear();
+    const before = this.#current;
+    this.#current = id;
+    try {
+      await this.#board.open(id);
+    } catch (error) {
+      if (this.#current === id) this.#current = before;
+      throw error;
+    }
+    // Another one may have been chosen while this was on its way.
+    if (this.#current !== id) return;
     // Not a new step in the history: Back leaves the board instead of going through all those opened.
     history.replaceState(null, '', `#${id}`);
+    if (!this.#board.state) this.#empty(id, [el('p', { text: t.org.opening, attrs: { role: 'status' } })]);
   }
 
   async #openFromAddress(): Promise<void> {
     const id = location.hash.slice(1);
-    if (id && id === this.#session.state?.id) return;
-    if (id && (await listBoards()).some((board) => board.id === id)) await this.#open(id);
+    if (id && id === this.#current) return;
+    if (id && (await this.#host.list()).some((board) => board.id === id)) await this.#open(id);
     else await this.#openLatest();
   }
 
   async #openLatest(): Promise<void> {
-    const [latest] = await listBoards();
+    const [latest] = await this.#host.list();
     if (latest) await this.#open(latest.id);
     else this.#welcome();
   }
@@ -525,18 +611,21 @@ export class App implements BoardCommands {
   #welcome(): void {
     this.#panel?.close();
     this.#over?.dialog.close();
+    this.#current = null;
+    history.replaceState(null, '', location.pathname + location.search);
+    this.#empty(undefined, this.#host.welcome());
+  }
+
+  /** There is no board to show, or not yet. */
+  #empty(opening: string | undefined, content: readonly Node[]): void {
     this.#view?.destroy();
     this.#view = null;
     document.title = 'Pocket Kanban';
     applyAppearance(settings());
-    history.replaceState(null, '', location.pathname + location.search);
-    this.#boards.update(null);
+    this.#host.menu.update(null, opening);
     this.#tools.hidden = true;
     this.#filters.active.element.hidden = true;
-    this.#content.replaceChildren(el('main', { class: 'welcome' },
-      el('h1', { text: t.page.welcome }),
-      el('p', { text: t.page.welcomeText }),
-      textButton(t.page.createBoard, () => void this.#boards.create(), 'primary'), textButton(t.page.importBoard, this.#boards.chooseFile)));
+    this.#content.replaceChildren(el('main', { class: 'welcome' }, ...content));
   }
 
   async #try(work: () => Promise<void>): Promise<void> {

@@ -4,14 +4,17 @@ import type { BoardState, Card } from '../../model/types';
 import type { PreparedFile } from '../../storage/blobs';
 import type { ToastAction } from '../messages';
 import { el } from '../dom';
+import type { HistorySource } from '../history-list';
 
 /** What the parts of the panel can do to the card. */
-export interface CardContext {
+export interface CardContext extends HistorySource {
   readonly id: string;
   /** What is being typed in the card. */
   readonly drafts: Drafts;
   /** Tells whether the change was saved. If not, the user has already been told why. */
   change(make: (state: BoardState) => readonly Op[], files?: readonly PreparedFile[]): Promise<boolean>;
+  /** The content of a file. Null if it is gone. */
+  file(sha: string): Promise<Blob | null>;
   /** Only for screen readers. */
   say(text: string): void;
   show(text: string, action?: ToastAction): void;

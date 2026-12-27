@@ -2,8 +2,9 @@ import { dayOf, dueStatus, formatDay } from '../../board/dates';
 import { t } from '../../i18n';
 import type { BoardState, Card } from '../../model/types';
 import { Calendar } from '../calendar';
+import { isReading } from '../access';
 import { el } from '../dom';
-import { textButton } from '../parts';
+import { onlyToEdit, textButton } from '../parts';
 import { sectionBox, type CardContext, type Section } from './section';
 
 const STATUS = { overdue: t.card.overdue, today: t.card.dueToday, later: '' } as const;
@@ -20,10 +21,10 @@ export class Due implements Section {
       if (due !== this.#due) void card.change(() => [{ t: 'card.set', id: card.id, due }]);
     };
     this.#button = el('button', {
-      class: 'button due-button', attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' },
+      class: 'button due-button', attrs: { type: 'button', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', disabled: isReading() },
     });
     const calendar = new Calendar(this.#button, () => this.#due, save);
-    this.#remove = textButton(t.buttons.remove, () => { save(null); this.#button.focus(); }, 'small');
+    this.#remove = onlyToEdit(textButton(t.buttons.remove, () => { save(null); this.#button.focus(); }, 'small'));
     this.element = sectionBox(t.detail.due, [], el('div', { class: 'row' }, this.#button, this.#status, this.#remove), calendar.element);
   }
 
@@ -33,6 +34,6 @@ export class Due implements Section {
     this.#status.dataset.status = status;
     this.#remove.hidden = !due;
     this.#due = due;
-    this.#button.textContent = due ? formatDay(due) : t.detail.chooseDate;
+    this.#button.textContent = due ? formatDay(due) : isReading() ? t.labels.none : t.detail.chooseDate;
   }
 }

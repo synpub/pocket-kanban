@@ -48,6 +48,8 @@
 /* Chrome gives the pages of extensions a smaller text in another font, on the body. */
 body { margin: 0; font: inherit; }
 [hidden] { display: none !important; }
+/* Who can only read a board does not see what would change it. */
+[data-access='read'] [data-edits] { display: none !important; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }

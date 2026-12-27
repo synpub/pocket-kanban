@@ -1,5 +1,5 @@
 import { SharedBoard } from '../core/board/board';
-import type { Admitted, BoardCopy, Boards, Connection, FilesOfBoards } from '../core/board/ports';
+import type { Admitted, BoardCopy, Boards, BoardSpace, Connection, FilesOfBoards } from '../core/board/ports';
 import { FileKeeper } from '../core/files/keeper';
 import type { FileStore } from '../core/files/ports';
 import { SERVER_LIMITS } from '../core/limits';
@@ -46,13 +46,12 @@ export class World {
   /** The boards, or the files, do not answer. */
   down = { boards: false, files: false, org: false };
   /** For the tests about what happens when there is no more. */
-  space: number = SERVER_LIMITS.boardSpace;
-  stateSpace: number = SERVER_LIMITS.boardState;
+  space: BoardSpace = { bytes: SERVER_LIMITS.boardSpace, characters: SERVER_LIMITS.boardState };
   /** What happens while a board waits for the files. */
   pause: (() => Promise<void>) | null = null;
   filesWakeAt: number | null = null;
 
-  constructor(private readonly now: () => number, private readonly org: { copy(board: string, copy: BoardCopy): void; space(object: string, bytes: number): boolean }) {
+  constructor(private readonly now: () => number, private readonly org: { copy(board: string, copy: BoardCopy): void; space(object: string, bytes: number): boolean; boardSpace(board: string, space: BoardSpace): boolean }) {
     this.keeper = new FileKeeper({
       db: this.filesDb, now, wakeAt: (time) => { this.filesWakeAt = Math.min(this.filesWakeAt ?? time, time); },
       tellSpace: async (bytes) => { this.answer('org'); return org.space('files', bytes); },
@@ -70,7 +69,8 @@ export class World {
 
   private start(home: Omit<Home, 'board'>): SharedBoard {
     return new SharedBoard({
-      db: home.db, now: this.now, connections: () => home.sockets.filter(({ isOpen }) => isOpen), files: this.files, space: this.space, stateSpace: this.stateSpace,
+      db: home.db, now: this.now, connections: () => home.sockets.filter(({ isOpen }) => isOpen), files: this.files, space: this.space,
+      tellSpace: async (board, space) => { this.answer('org'); return this.org.boardSpace(board, space); },
       copy: async (board, copy) => { this.answer('org'); this.org.copy(board, copy); },
       wakeAt: (time) => { home.wakeAt = Math.min(home.wakeAt ?? time, time); },
       wipe: async () => { for (const { name } of home.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")) home.db.all(`DROP TABLE "${name}"`); },
