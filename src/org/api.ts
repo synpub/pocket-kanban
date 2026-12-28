@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import type { Color } from '../model/types';
 import { PERSON_HEADER } from '../sync/protocol';
 import {
-  Invitation, InvitationInfo, Me, Member, NewLink, Nothing, Org, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, type BoardRights, type Rights, type Role,
+  Invitation, InvitationInfo, Me, Member, NewLink, NicknameInfo, Nothing, Org, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, type BoardRights, type Rights, type Role,
 } from './answers';
 import { REFUSALS, type RefusedCode } from './codes';
 import { OrgError } from './error';
@@ -78,6 +78,7 @@ export function orgApi({ origin = '', user, fetch: request = (...args) => fetch(
     me: () => call(Me, 'GET /me'),
     changeProfile: (name: Pick<NewPerson, 'firstName' | 'lastName'>) => call(Me, 'PATCH /me', name),
     changeNickname: (nickname: string, password: string) => call(Me, 'PUT /me/nickname', { nickname, password }),
+    isNicknameFree: async (nickname: string) => (await call(NicknameInfo, 'POST /me/nickname/look', { nickname })).free,
     changePassword: (current: string, password: string) => call(Nothing, 'PUT /me/password', { current, password }),
     leave: (password: string) => call(Nothing, 'DELETE /me', { password }),
     sessions: () => call(v.array(Session), 'GET /me/sessions'),

@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { FIELDS } from '../../src/model/schema';
+import { NICKNAME } from '../../src/org/nicknames';
 import { SERVER_LIMITS } from './limits';
 import { Refused } from './refused';
 
@@ -10,7 +11,7 @@ const description = v.pipe(v.string(), v.maxLength(SERVER_LIMITS.description), w
 const may = v.exactOptional;
 
 const personName = line(SERVER_LIMITS.personName);
-const nickname = v.pipe(v.string(), v.trim(), v.toLowerCase(), v.regex(/^[a-z0-9._-]{3,30}$/));
+const nickname = v.pipe(v.string(), v.trim(), v.toLowerCase(), v.regex(NICKNAME));
 /** Only a limit to the work: whether it is good enough is up to acceptPassword. */
 const password = v.pipe(v.string(), v.maxLength(1_000), wellFormed);
 const secret = v.pipe(v.string(), v.regex(/^[\w-]{43}$/));
@@ -41,6 +42,7 @@ export const BODIES = {
   useReset: v.strictObject({ secret, password }),
   profile: v.strictObject({ firstName: may(personName), lastName: may(personName) }),
   nickname: v.strictObject({ nickname, password }),
+  lookAtNickname: v.strictObject({ nickname }),
   leave: v.strictObject({ password }),
   password: v.strictObject({ current: password, password }),
   org: v.partial(org),

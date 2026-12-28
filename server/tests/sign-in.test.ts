@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { COSTS, PACE } from '../core/pace';
 import { Browser, newOrg, PASSWORD, secretOf, type TestOrg } from './helpers';
 
 const DAY = 86_400_000;
@@ -254,6 +255,22 @@ describe('one’s own profile', () => {
 
   it('cannot have a nickname that is in the password', async () => {
     expect((await rename({ nickname: 'tractor' })).error?.code).toBe('password-has-nickname');
+  });
+
+  it('says whether a nickname can be had, without changing anything', async () => {
+    const look = (nickname: string) => org.other.call('POST', '/api/me/nickname/look', { nickname });
+    expect((await look('nobody-yet')).data).toEqual({ free: true });
+    expect((await look(' Anna ')).data).toEqual({ free: false });
+    // One's own.
+    expect((await look('olga')).data).toEqual({ free: true });
+    expect((await look('no')).error).toEqual({ code: 'invalid', field: 'nickname' });
+    expect((await org.other.ok('GET', '/api/me')).nickname).toBe('olga');
+  });
+
+  it('is not a way to try all the nicknames', async () => {
+    const look = () => org.other.call('POST', '/api/me/nickname/look', { nickname: 'anna' });
+    for (let i = 0; i < PACE.burst / COSTS.nickname; i += 1) expect((await look()).status).toBe(200);
+    expect((await look()).error).toEqual({ code: 'too-many-attempts', retryAfter: 1 });
   });
 
   it.each(['ab', 'a b c', 'é'.repeat(4), 'x'.repeat(31), ''])('refuses the nickname "%s"', async (nickname) => {

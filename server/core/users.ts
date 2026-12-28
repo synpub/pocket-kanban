@@ -46,9 +46,14 @@ export function mustFindUser(db: Db, id: string): User {
 export const countUsers = (db: Db): number => db.all<{ n: number }>('SELECT count(*) AS n FROM users WHERE removed_at IS NULL')[0]!.n;
 export const adminsOf = (db: Db): readonly User[] => db.all<User>(`SELECT ${USER} FROM users WHERE role = 'admin' AND removed_at IS NULL ORDER BY created_at, id`);
 
-function checkNickname(db: Db, nickname: string, owner: string | null): void {
+/** Also if it is the one that the owner already has. */
+export function isNicknameFree(db: Db, nickname: string, owner: string | null): boolean {
   const taken = db.all<{ id: string }>('SELECT id FROM users WHERE nickname = ?', nickname)[0];
-  if (taken && taken.id !== owner) throw new Refused('nickname-taken');
+  return !taken || taken.id === owner;
+}
+
+function checkNickname(db: Db, nickname: string, owner: string | null): void {
+  if (!isNicknameFree(db, nickname, owner)) throw new Refused('nickname-taken');
 }
 
 export interface NewUser extends Omit<User, 'id'> {

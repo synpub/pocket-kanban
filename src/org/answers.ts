@@ -11,6 +11,7 @@ const room = v.object({ used: v.number(), limit: v.number() });
 
 export const Nothing = v.unknown();
 export const Me = v.object({ id, firstName: v.string(), lastName: v.string(), nickname: v.string(), role });
+export const NicknameInfo = v.object({ free: v.boolean() });
 export const Server = v.object({ version: v.string(), protocol: v.number(), ready: v.boolean() });
 export const Org = v.object({ name: v.string(), description: v.string() });
 export const Session = v.object({ id, browser: v.string(), createdAt: time, usedAt: time, current: v.boolean() });

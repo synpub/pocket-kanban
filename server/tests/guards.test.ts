@@ -338,7 +338,7 @@ describe('a file', () => {
   it('takes its place before it arrives, and gives it back if it does not', async () => {
     const { world, db, serve } = org.server;
     const bytes = Array.from({ length: 3 }, () => randomBytes(1_000));
-    db.all("INSERT INTO file_space (object, bytes) VALUES ('x', ?)", SERVER_LIMITS.filesSpace - 1_500);
+    db.all("INSERT INTO file_space (object, bytes, here) VALUES ('x', ?, 0)", SERVER_LIMITS.filesSpace - 1_500);
     const statuses = await Promise.all(bytes.map(async (each) => (await serve(new Request(`${ORIGIN}/api/boards/${org.alpha}/files/${shaOf(each)}`, {
       method: 'PUT', body: each as BodyInit, headers: { cookie: org.writer.cookie!, origin: ORIGIN, 'content-length': '1000' },
     }))).status));

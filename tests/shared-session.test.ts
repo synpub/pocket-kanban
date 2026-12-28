@@ -420,7 +420,7 @@ describe('a file', () => {
   });
 
   it('that no longer fits is kept here, with the reason', async () => {
-    org.server.db.all("INSERT INTO file_space (object, bytes) VALUES ('x', ?)", 3 * 1024 ** 3);
+    org.server.db.all("INSERT INTO file_space (object, bytes, here) VALUES ('x', ?1, ?1)", 3 * 1024 ** 3);
     const writer = tab('writer');
     await synced(writer);
     const sha = await add(writer, 'No room');

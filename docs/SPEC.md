@@ -341,7 +341,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 | Files | 16, chosen by the SHA-256 of the file | Attachments kept in the database (6.8). One object may hold only 1 GB on the free plan |
 
 - **F2-204** The server has a random ID and a pair of signing keys, created with it. Clients recognize a server by these, not by its address, which can change, for example when the Org starts using its own domain. The extension remembers the public key at the first connection, and accepts a new address for a known server only if it signs, with that key, a challenge together with the address used by the client: otherwise another server could pass the challenge on to the real one. Before that, it sends neither the session nor any change.
-- **F2-205** The rules of the server (accounts, rights, order of the ops, attachments) MUST NOT depend on Cloudflare directly, but on interfaces for storage, connections, files and time. A version for Docker is not part of phase 2, but MUST remain possible without rewriting them.
+- **F2-205** The rules of the server (accounts, rights, order of the ops, attachments) MUST NOT depend on Cloudflare directly, but on interfaces for storage, connections, files and time. Another platform, such as Docker (F2-229), needs only its own version of these interfaces.
 - **F2-206** The server also serves the web app: sign-up, sign-in, the shared boards and the administration of the Org. It is the same interface as the extension, in the same languages. It has a link to its own source code, as the license requires.
 
 ### 6.2 Installation and maintenance
@@ -366,9 +366,18 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-214** `pocket-kanban update` installs a new version, after a backup. If the new version changes neither the protocol nor the way data is saved, and adds no class of Durable Objects (Cloudflare refuses to go back across one), `update --undo` goes back to the previous one and loses nothing. Otherwise the CLI says, before updating, that going back means restoring the backup, and losing what was done after it. An update MUST NOT delete or rename the classes that hold the data.
 - **F2-219** The releases are signed. `update` checks the signature of what it downloads with a key contained in the CLI, and refuses anything else.
 - **F2-215** `pocket-kanban backup` saves everything in one file on the computer: Org, users, rights, boards, history and attachments, with the ID and the keys of the server (F2-204) and what is needed to check the passwords. Sessions, invitations, links and the keys of the external storage are not in it. The file is readable only by the user who made it, and the CLI says that it must be kept safe.
+- **F2-207** The backup MUST NOT depend on the platform: its format is documented, has a version number, and names nothing of Cloudflare. A backup made on one platform can be restored on any other.
 - **F2-209** `restore` puts a backup on an empty server, also of another account: people sign in with the same password as before. It works in parts and can be resumed; if the daily limits of the free plan are not enough, it says how many days it will take, and the server opens to people only when it is complete. If the attachments do not fit in the database, it asks for an external storage first. System notifications have to be turned on again.
 - **F2-208** Every restore gives the logs a new **generation**, a random value exchanged at each connection. A client that finds a different one discards its confirmed copy, downloads the state again, sends its pending changes, and tells the user that what was done after the date of the backup may be missing.
 - **F2-216** `pocket-kanban status` shows version, address, users, boards, space used and whether an update exists. `storage` changes where the attachments are kept (6.8). `remove` deletes the server after asking to type its name, and suggests a backup first.
+- **F2-229** (optional, step 2.8) The same server also runs as a Docker container, for who has a computer that is always on, such as a NAS or a rented server. The image MUST:
+  - be built from this repository, for `amd64` and `arm64`, and published with each version;
+  - keep all its data in one volume, and not run as root;
+  - speak the same protocol and pass the same tests as the server on Cloudflare: clients do not notice the difference;
+  - be moved to and from Cloudflare with a backup (F2-207).
+
+  HTTPS is up to who installs it (F2-290): the guide explains how, with a reverse proxy or with a tunnel. Cloudflare stays the recommended way, and the only one guided by the CLI from start to finish.
+- **F2-286** `pocket-kanban connect` manages from a computer a server that was installed from another one (F2-217). `pocket-kanban domain` gives the server an address of the user's own, only if nothing else uses it. After an update, a change of domain or of storage, whatever had been chosen before stays as it is. The CLI writes on each server an ID made when it is installed, and before changing or deleting anything it checks that it is the same: what has only the same name is not touched.
 - **F2-217** The CLI talks to the server with an **operator key**, created during the installation, kept on Cloudflare as a secret and on the computer in a file readable only by the user. If it is lost, or from another computer, signing in to Cloudflare again makes a new one, and the old one stops working.
 - **F2-218** `status` says when a new version exists, and the extension says it to admins. The web app does not check: the request would tell GitHub the address of the server.
 
@@ -398,8 +407,8 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-231** The link contains a random secret of at least 128 bits, after the `#`, so that it reaches neither the logs of the server nor the previews made by chat apps. The server keeps only its hash.
 - **F2-232** **Opening the link does not use it up.** It works once, when the person confirms, and expires after 7 days. Admins see the pending invitations, and can cancel them or make a new link.
 - **F2-233** The page of the invitation shows the name and the description of the Org and the names of the boards the person will see. The person can correct their first and last name, chooses a nickname and a password, and enters the board at once.
-- **F2-234** The nickname has 3 to 30 characters among `a–z 0–9 . _ -`, is unique in the Org, and is what the person signs in with. Capitals make no difference.
-- **F2-235** The password has 10 to 128 characters, of any kind. The most common passwords, and those that contain the nickname, are refused. It is never stored or logged: the server keeps a salted hash, made with Argon2id and at least the cost recommended by OWASP at the time of release (19 MiB and 2 rounds in 2026).
+- **F2-234** The nickname has 3 to 30 characters among `a–z 0–9 . _ -`, is unique in the Org, and is what the person signs in with. Capitals make no difference. In the profile, while another one is being written, the interface says whether it is the current one, taken or free; only who is signed in can ask the server, and at a limited pace.
+- **F2-235** The password has 10 to 128 characters, of any kind. The most common passwords, those with fewer than 4 different characters, and those that contain the nickname, are refused. While a new one is being written, the interface shows which of these rules it respects, and an idea of how strong it is; this happens in the browser, and nothing is sent. It is never stored or logged: the server keeps a salted hash, made with Argon2id and at least the cost recommended by OWASP at the time of release (19 MiB and 2 rounds in 2026).
 - **F2-236** Without email there is no automatic recovery. An admin makes a **reset link**, with the same rules as an invitation, which expires after 24 hours. Using it ends all the sessions of that person, and the admin sees that it was used. Admins cannot see or choose the passwords of others.
 - **F2-237** Repeated failed attempts slow down the next ones, for that nickname and for that network address. An account is never blocked for good: after 5 failures the wait doubles each time, up to 1 minute for a nickname; after 20, up to 5 minutes for an address. Failures are forgotten a day after the first. A browser from which that person has already signed in, recognized by a cookie of its own that gives no other right, has a separate count: so nobody can keep them out by failing on purpose with their nickname. The answer to a sign-in never tells whether the nickname exists; choosing a nickname, for who is invited or already in, does tell that it is taken. The hashes are computed in Durable Objects of their own: not in the Worker, where the free plan stops them after 10 ms, and not in the object of the Org, so that many attempts do not stop everybody else.
 - **F2-238** A session lasts 30 days from the last use. In the browser it is a cookie that scripts cannot read, sent only to that server and only over HTTPS. Signing out deletes from the browser every copy of the boards of that server (F2-263).
@@ -580,10 +589,11 @@ Tried on December 26, 2026, on an account with the free plan, then deleted.
 | **2.1** | Server: Org, users, invitations, sign-in, roles and rights | 6.3 and 6.4 complete, except for what needs the content of the boards (2.2); criteria 5 and 6 of 6.11 met |
 | **2.2** | Synchronization, history and attachments, in the database of the server. What the rights change on open connections (F2-224) and on the boards of who is removed (F2-226) | 6.6 complete, except for what is on the screen (2.3); criteria 1 to 4 met |
 | **2.3** | Web app: shared boards, invitations, profile, administration, space used and its warnings (F2-275) | An Org can work with the browser alone |
-| **2.4** | Script and CLI: install, update, backup, restore, external storage. With an own domain, the CLI checks that Cloudflare sends every page to HTTPS (F2-238) | 6.2 complete; criteria 7 and 8 met |
+| **2.4** | Script and CLI: install, update, backup, restore, external storage. With an own domain, the CLI checks that Cloudflare sends every page to HTTPS (F2-290). The format of the backup does not depend on the platform (F2-207) | 6.2 complete, except for Docker (2.8); criteria 7 and 8 met |
 | **2.5** | Extension: connected servers, cards from the popup, copy of a local board | 6.5 complete; criterion 10 met |
 | **2.6** | Notifications: list, icon, system | 6.9 complete; criterion 9 met |
 | **2.7** | Security review, change of license, guides, privacy policy, store listing | **2.0.0 on GitHub and on the Chrome Web Store** |
+| **2.8** | Optional, after 2.0.0: the server as a Docker container (F2-229) | The tests of the server pass on the container; a backup goes from Cloudflare to Docker and back with nothing missing |
 
 ## 11. Further decisions
 
@@ -602,6 +612,10 @@ Confirmed on December 26, 2026.
 8. From version 2.0 the whole repository (extension, server, web app and CLI) is under the AGPL-3.0: companies can use it freely, and whoever offers a modified version over the network must publish it. Synapsis Publishing can still grant other licenses, so contributions from others need an agreement that allows it. The versions already published keep their license.
 9. The platform is Cloudflare. Vercel's free plan is only for personal or non-commercial use, and its connections close after 5 minutes. Google Cloud needs a billing account. Supabase pauses after a week without use. Render deletes its free database after 30 days.
 10. Attachments start in the database, and can move to a storage compatible with S3. Google Drive would need a Google project for each Org, and GitHub is not meant to store files.
+
+Confirmed on December 28, 2026.
+
+11. Docker is a second way to install the server, after 2.0.0. Cloudflare remains the first: no free hosting for containers was found that is always on, keeps the data and needs no payment card. Render's free plan stops after 15 minutes and loses its files; Oracle, Northflank and Cloudflare Containers need a card or a paid plan.
 
 ## 12. References
 

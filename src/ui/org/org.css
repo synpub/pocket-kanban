@@ -16,9 +16,52 @@
 .form-field > label { font-weight: 550; }
 .form-field :is(input:not([type='checkbox']), textarea, select) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
 .form-field textarea { resize: none; field-sizing: content; }
-.form-field .check-field { font-size: 0.86rem; font-weight: 400; }
-.form-field input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--action); }
 .form-field [aria-invalid] { border-color: var(--danger); }
+.form-field ::placeholder { color: var(--muted); opacity: 1; }
+.org-form.pair { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: start; }
+.org-form.pair > :is(.problem, .row) { grid-column: 1 / -1; }
+
+/* The eye is in the same line as the password. */
+.with-eye { position: relative; }
+.form-field .with-eye input { padding-right: 46px; }
+.with-eye input::-ms-reveal { display: none; }
+.eye { position: absolute; top: 0; right: 4px; bottom: 0; width: 34px; height: 30px; margin: auto; color: var(--muted); }
+.eye:hover { color: var(--ink); }
+
+/* What is said while it is being written */
+.field-status { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.92rem; font-weight: 550; }
+.field-status svg { width: 17px; height: 17px; }
+.field-status[data-state='free'] { color: var(--good); }
+.field-status:is([data-state='taken'], [data-state='invalid']) { color: var(--danger); }
+.field-status[data-state='checking'] svg { animation: wait 0.9s ease-in-out infinite alternate; }
+@keyframes wait { to { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .field-status svg { animation: none !important; } }
+.quality { display: grid; gap: 8px; margin: 4px 0 2px; }
+.strength { display: flex; align-items: center; gap: 10px; min-height: 1.4em; }
+.strength-bar { display: grid; flex: 1; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.strength-bar span { height: 6px; border-radius: 3px; background: var(--line); transition: background 0.2s; }
+.strength-name { min-width: 5em; font-size: 0.92rem; font-weight: 600; text-align: right; }
+.quality[data-strength='weak'] { --level: var(--danger); }
+.quality[data-strength='fair'] { --level: var(--thread); }
+.quality:is([data-strength='good'], [data-strength='strong']) { --level: var(--good); }
+.quality:not([data-strength='none']) .strength-bar span:first-child,
+.quality:is([data-strength='fair'], [data-strength='good'], [data-strength='strong']) .strength-bar span:nth-child(2),
+.quality:is([data-strength='good'], [data-strength='strong']) .strength-bar span:nth-child(3),
+.quality[data-strength='strong'] .strength-bar span:nth-child(4) { background: var(--level); }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 4px 14px; font-size: 0.92rem; }
+.rules li { position: relative; display: flex; align-items: flex-start; gap: 6px; color: var(--muted); }
+.rules .mark { display: grid; flex: none; margin-top: 1px; }
+.rules svg { width: 17px; height: 17px; }
+.rules [data-state='met'] { color: var(--ink); }
+.rules [data-state='met'] .mark { color: var(--good); }
+.rules [data-state='broken'] { color: var(--danger); }
+
+/* The profile: each thing to change is on its own. */
+.profile { gap: 14px; }
+.profile > .part { gap: 12px; padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--pocket) 45%, transparent); }
+.profile h3 { font-size: 1.05rem; }
+.profile .hint { font-size: 0.9rem; }
+@media (max-width: 500px) { .profile > .part { padding: 14px; } }
 .problem { color: var(--danger); font-size: 0.92rem; font-weight: 550; }
 .problem:empty { display: none; }
 .org-form fieldset { padding-right: 6px; }

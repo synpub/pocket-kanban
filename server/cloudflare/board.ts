@@ -1,12 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { HistoryPage } from '../../src/sync/protocol';
+import { backUpBoard, backUpLog, restoreBoard, restoreLog, restoreProgress, type LogPage, type RestoreProgress } from '../core/backup/board';
 import { SharedBoard } from '../core/board/board';
 import type { Admitted, BoardCopy, BoardNews, Boards, Connection, HistoryQuery, Viewer } from '../core/board/ports';
 import { SERVER_LIMITS } from '../core/limits';
 import { Refused } from '../core/refused';
+import type { Bytes } from '../core/streams';
 import { refusal } from '../http/answer';
+import type { OperatorServices } from '../http/operator';
 import { orgOf, type Env } from './env';
-import { filesOn } from './files';
+import { claimOn, filesOn } from './files';
 import { dataOf, reply, type Reply } from './rpc';
 import { Alarm, databaseOf } from './storage';
 
@@ -69,6 +72,15 @@ export class Board extends DurableObject<Env> {
     await this.#board.wake();
   }
 
+  /** Not through the board itself, which until the end is not here. */
+  backUpLog(after: number): Promise<Reply<LogPage>> { return reply(() => backUpLog(databaseOf(this.ctx.storage), after)); }
+  backUp(since: number): Promise<Reply<Bytes>> { return reply(() => backUpBoard(databaseOf(this.ctx.storage), since)); }
+  restoreProgress(backup: string): RestoreProgress { return restoreProgress(databaseOf(this.ctx.storage), backup); }
+  restoreLog(backup: string, content: Bytes): Promise<Reply<RestoreProgress>> { return reply(() => restoreLog(databaseOf(this.ctx.storage), backup, content)); }
+  restore(backup: string, board: string, content: Bytes): Promise<Reply<void>> {
+    return reply(() => restoreBoard(databaseOf(this.ctx.storage), backup, board, content, claimOn(this.env.FILES)));
+  }
+
   tell(board: string, news: BoardNews): void { this.#board.tell(board, news); }
   remove(): Promise<void> { return this.#board.remove(); }
   ticket(viewer: Viewer): Promise<Reply<string>> { return reply(() => this.#board.ticket(viewer)); }
@@ -85,5 +97,16 @@ export function boardsOn({ BOARD }: Env): Boards {
     ticket: async (board, viewer) => dataOf(await get(board).ticket(viewer)),
     change: async (board, user, change) => dataOf(await get(board).change(user, change)),
     history: async (board, query) => JSON.parse(dataOf(await get(board).history(query))) as HistoryPage,
+  };
+}
+
+export function backupBoardsOn({ BOARD }: Env): OperatorServices['boards'] {
+  const get = (board: string): DurableObjectStub<Board> => BOARD.get(BOARD.idFromName(board));
+  return {
+    log: async (board, after) => dataOf(await get(board).backUpLog(after) as Reply<LogPage>),
+    rest: async (board, since) => dataOf(await get(board).backUp(since) as Reply<Bytes>),
+    progress: async (board, backup) => await get(board).restoreProgress(backup),
+    restoreLog: async (board, backup, content) => dataOf(await get(board).restoreLog(backup, content)),
+    restore: async (board, backup, content) => dataOf(await get(board).restore(backup, board, content) as Reply<void>),
   };
 }

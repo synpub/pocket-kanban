@@ -2,6 +2,7 @@ import { identity, prove } from '../../core/identity';
 import { BODIES } from '../../core/input';
 import { acceptInvitation, cancelInvitation, invite, listInvitations, lookAtInvitation, renewInvitation, type NewLink } from '../../core/invitations';
 import { cancelReset, lookAtReset, newReset, useReset } from '../../core/resets';
+import { serverStatus } from '../../core/status';
 import { isReady, lookAtSetup, newSetupToken, setUp, setUpPassword } from '../../core/setup';
 import { PROTOCOL } from '../../../src/sync/protocol';
 import { route, type Route } from '../route';
@@ -16,6 +17,7 @@ export const LINKS: readonly Route[] = [
   route('GET /api/server', 'anyone', null, ({ services: { db, version } }) => ({ ...identity(db), protocol: PROTOCOL, version, ready: isReady(db) })),
   route('POST /api/server/proof', 'anyone', BODIES.proof, async ({ services: { db }, origin, body }) => ({ signature: await prove(db, origin, body.challenge) })),
 
+  route('GET /api/operator/status', 'operator', null, ({ services }) => serverStatus(services)),
   route('POST /api/operator/setup-token', 'operator', null, ({ services: { db, now } }) => newSetupToken(db, now())),
   route('POST /api/setup/look', 'anyone', BODIES.token, ({ services: { db, now }, body }) => lookAtSetup(db, body.token, now())),
   route('POST /api/setup', 'anyone', BODIES.setup, async (call) => enter(call, await setUp(call.services, call.body))),

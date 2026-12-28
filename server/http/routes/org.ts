@@ -9,7 +9,7 @@ import { signedOut } from './account';
 export const ORG: readonly Route[] = [
   route('GET /api/org', 'user', null, ({ services: { db } }) => orgInfo(db)),
   route('PATCH /api/org', 'admin', BODIES.org, ({ services: { db }, body }) => changeOrg(db, body)),
-  route('GET /api/space', 'admin', null, ({ services: { db } }) => spaceInfo(db)),
+  route('GET /api/space', 'admin', null, ({ services: { db, files } }) => spaceInfo(db, files)),
 
   route('GET /api/users', 'admin', null, ({ services: { db } }) => listMembers(db)),
   route('PATCH /api/users/:user', 'admin', BODIES.role, ({ services: { db }, params, body }) => changeRole(db, params.user, body.role)),

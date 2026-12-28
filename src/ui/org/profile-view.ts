@@ -6,7 +6,9 @@ import type { BoardDialogContent } from '../board-dialog';
 import { el } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
 import { hint, part, textButton } from '../parts';
-import { emptyPasswords, form, nicknameField, passwordField, personFields } from './form';
+import { form, personFields } from './form';
+import { ownNicknameField } from './nickname-field';
+import { currentPasswordField, newPasswordField, ownerOfPassword, type NewPasswordField } from './password-field';
 
 interface ProfileContext {
   readonly api: OrgApi;
@@ -22,11 +24,16 @@ export class ProfileView implements BoardDialogContent {
   readonly element: HTMLElement;
   readonly #context: ProfileContext;
   readonly #sessions: KeyedList<Session>;
+  readonly #newPassword: NewPasswordField;
+  /** Holds the nickname, which can change while this is open. */
+  readonly #owner: HTMLInputElement;
 
   constructor(context: ProfileContext) {
     this.#context = context;
+    this.#owner = ownerOfPassword(context.me.nickname);
+    this.#newPassword = newPasswordField(t.org.form.newPassword, () => this.#owner.value);
     this.#sessions = new KeyedList(el('ul', { class: 'file-list' }), (session) => this.#sessionView(session), () => this.#sessions.element.querySelector('button') ?? this.element);
-    this.element = el('div', { class: 'settings', attrs: { tabindex: -1 } }, this.#name(), this.#nickname(), this.#password(), part(t.org.profile.sessions, this.#sessions.element), this.#leave());
+    this.element = el('div', { class: 'settings profile', attrs: { tabindex: -1 } }, this.#name(), this.#nickname(), this.#password(), part(t.org.profile.sessions, this.#sessions.element), this.#leave());
     void context.attempt(() => this.#look());
   }
 
@@ -39,38 +46,42 @@ export class ProfileView implements BoardDialogContent {
 
   #name(): HTMLElement {
     const { api, me, onChange, show } = this.#context;
-    return part(t.org.profile.name, hint(t.org.profile.nameHint), form({
+    const box = form({
       fields: personFields(me), submit: t.buttons.save,
       run: async ({ firstName, lastName }) => {
         onChange(await api.changeProfile({ firstName, lastName }));
         show(t.org.form.saved);
       },
-    }));
+    });
+    box.classList.add('pair');
+    return part(t.org.profile.name, hint(t.org.profile.nameHint), box);
   }
 
   #nickname(): HTMLElement {
     const { api, me, onChange, show } = this.#context;
-    const now = hint(t.org.profile.nicknameNow(me.nickname));
+    const field = ownNicknameField(me.nickname, (wanted) => api.isNicknameFree(wanted));
     const box = form({
-      fields: [nicknameField(), passwordField('current', t.org.form.currentPassword, 'current-password')], submit: t.org.profile.change,
+      fields: [field, currentPasswordField()], submit: t.org.profile.change,
       run: async ({ nickname, current }) => {
         const changed = await api.changeNickname(nickname, current);
         onChange(changed);
-        now.textContent = t.org.profile.nicknameNow(changed.nickname);
+        this.#owner.defaultValue = changed.nickname;
+        field.setCurrent(changed.nickname);
         box.reset();
+        this.#newPassword.look();
         show(t.org.form.saved);
       },
     });
-    return part(t.org.profile.nickname, now, box);
+    return part(t.org.profile.nickname, box);
   }
 
   #password(): HTMLElement {
     const { api, show } = this.#context;
     const box = form({
-      fields: [passwordField('current', t.org.form.currentPassword, 'current-password'), passwordField('password', t.org.form.newPassword, 'new-password')], submit: t.org.profile.change,
+      fields: [this.#owner, currentPasswordField(), this.#newPassword], submit: t.org.profile.change,
       run: async ({ current, password }) => {
         await api.changePassword(current, password);
-        emptyPasswords(box);
+        box.reset();
         show(t.org.form.saved);
         // The password has been changed, whatever happens now.
         void this.#context.attempt(() => this.#look());
@@ -96,7 +107,7 @@ export class ProfileView implements BoardDialogContent {
 
   #leave(): HTMLElement {
     const box = form({
-      fields: [passwordField('current', t.org.form.currentPassword, 'current-password')], submit: t.org.profile.leaveButton, danger: true,
+      fields: [currentPasswordField()], submit: t.org.profile.leaveButton, danger: true,
       run: ({ current }) => this.#context.leave(current),
     });
     return part(t.org.profile.leave, hint(t.org.profile.leaveText), box);

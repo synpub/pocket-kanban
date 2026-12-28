@@ -2,6 +2,7 @@ import { lastOf, type LogRow } from '../../../src/sync/rows';
 import { isWorthTelling, type HistoryPage } from '../../../src/sync/protocol';
 import type { Db } from '../ports';
 import { cutText } from './long-text';
+import { changeOldRows, oldCandidates, oldLast, oldRowAt, oldRowOf, oldRowsAfter, oldRowsEditedFrom } from './old-log';
 
 /** Beyond these, a batch is not listed under each card: every row written counts. */
 const LISTED = 50;
@@ -24,10 +25,10 @@ const cardsIn = (row: LogRow): readonly string[] => {
   return cards.length > LISTED ? [ALL] : cards;
 };
 
-export const lastSeq = (db: Db): number => db.all<{ seq: number | null }>('SELECT max(seq) AS seq FROM log')[0]!.seq ?? 0;
+export const lastSeq = (db: Db): number => db.all<{ seq: number | null }>('SELECT max(seq) AS seq FROM log')[0]!.seq ?? oldLast(db);
 
-function writeText(db: Db, row: LogRow): void {
-  cutText(JSON.stringify(row)).forEach((text, n) => db.all('INSERT INTO log (seq, n, batch, text) VALUES (?, ?, ?, ?)', lastOf(row), n, row.batch, text));
+function writeText(db: Db, row: LogRow, edited = 0): void {
+  cutText(JSON.stringify(row)).forEach((text, n) => db.all('INSERT INTO log (seq, n, batch, edited, text) VALUES (?, ?, ?, ?, ?)', lastOf(row), n, row.batch, edited, text));
 }
 
 /** These, and those below that write, are to be used in a transaction. */
@@ -40,19 +41,22 @@ export function appendRow(db: Db, row: LogRow): void {
 function replaceRow(db: Db, before: LogRow, after: LogRow): void {
   const seq = lastOf(after);
   db.all('DELETE FROM log WHERE seq = ?', seq);
-  writeText(db, after);
+  writeText(db, after, lastSeq(db));
   const [old, cards] = [new Set(cardsIn(before)), new Set(cardsIn(after))];
   for (const card of old) if (!cards.has(card)) db.all('DELETE FROM card_log WHERE card = ? AND seq = ?', card, seq);
   // With fewer cards than before, they may now be listed one by one.
   for (const card of cards) if (!old.has(card)) db.all('INSERT INTO card_log (card, seq) VALUES (?, ?)', card, seq);
 }
 
-export const rowAt = (db: Db, seq: number): LogRow | null => join(db.all<Piece>('SELECT seq, text FROM log WHERE seq = ? ORDER BY n', seq))[0] ?? null;
+const newRowAt = (db: Db, seq: number): LogRow | null => join(db.all<Piece>('SELECT seq, text FROM log WHERE seq = ? ORDER BY n', seq))[0] ?? null;
+export const rowAt = (db: Db, seq: number): LogRow | null => newRowAt(db, seq) ?? oldRowAt(db, seq);
 
 /** The batch before the last of the same text, which no longer counts (F1-68). */
 export function hideRow(db: Db, seq: number): void {
-  const row = rowAt(db, seq);
-  if (row) replaceRow(db, row, { ...row, entries: row.entries.map((entry) => ({ ...entry, quiet: true, cards: [] })) });
+  const hide = (row: LogRow): LogRow => ({ ...row, entries: row.entries.map((entry) => ({ ...entry, quiet: true, cards: [] })) });
+  const row = newRowAt(db, seq);
+  if (row) replaceRow(db, row, hide(row));
+  else changeOldRows(db, (old) => (lastOf(old) === seq ? hide(old) : old), lastSeq(db), seq);
 }
 
 /** What comes after `seq`, in order, if it is not too much: otherwise null. */
@@ -75,16 +79,18 @@ function* pages(db: Db, after: number): Generator<readonly LogRow[]> {
 
 /** The number of a batch that is in the log. */
 const seqOf = (db: Db, batch: string): number | null => db.all<{ seq: number }>('SELECT seq FROM log WHERE batch = ? AND n = 0', batch)[0]?.seq ?? null;
+/** Not whether it is in what comes from a backup: when a client comes back after that, `findBatches` has already told. */
 export const hasBatch = (db: Db, batch: string): boolean => seqOf(db, batch) !== null;
 
 /** Those of these batches that are in the log. */
 export const findBatches = (db: Db, batches: readonly string[]): readonly LogRow[] => batches.flatMap((batch) => {
   const seq = seqOf(db, batch);
-  return seq === null ? [] : [rowAt(db, seq)!];
+  return (seq === null ? oldRowOf(db, batch) : newRowAt(db, seq)) ?? [];
 });
 
 /** Changes the entries of the whole log. It happens seldom: when something is deleted forever, or a name is erased. */
 export function rewriteLog(db: Db, change: (row: LogRow) => LogRow): void {
+  changeOldRows(db, change, lastSeq(db));
   for (const rows of pages(db, 0)) {
     for (const row of rows) {
       const after = change(row);
@@ -98,7 +104,7 @@ function candidates(db: Db, before: number, card: string | undefined): readonly 
   const rows = card === undefined
     ? db.all<{ seq: number }>('SELECT DISTINCT seq FROM log WHERE seq < ? ORDER BY seq DESC LIMIT ?', before, PAGE)
     : db.all<{ seq: number }>('SELECT DISTINCT seq FROM card_log WHERE card IN (?, ?) AND seq < ? ORDER BY seq DESC LIMIT ?', card, ALL, before, PAGE);
-  return rows.map(({ seq }) => seq);
+  return rows.length ? rows.map(({ seq }) => seq) : oldCandidates(db, before, card);
 }
 
 /** It stops earlier if there is too much to read, or to send: `next` says from where to go on. */
@@ -117,4 +123,24 @@ export function readPage(db: Db, before: number, count: number, card?: string): 
     }
   }
   return { rows: found, next: null };
+}
+
+/** What comes after `seq`, as much as fits in a page: nothing, at the end. */
+export function logPage(db: Db, seq: number): readonly LogRow[] {
+  const old = oldRowsAfter(db, seq);
+  if (old.length) return old;
+  const rows: LogRow[] = [];
+  let size = 0;
+  for (const row of pages(db, seq).next().value ?? []) {
+    size += JSON.stringify(row).length;
+    if (rows.length && size > PAGE_SIZE / 2) break;
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** What was written after `seq`, or written again from then on. */
+export function rowsSince(db: Db, seq: number): readonly LogRow[] {
+  const seqs = db.all<{ seq: number }>('SELECT seq FROM log WHERE seq > ? UNION SELECT seq FROM log WHERE edited > 0 AND edited >= ? ORDER BY seq', seq, seq);
+  return [...oldRowsEditedFrom(db, seq), ...seqs.map((each) => newRowAt(db, each.seq)!)];
 }

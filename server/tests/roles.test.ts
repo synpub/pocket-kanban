@@ -13,6 +13,7 @@ const ADMIN: readonly Who[] = ['admin'];
 const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (org: TestOrg) => unknown]>> = {
   'GET /api/server': [EVERYONE],
   'POST /api/server/proof': [EVERYONE, () => ({ challenge: 'c'.repeat(43) })],
+  'GET /api/operator/status': [['operator']],
   'POST /api/operator/setup-token': [['operator']],
   'POST /api/setup/look': [EVERYONE, () => ({ token: 's'.repeat(43) })],
   'POST /api/setup': [EVERYONE, () => ({ token: 's'.repeat(43), firstName: 'X', lastName: 'Y', nickname: 'xyz', password: 'plum-Tractor-42' })],
@@ -27,6 +28,7 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
   'PATCH /api/me': [SIGNED_IN, () => ({ firstName: 'New' })],
   'PUT /api/me/password': [SIGNED_IN, () => ({ current: 'plum-Tractor-42', password: 'another-Good-one' })],
   'PUT /api/me/nickname': [SIGNED_IN, () => ({ nickname: 'new', password: 'plum-Tractor-42' })],
+  'POST /api/me/nickname/look': [SIGNED_IN, () => ({ nickname: 'new' })],
   'DELETE /api/me': [SIGNED_IN, () => ({ password: 'plum-Tractor-42' })],
   'GET /api/me/sessions': [SIGNED_IN],
   'DELETE /api/me/sessions/:session': [SIGNED_IN],

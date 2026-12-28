@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newId } from '../../src/model/ids';
 import { SERVER_LIMITS } from '../core/limits';
+import { DEFAULT_FILES } from '../core/files/settings';
 import { setFileSpace, type SpaceInfo } from '../core/space';
 import { newOrg, openBoard, ORIGIN, send, type TestOrg } from './helpers';
 import type { Socket } from './world';
@@ -16,7 +17,7 @@ const cardOp = (title: string, desc = ''): object[] => {
 const space = (): Promise<SpaceInfo> => org.admin.ok('GET', '/api/space');
 const alpha = async () => (await space()).boards.find(({ id }) => id === org.alpha)!;
 /** As if there were a lot of files. */
-const fill = (bytes: number): boolean => setFileSpace(org.server.db, 'others', bytes);
+const fill = (bytes: number): boolean => setFileSpace(org.server.db, DEFAULT_FILES, 'others', { files: bytes, here: bytes });
 
 beforeEach(async () => {
   org = await newOrg();

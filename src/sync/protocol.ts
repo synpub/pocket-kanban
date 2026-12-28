@@ -138,6 +138,12 @@ export function readFromServer(text: string): FromServer | null {
   return result.success ? result.output as FromServer : null;
 }
 
+/** A batch of the log, for example from a backup. */
+export function parseLogRow(input: unknown): LogRow | null {
+  const result = v.safeParse(logRow, input, { abortEarly: true });
+  return result.success && result.output.entries.length ? result.output as unknown as LogRow : null;
+}
+
 /** A page of the history of a board, or of one of its cards, from the last action. */
 export interface HistoryPage {
   readonly rows: readonly LogRow[];

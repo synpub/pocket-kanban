@@ -19,4 +19,6 @@ export const answer = (data: unknown, cookies?: readonly string[]): Response => 
 export const refusal = ({ code, status, detail }: Refused): Response =>
   json({ ok: false, error: { code, ...detail } }, status, [], detail.retryAfter ? { 'retry-after': String(detail.retryAfter) } : {});
 
+/** The platform has a limit for each day, which has been reached: clients know it from the status, whoever sends it. */
+export const overLimit = (): Response => json({ ok: false }, 429);
 export const failure = (): Response => json({ ok: false, error: { code: 'failed' } }, 500);

@@ -15,6 +15,7 @@ import { newSecret } from '../secrets';
 import { Attachments } from './attachments';
 import { contentsIn } from './contents';
 import { appendRow, findBatches, hasBatch, hideRow, lastSeq, readPage, rewriteLog, rowsAfter } from './log-store';
+import { META, readMeta, writeMeta } from './meta';
 import { peopleOps } from './people';
 import type { Admitted, BoardCopy, BoardNews, BoardPerson, BoardServices, BoardSpace, Connection, HistoryQuery, Viewer } from './ports';
 import { BOARD_SCHEMA } from './schema';
@@ -26,7 +27,6 @@ import { welcome, wholeBoard } from './welcome';
 const RETRY = 60_000;
 /** Of this server: the client opens another connection, at once or after a while. */
 const AGAIN = { renew: 1012, slower: 1013, failed: 1011 } as const;
-const META = { board: 'board', generation: 'generation', version: 'version', people: 'people', uncopied: 'uncopied', space: 'space' } as const;
 
 /** The Org is told how much room the board takes when it has changed by this much: about a thousandth of what it can take. */
 const WORTH_TELLING: BoardSpace = { bytes: 1024 ** 2, characters: 10_000 };
@@ -81,14 +81,8 @@ export class SharedBoard {
     this.#pace = new Pace(services.now);
   }
 
-  #meta(key: string): string | null {
-    const { db } = this.#services;
-    // Anybody can ask for a board that does not exist: nothing is written for that.
-    if (!db.all("SELECT 1 FROM sqlite_master WHERE name = 'meta'").length) return null;
-    return db.all<{ value: string }>('SELECT value FROM meta WHERE key = ?', key)[0]?.value ?? null;
-  }
-
-  #setMeta(key: string, value: string): void { this.#services.db.all('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', key, value); }
+  #meta(key: Parameters<typeof readMeta>[1]): string | null { return readMeta(this.#services.db, key); }
+  #setMeta(key: Parameters<typeof writeMeta>[1], value: string): void { writeMeta(this.#services.db, key, value); }
 
   #load(): Memory | null {
     if (this.#gone) return null;
@@ -220,6 +214,8 @@ export class SharedBoard {
     if (!this.#load()) this.#prepare(board);
     const { version, people: before } = this.#mustLoad();
     if (news.version <= version) return;
+    // Just restored: there may be something to tell the Org, and files that nobody needs any longer.
+    if (version === 0 && this.#meta(META.restored) !== null) this.#services.wakeAt(this.#services.now() + RETRY);
     this.#shutOut(before, news);
     try {
       this.#follow(news, before);

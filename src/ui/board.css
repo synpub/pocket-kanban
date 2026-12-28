@@ -23,6 +23,7 @@
   --number: light-dark(var(--pocket), var(--cloth));
   --on-action: light-dark(#ffffff, #14213a);
   --danger: light-dark(#a3221c, #ffa79e);
+  --good: light-dark(#17603a, #8ed8a8);
   --shadow: 0 1px 2px rgb(10 20 40 / 0.22);
   --lifted: 0 10px 28px rgb(10 20 40 / 0.32);
   font: 400 15px/1.4 'Instrument Sans Variable', system-ui, sans-serif;

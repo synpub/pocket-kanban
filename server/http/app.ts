@@ -4,20 +4,22 @@ import { parseInput } from '../core/input';
 import type { Services } from '../core/ports';
 import { Refused } from '../core/refused';
 import { migrate, ORG_SCHEMA } from '../core/schema';
-import { sameSecret } from '../core/secrets';
 import { useSession } from '../core/sessions';
 import { tellBoards } from '../core/telling';
 import { findUser, type User } from '../core/users';
-import { answer, failure, refusal } from './answer';
+import { answer, failure, overLimit, refusal } from './answer';
 import { readJson } from './body';
 import { browserName } from './browser';
 import { deviceIn, isForSession, sessionCookie, sessionIn } from './cookie';
+import { checkKey } from './key';
 import { match, type Match } from './match';
 import { WithCookies, type SignedCall, type Who } from './route';
 
 export interface AppOptions extends Services {
   /** The network address of the client: each platform says it in its own way. */
   readonly addressOf: (request: Request) => string;
+  /** Whether it failed because of a limit of the platform for each day. */
+  readonly isOverLimit?: (error: unknown) => boolean;
 }
 
 interface Signed { readonly user: User; readonly session: string; readonly renewed: boolean }
@@ -27,11 +29,6 @@ function signedIn({ db, now }: Services, cookie: string | null): Signed {
   const user = session && findUser(db, session.user);
   if (!session || !user) throw new Refused('signed-out');
   return { user, session: session.id, renewed: session.renewed };
-}
-
-function checkOperator({ operatorKey }: Services, request: Request): void {
-  const key = /^Bearer (.+)$/.exec(request.headers.get('authorization') ?? '')?.[1];
-  if (!operatorKey || !key || !sameSecret(key, operatorKey)) throw new Refused('signed-out');
 }
 
 /** The page may be of somebody who was here before (F2-239). */
@@ -47,7 +44,7 @@ function identify(services: Services, who: Who, request: Request, cookie: string
     return null;
   }
   if (who === 'operator') {
-    checkOperator(services, request);
+    checkKey(request, services.operatorKey);
     return null;
   }
   const signed = signedIn(services, cookie);
@@ -102,6 +99,7 @@ export async function createApp(options: AppOptions): Promise<(request: Request)
       return await respond(options, found, request);
     } catch (error) {
       if (error instanceof Refused) return refusal(error);
+      if (options.isOverLimit?.(error)) return overLimit();
       // Its message could contain names or texts, which must not end up in the logs (F2-297).
       console.error('[Pocket Kanban]', request.method, path, error instanceof Error ? error.name : typeof error);
       return failure();

@@ -18,3 +18,6 @@ export function dataOf<T>(answer: Reply<T>): T {
   if (answer.ok) return answer.data;
   throw new Refused(answer.code, answer.detail);
 }
+
+/** The free plan has limits for each day, until midnight UTC: beyond them, Cloudflare refuses to read or to write. */
+export const isOverLimit = (error: unknown): boolean => error instanceof Error && /Exceeded allowed .* free tier/i.test(error.message);

@@ -3,7 +3,7 @@ import { BODIES } from '../../core/input';
 import { endSession, sessionsOf, startSession, useSession } from '../../core/sessions';
 import { changeNickname, changePassword, leave, signIn, type Owner } from '../../core/sign-in';
 import { COSTS } from '../../core/pace';
-import { changeProfile, type User } from '../../core/users';
+import { changeProfile, isNicknameFree, type User } from '../../core/users';
 import { deviceCookie, NO_SESSION, sessionCookie } from '../cookie';
 import { route, WithCookies, type Call, type Route, type SignedCall } from '../route';
 
@@ -40,6 +40,11 @@ export const ACCOUNT: readonly Route[] = [
     return call.services.db.transaction(() => new WithCookies(null, [knowDevice(call, call.user)]));
   }),
   route('PUT /api/me/nickname', 'user', BODIES.nickname, (call) => changeNickname(call.services, ownerIn(call), call.body)),
+  // While it is being written: only who is already in may ask, and not for all the nicknames there are.
+  route('POST /api/me/nickname/look', 'user', BODIES.lookAtNickname, ({ services: { db, pace }, user, body }) => {
+    pace.take(user.id, COSTS.nickname);
+    return { free: isNicknameFree(db, body.nickname, user.id) };
+  }),
   route('DELETE /api/me', 'user', BODIES.leave, async (call) => {
     await leave(call.services, ownerIn(call), call.body);
     return signedOut();

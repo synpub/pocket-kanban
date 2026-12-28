@@ -64,8 +64,8 @@ export const ORG_SCHEMA: Migrations = [[
   END`,
   // Deleted here, but not yet where their content is.
   'CREATE TABLE deleted_boards (id TEXT PRIMARY KEY) STRICT, WITHOUT ROWID',
-  // In bytes, for each of the objects that keep the files.
-  'CREATE TABLE file_space (object TEXT PRIMARY KEY, bytes INTEGER NOT NULL) STRICT, WITHOUT ROWID',
+  // In bytes, for each of the objects that keep the files: all of them, and what is in the database.
+  'CREATE TABLE file_space (object TEXT PRIMARY KEY, bytes INTEGER NOT NULL, here INTEGER NOT NULL) STRICT, WITHOUT ROWID',
   // The browsers from which somebody has already signed in.
   `CREATE TABLE devices (
     secret TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users (id), used_at INTEGER NOT NULL

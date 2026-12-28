@@ -72,6 +72,7 @@ describe('the requests to a server', () => {
     expect(await luca.me()).toEqual(me);
     expect(await luca.boards()).toMatchObject([{ id: board.id, rights: 'read' }]);
     expect(await luca.changeProfile({ firstName: 'Lucas', lastName: 'Rossi' })).toMatchObject({ firstName: 'Lucas' });
+    expect(await Promise.all(['lucas', 'anna'].map((nickname) => luca.isNicknameFree(nickname)))).toEqual([true, false]);
     expect(await luca.changeNickname('lucas', PASSWORD)).toMatchObject({ nickname: 'lucas' });
     await luca.changePassword(PASSWORD, 'cherry-Tractor-43');
     const [session] = await luca.sessions();

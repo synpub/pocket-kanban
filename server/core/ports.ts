@@ -1,4 +1,5 @@
 import type { Boards } from './board/ports';
+import type { FileSettings } from './files/settings';
 import type { Pace } from './pace';
 
 /**
@@ -28,6 +29,7 @@ export interface Services {
   readonly wakeAt: (time: number) => void;
   readonly now: () => number;
   readonly pace: Pace;
+  readonly files: Pick<FileSettings, 'place' | 'limit'>;
   /** Null if the server has none: then nobody is the operator. */
   readonly operatorKey: string | null;
   readonly version: string;

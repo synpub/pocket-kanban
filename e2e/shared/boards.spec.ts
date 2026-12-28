@@ -10,7 +10,7 @@ test('two people work on the same board, from the setup link on', async ({ anna,
   const { page } = await newBrowser();
   await page.goto(link);
   await expect(page.getByRole('heading', { name: 'Join Acme' })).toBeVisible();
-  await expect(page.getByRole('listitem')).toHaveText('Work');
+  await expect(page.locator('.names').getByRole('listitem')).toHaveText('Work');
   await join(page, link, 'Luca', 'Bianchi');
   // The secret does not stay in the address.
   await expect(page).toHaveURL(/\/#[A-Za-z0-9]{16}$/);

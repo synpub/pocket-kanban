@@ -54,7 +54,8 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 
 | Folder | Content |
 | --- | --- |
-| `docs/` | The specification |
+| `docs/` | The specification, and the guide to the server |
+| `server/`, `web-app/`, `cli/` | Shared boards, [still being made](server/README.md) |
 | `entrypoints/` | The board and the popup |
 | `src/model/`, `src/reducer/` | What a board is, and how each operation changes it |
 | `src/board/` | What the user can do, turned into operations |

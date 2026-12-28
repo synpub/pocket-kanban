@@ -46,9 +46,16 @@ export const org = {
 
   form: {
     firstName: 'First name', lastName: 'Last name', nickname: 'Nickname', password: 'Password', newPassword: 'New password', currentPassword: 'Current password',
-    show: 'Show password', orgName: 'Name of the organization', description: 'Description', role: 'Role',
+    show: 'Show password', hide: 'Hide password', orgName: 'Name of the organization', description: 'Description', role: 'Role',
     nicknameHint: 'You sign in with it. 3 to 30 characters: a–z, 0–9, dot, hyphen and underscore.',
-    passwordHint: 'At least 10 characters. A few words that only you would put together are fine.',
+    passwordHint: 'A few words that only you would put together are fine.',
+    toConfirm: 'To confirm that it is you',
+    rules: { length: '10 to 128 characters', varied: 'At least 4 different characters', common: 'Not a common password', nickname: 'Without your nickname' },
+    ruleStates: { waiting: 'not yet', met: 'respected', broken: 'not respected' },
+    strengths: { weak: 'Weak', fair: 'Fair', good: 'Good', strong: 'Strong' },
+    nicknameIs: {
+      current: 'This is your nickname now.', checking: 'Checking…', free: 'Free: you can have it.', taken: 'Taken: somebody already has it.',
+    },
     saved: 'Saved.',
   },
 
@@ -160,7 +167,6 @@ export const org = {
     name: 'Your name',
     nameHint: 'The others see it on the boards.',
     nickname: 'Nickname',
-    nicknameNow: (nickname: string): string => `Now it is ${q(nickname)}.`,
     password: 'Password',
     passwordHint: 'You will be signed out from everywhere else.',
     change: 'Change',

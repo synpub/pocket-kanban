@@ -5,7 +5,11 @@ import { Pace } from '../core/pace';
 import type { Db, Hasher } from '../core/ports';
 import { copyBoard } from '../core/boards';
 import { setBoardSpace, setFileSpace } from '../core/space';
+import type { Places } from '../core/files/place';
+import { DEFAULT_FILES, type FileSettings } from '../core/files/settings';
 import { serveFile } from '../http/files';
+import { serveOperator } from '../http/operator';
+import { backUpOrg, mustBeEmpty, restoreOrg } from '../core/backup/org';
 import { memoryDb } from './memory-db';
 import { World, type Socket } from './world';
 import { newId } from '../../src/model/ids';
@@ -55,20 +59,28 @@ export interface TestServer {
   now: number;
 }
 
-export async function newServer(): Promise<TestServer> {
+export async function newServer({ files = DEFAULT_FILES, places }: { readonly files?: Pick<FileSettings, 'place' | 'limit'>; readonly places?: Places } = {}): Promise<TestServer> {
   const db = memoryDb();
   const hasher = new FakeHasher();
   const world = new World(() => server.now, {
     copy: (board, copy) => copyBoard(db, board, copy),
-    space: (object, bytes) => setFileSpace(db, object, bytes),
+    space: (object, space) => setFileSpace(db, files, object, space),
     boardSpace: (board, space) => setBoardSpace(db, board, space),
-  });
+  }, places);
   const server: TestServer = {
     db, hasher, world, now: Date.UTC(2027, 0, 1),
-    serve: async (request) => guard(request) ?? await serveFile(request, handle, world.store) ?? handle(request),
+    serve: async (request) => guard(request) ?? await serveOperator(request, forOperator) ?? await serveFile(request, handle, world.store) ?? handle(request),
     wake: () => tellBoards(services),
   };
-  const services = { db, hasher, boards: world.boards, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => server.now), operatorKey: OPERATOR, version: '2.0.0' };
+  const services = { db, hasher, boards: world.boards, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => server.now), operatorKey: OPERATOR, version: '2.0.0', files };
+  const forOperator = {
+    ...world.operator, operatorKey: OPERATOR,
+    org: {
+      backUp: async () => JSON.stringify(backUpOrg(db)),
+      mustBeEmpty: async () => mustBeEmpty(db),
+      restore: (backup: string, content: ReadableStream<Uint8Array>) => restoreOrg(db, content, async (board) => (await world.operator.boards.progress(board, backup)).done),
+    },
+  };
   const handle = await createApp({ ...services, addressOf });
   return server;
 }
@@ -151,8 +163,8 @@ export interface TestOrg {
   readonly beta: string;
 }
 
-export async function newOrg(): Promise<TestOrg> {
-  const server = await newServer();
+export async function newOrg(options?: Parameters<typeof newServer>[0]): Promise<TestOrg> {
+  const server = await newServer(options);
   const admin = await signUpAdmin(server);
   const adminId = (await admin.ok('GET', '/api/me')).id;
   const alpha = (await admin.ok('POST', '/api/boards', { name: 'Alpha', description: 'First' })).id;

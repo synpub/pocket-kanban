@@ -49,6 +49,8 @@ export const LASTS = {
   connection: DAY,
   /** What was sent and never used, or is no longer needed by any board. */
   unusedFile: DAY,
+  /** After it was moved elsewhere: somebody may still be reading it. */
+  leavingFile: HOUR,
   /** The last use of a session is written at most this often: rows written are limited each day. */
   sessionTouch: HOUR,
   /** From the last time that somebody has signed in from there. */

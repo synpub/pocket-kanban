@@ -40,11 +40,11 @@ export const CONTENT: readonly Route[] = [
     boardFor(db, user, board);
     return { user: user.id };
   }),
-  route('PUT /api/boards/:board/files/:sha', 'user', null, ({ services: { db }, user, params: { board }, length }) => {
+  route('PUT /api/boards/:board/files/:sha', 'user', null, ({ services: { db, files }, user, params: { board }, length }) => {
     if (boardFor(db, user, board).rights !== 'edit') throw new Refused('not-allowed');
     if (length === null) throw new Refused('invalid', { field: 'content-length' });
     if (length > LIMITS.fileSize) throw new Refused('too-large');
-    if (!fitsFile(db, length)) throw new Refused('files-full');
+    if (!fitsFile(db, files, length)) throw new Refused('files-full');
     return { user: user.id };
   }),
 ];

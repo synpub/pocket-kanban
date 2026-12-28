@@ -7,11 +7,20 @@ import { ORG_LIMITS } from '../../org/limits';
 import { el } from '../dom';
 import { textButton } from '../parts';
 import { entryPage, paragraph } from './entry-page';
-import { choice, form, nicknameField, passwordField, personFields, textField, type FieldName } from './form';
+import { choice, form, personFields, textField, type FieldName, type FormField } from './form';
+import { nicknameField } from './nickname-field';
+import { newPasswordField, ownerOfPassword, passwordField } from './password-field';
 
 type Values = Readonly<Record<FieldName, string>>;
 const personIn = ({ firstName, lastName, nickname, password }: Values): NewPerson => ({ firstName, lastName, nickname, password });
-const newPassword = () => passwordField('password', t.org.form.newPassword, 'new-password');
+
+/** A nickname and the password that goes with it, which must not contain it. */
+function newSignIn(): readonly [FormField, FormField] {
+  const nickname = nicknameField();
+  const password = newPasswordField(t.org.form.password, () => nickname.input.value);
+  nickname.input.addEventListener('input', password.look);
+  return [nickname, password];
+}
 
 /** The pages before the boards. Each ends with the person who has come in. */
 export class Entry {
@@ -85,7 +94,7 @@ export class Entry {
     if (!(await this.#api.server()).ready) return this.#show(entryPage(t.org.entry.notReady, paragraph(t.org.entry.notReadyText)));
     this.#show(entryPage(t.org.entry.signIn, ...(await waiting() ? [paragraph(t.org.entry.waiting, 'notice')] : []),
       form({
-        fields: [nicknameField(''), passwordField('password', t.org.form.password, 'current-password')], submit: t.org.entry.signIn,
+        fields: [nicknameField(''), passwordField()], submit: t.org.entry.signIn,
         run: async ({ nickname, password }) => this.#enter(await this.#api.signIn(nickname, password)),
       }), paragraph(t.org.entry.forgotten, 'hint')));
   }
@@ -94,7 +103,7 @@ export class Entry {
     if (org) return this.#backIn(token, org.name, admins);
     this.#show(entryPage(t.org.entry.setup, paragraph(t.org.entry.setupText), form({
       fields: [
-        el('h2', { text: t.org.entry.yourself }), ...personFields(), nicknameField(), passwordField('password', t.org.form.password, 'new-password'),
+        el('h2', { text: t.org.entry.yourself }), ...personFields(), ...newSignIn(),
         el('h2', { text: t.org.entry.organization }), textField('name', t.org.form.orgName, { maxLength: ORG_LIMITS.orgName, autocomplete: 'organization' }),
         textField('description', t.org.form.description, { maxLength: ORG_LIMITS.description, rows: 3 }),
       ],
@@ -105,14 +114,20 @@ export class Entry {
 
   /** On a server already in use: for an admin who is locked out, or for a new one. */
   #backIn(token: string, org: string, admins: SetupInfo['admins']): void {
-    const forNew = [...personFields(), nicknameField()];
-    const show = (who: string): void => forNew.forEach(({ element, input }) => {
-      element.hidden = who !== '';
-      (input as HTMLInputElement).required = who === '';
-    });
+    const nickname = nicknameField();
+    const forNew = [...personFields(), nickname];
+    const show = (who: string): void => {
+      forNew.forEach(({ element, input }) => {
+        element.hidden = who !== '';
+        (input as HTMLInputElement).required = who === '';
+      });
+      password.look();
+    };
     const who = choice('role', t.org.entry.whoAreYou, { '': t.org.entry.newAdmin, ...Object.fromEntries(admins.map(({ id, firstName, lastName, nickname }) => [id, `${firstName} ${lastName} (${nickname})`])) }, '', show);
+    const password = newPasswordField(t.org.form.newPassword, () => admins.find(({ id }) => id === who.input.value)?.nickname ?? nickname.input.value);
+    nickname.input.addEventListener('input', password.look);
     this.#show(entryPage(t.org.entry.back(org), paragraph(t.org.entry.backText), form({
-      fields: [who, ...forNew, newPassword()], submit: t.org.entry.resetButton,
+      fields: [who, ...forNew, password], submit: t.org.entry.resetButton,
       run: async (values) => this.#enter(values.role ? await this.#api.setUpPassword(token, values.role, values.password) : await this.#api.setUp(token, personIn(values))),
     })));
   }
@@ -122,7 +137,7 @@ export class Entry {
     const about = role === 'admin' ? [paragraph(t.org.entry.joinAsAdmin)]
       : boards.length ? [paragraph(t.org.entry.joinBoards), el('ul', { class: 'names' }, ...boards.map((name) => el('li', { text: name })))] : [paragraph(t.org.entry.joinNoBoards)];
     this.#show(entryPage(t.org.entry.join(org.name), ...(org.description ? [paragraph(org.description, 'org-description')] : []), ...about, paragraph(t.org.entry.joinText), form({
-      fields: [...personFields({ firstName, lastName }), nicknameField(), passwordField('password', t.org.form.password, 'new-password'), paragraph(t.org.entry.notPrivate, 'notice')],
+      fields: [...personFields({ firstName, lastName }), ...newSignIn(), paragraph(t.org.entry.notPrivate, 'notice')],
       submit: t.org.entry.joinButton,
       run: async (values) => this.#enter(await this.#api.acceptInvitation(secret, personIn(values))),
     })));
@@ -130,11 +145,9 @@ export class Entry {
 
   async #reset(secret: string): Promise<void> {
     const { firstName, nickname } = await this.#api.lookAtReset(secret);
-    const password = newPassword();
-    // So that the browser knows whose password it is saving.
-    const username = el('input', { attrs: { type: 'text', autocomplete: 'username', value: nickname, readonly: true, hidden: true } });
+    const password = newPasswordField(t.org.form.newPassword, () => nickname);
     this.#show(entryPage(t.org.entry.reset, paragraph(t.org.entry.resetText(firstName, nickname)), form({
-      fields: [username, password, paragraph(t.org.entry.resetElsewhere, 'hint')], submit: t.org.entry.resetButton,
+      fields: [ownerOfPassword(nickname), password, paragraph(t.org.entry.resetElsewhere, 'hint')], submit: t.org.entry.resetButton,
       run: async (values) => this.#enter(await this.#api.useReset(secret, values.password)),
     })));
     password.input.focus();

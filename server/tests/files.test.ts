@@ -101,7 +101,7 @@ describe('a file', () => {
   });
 
   it('no longer fits when the space is over', async () => {
-    org.server.db.all("INSERT INTO file_space (object, bytes) VALUES ('x', ?)", 3 * 1024 ** 3 - 5);
+    org.server.db.all("INSERT INTO file_space (object, bytes, here) VALUES ('x', ?, 0)", 3 * 1024 ** 3 - 5);
     expect(await put()).toBe('files-full');
   });
 

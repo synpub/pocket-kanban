@@ -1,10 +1,13 @@
 import { SharedBoard } from '../core/board/board';
 import type { Admitted, BoardCopy, Boards, BoardSpace, Connection, FilesOfBoards } from '../core/board/ports';
-import { FileKeeper } from '../core/files/keeper';
+import { FileKeeper, type FileSpace } from '../core/files/keeper';
+import { ONLY_HERE, type Places } from '../core/files/place';
 import type { FileStore } from '../core/files/ports';
 import { SERVER_LIMITS } from '../core/limits';
 import type { Db } from '../core/ports';
 import { readFromServer, type FromClient, type FromServer } from '../../src/sync/protocol';
+import { backUpBoard, backUpLog, restoreBoard, restoreLog, restoreProgress } from '../core/backup/board';
+import type { OperatorServices } from '../http/operator';
 import { memoryDb } from './memory-db';
 
 /** A browser that has a board open. */
@@ -51,10 +54,11 @@ export class World {
   pause: (() => Promise<void>) | null = null;
   filesWakeAt: number | null = null;
 
-  constructor(private readonly now: () => number, private readonly org: { copy(board: string, copy: BoardCopy): void; space(object: string, bytes: number): boolean; boardSpace(board: string, space: BoardSpace): boolean }) {
+  constructor(private readonly now: () => number, private readonly org: { copy(board: string, copy: BoardCopy): void; space(object: string, space: FileSpace): boolean; boardSpace(board: string, space: BoardSpace): boolean }, private readonly places: Places = ONLY_HERE) {
     this.keeper = new FileKeeper({
       db: this.filesDb, now, wakeAt: (time) => { this.filesWakeAt = Math.min(this.filesWakeAt ?? time, time); },
-      tellSpace: async (bytes) => { this.answer('org'); return org.space('files', bytes); },
+      tellSpace: async (space) => { this.answer('org'); return org.space('files', space); },
+      places,
     });
   }
 
@@ -66,6 +70,25 @@ export class World {
   };
 
   get store(): FileStore { return this.keeper; }
+
+  /** What the operator can do with them. */
+  readonly operator: Pick<OperatorServices, 'boards' | 'files'> = {
+    boards: {
+      log: async (board, after) => backUpLog(this.home(board).db, after),
+      rest: async (board, since) => backUpBoard(this.home(board).db, since),
+      progress: async (board, backup) => restoreProgress(this.home(board).db, backup),
+      restoreLog: async (board, backup, content) => restoreLog(this.home(board).db, backup, content),
+      restore: async (board, backup, content) => restoreBoard(this.home(board).db, backup, board, content, async (shas, id) => { this.answer('files'); return new Map(this.keeper.claim(shas, id)); }),
+    },
+    files: {
+      get: (sha, board) => this.keeper.get(sha, board),
+      list: async () => this.keeper.list(),
+      restore: (sha, board, length, content) => this.keeper.restore(sha, board, length, content),
+      keptIn: async () => ({ current: this.places.current, places: this.keeper.keptIn() }),
+      move: async (digit, after, count) => (digit === '0' ? this.keeper.move(after, count) : { next: null, moved: 0, broken: [] }),
+      tryPlace: () => this.keeper.tryPlace(),
+    },
+  };
 
   private start(home: Omit<Home, 'board'>): SharedBoard {
     return new SharedBoard({

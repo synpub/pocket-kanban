@@ -41,9 +41,16 @@ export const org: Words['org'] = {
 
   form: {
     firstName: 'Nombre', lastName: 'Apellidos', nickname: 'Nombre de usuario', password: 'Contraseña', newPassword: 'Contraseña nueva', currentPassword: 'Contraseña actual',
-    show: 'Mostrar la contraseña', orgName: 'Nombre de la organización', description: 'Descripción', role: 'Rol',
+    show: 'Mostrar la contraseña', hide: 'Ocultar la contraseña', orgName: 'Nombre de la organización', description: 'Descripción', role: 'Rol',
     nicknameHint: 'Lo usas para entrar. De 3 a 30 caracteres: a–z, 0–9, punto, guion y guion bajo.',
-    passwordHint: 'Al menos 10 caracteres. Valen unas palabras que solo tú pondrías juntas.',
+    passwordHint: 'Valen unas palabras que solo tú pondrías juntas.',
+    toConfirm: 'Para confirmar que eres tú',
+    rules: { length: 'De 10 a 128 caracteres', varied: 'Al menos 4 caracteres diferentes', common: 'No es de las contraseñas más comunes', nickname: 'Sin tu nombre de usuario' },
+    ruleStates: { waiting: 'todavía no', met: 'cumplida', broken: 'no cumplida' },
+    strengths: { weak: 'Débil', fair: 'Aceptable', good: 'Buena', strong: 'Fuerte' },
+    nicknameIs: {
+      current: 'Es tu nombre de usuario actual.', checking: 'Comprobando…', free: 'Libre: puedes usarlo.', taken: 'Ocupado: ya lo tiene otra persona.',
+    },
     saved: 'Guardado.',
   },
 
@@ -154,7 +161,6 @@ export const org: Words['org'] = {
     name: 'Tu nombre',
     nameHint: 'Los demás lo ven en los tableros.',
     nickname: 'Nombre de usuario',
-    nicknameNow: (nickname) => `Ahora es ${q(nickname)}.`,
     password: 'Contraseña',
     passwordHint: 'Tu sesión terminará en todos los demás sitios.',
     change: 'Cambiar',

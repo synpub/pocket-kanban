@@ -16,6 +16,9 @@ test('the server says what is missing before it is set up, and lets an admin bac
   await expect(again.page.getByRole('heading', { name: 'Go back to managing Acme' })).toBeVisible();
   await again.page.getByLabel('Who are you?').selectOption({ label: 'Anna Rossi (anna)' });
   await expect(field(again.page, 'First name')).toBeHidden();
+  // The nickname is that of who has been chosen.
+  await field(again.page, 'New password').fill('my-anna-password');
+  await expect(again.page.getByRole('listitem').filter({ hasText: 'Without your nickname' })).toContainText('(not respected)');
   await field(again.page, 'New password').fill(NEW);
   await again.page.getByRole('button', { name: 'Save and enter' }).click();
   await expect(again.page.getByRole('heading', { name: 'Your first shared board' })).toBeVisible();
@@ -111,13 +114,21 @@ test('a person changes their name, nickname and password', async ({ anna, newBro
   await profile.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('status')).toHaveText('Saved.');
   const nickname = profile.getByRole('region', { name: 'Nickname' });
-  await nickname.getByLabel('Nickname', { exact: true }).fill('verdi');
+  const own = nickname.getByLabel('Nickname', { exact: true });
+  await expect(own).toHaveValue('luca');
+  await expect(own).toHaveAccessibleDescription(/This is your nickname now/);
+  await own.fill('anna');
+  await expect(nickname.getByText('Taken: somebody already has it.')).toBeVisible();
+  await own.fill('verdi');
+  await expect(nickname.getByText('Free: you can have it.')).toBeVisible();
   await nickname.getByLabel('Current password').fill('wrong-Password-1');
   await nickname.getByRole('button', { name: 'Change' }).click();
   await expect(nickname.getByText('The current password is wrong.')).toBeVisible();
   await nickname.getByLabel('Current password').fill(PASSWORD);
   await nickname.getByRole('button', { name: 'Change' }).click();
-  await expect(nickname.getByText('Now it is “verdi”.')).toBeVisible();
+  await expect(own).toHaveValue('verdi');
+  await expect(nickname.getByText('This is your nickname now.')).toBeVisible();
+  await expect(nickname.getByLabel('Current password')).toHaveValue('');
 
   const second = await newBrowser();
   await second.page.goto(page.url());
@@ -125,9 +136,18 @@ test('a person changes their name, nickname and password', async ({ anna, newBro
   await expectCards(second.page, 'To do', 'one');
   const password = profile.getByRole('region', { name: 'Password', exact: true });
   await password.getByLabel('Current password').fill(PASSWORD);
-  await password.getByLabel('New password').fill(NEW);
+  // For the password managers.
+  await expect(password.locator('[autocomplete=username]')).toHaveValue('verdi');
+  const chosen = password.getByLabel('New password');
+  await chosen.fill('my-verdi-password');
+  await expect(password.getByRole('listitem').filter({ hasText: 'Without your nickname' })).toContainText('(not respected)');
+  await chosen.fill(NEW);
+  await expect(password.getByRole('listitem').filter({ hasText: '(respected)' })).toHaveCount(4);
+  await chosen.locator('xpath=..').getByRole('button', { name: 'Show password' }).click();
+  await expect(chosen).toHaveAttribute('type', 'text');
   await password.getByRole('button', { name: 'Change' }).click();
-  await expect(password.getByLabel('New password')).toHaveValue('');
+  await expect(chosen).toHaveValue('');
+  await expect(chosen).toHaveAttribute('type', 'password');
   await expect(second.page.getByRole('heading', { name: 'Sign in' })).toBeVisible({ timeout: 20_000 });
   await signIn(second.page, 'verdi', NEW);
   await expectCards(second.page, 'To do', 'one');
