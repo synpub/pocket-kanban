@@ -7,6 +7,7 @@ import { CLOSED, MESSAGE, readFromClient, weightOf, type FromServer, type Hello,
 import { assemble } from '../../../src/sync/pieces';
 import { actionOf, newsOf, rowOf, type LogRow, type NewsRow } from '../../../src/sync/rows';
 import { forget, forgetNames, type Stacks } from '../../../src/sync/stacks';
+import { Incoming } from '../incoming/incoming';
 import { LASTS, SERVER_LIMITS } from '../limits';
 import { COSTS, Pace } from '../pace';
 import { Refused } from '../refused';
@@ -65,6 +66,8 @@ const changesCopy = ({ entries }: LogRow): boolean => entries.some(({ op }) => o
 export class SharedBoard {
   readonly #services: BoardServices;
   readonly #attachments: Attachments;
+  /** Until it is all here, if it is a copy of a local board. */
+  readonly incoming: Incoming;
   readonly #pace: Pace;
   readonly #tickets = new Map<string, Viewer & { readonly until: number }>();
   /** Sessions that ended a moment ago: a ticket asked for before that may still be on its way. */
@@ -78,6 +81,7 @@ export class SharedBoard {
   constructor(services: BoardServices) {
     this.#services = services;
     this.#attachments = new Attachments(services);
+    this.incoming = new Incoming(services, this.#attachments, () => this.#gone);
     this.#pace = new Pace(services.now);
   }
 
@@ -433,6 +437,12 @@ export class SharedBoard {
     return this.#copy;
   }
 
+  /** How it is called, once it has been copied here by this admin (F2-245). */
+  copied(owner: string): BoardCopy {
+    this.incoming.mustBeDone(owner);
+    return this.#copy;
+  }
+
   history({ before, count, card }: HistoryQuery): HistoryPage {
     this.#mustLoad();
     return readPage(this.#services.db, before, count, card);
@@ -453,15 +463,14 @@ export class SharedBoard {
 
   /**
    * The board has been deleted. If something fails it can be repeated: the files have to be released first. Nothing of
-   * what is on the board is read, so that it works whatever is wrong with it.
+   * what is on the board is read, so that it works whatever is wrong with it. It may not have arrived completely.
    */
-  async remove(): Promise<void> {
+  async remove(id: string): Promise<void> {
     this.#gone = true;
     this.#memory = null;
     this.#tickets.clear();
     for (const connection of this.#services.connections()) connection.close(CLOSED.deleted);
-    const id = this.#meta(META.board);
-    if (id === null) return;
+    if (this.#meta(META.board) === null && this.#meta(META.restored) === null) return;
     // Also for who wakes up before it is over.
     this.#setMeta(META.people, '[]');
     await this.#attachments.release(id, true);

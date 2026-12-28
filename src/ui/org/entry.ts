@@ -7,6 +7,7 @@ import { ORG_LIMITS } from '../../org/limits';
 import { el } from '../dom';
 import { textButton } from '../parts';
 import { entryPage, paragraph } from './entry-page';
+import { extensionHelp } from './extension-help';
 import { choice, form, personFields, textField, type FieldName, type FormField } from './form';
 import { nicknameField } from './nickname-field';
 import { newPasswordField, ownerOfPassword, passwordField } from './password-field';
@@ -41,6 +42,11 @@ export class Entry {
         case 'setup': return this.#setUp(secret, await this.#api.lookAtSetup(secret));
         case 'invite': return this.#join(secret);
         case 'reset': return this.#reset(secret);
+        // Somebody has opened the code instead of pasting it. It is still good.
+        case 'connect':
+          // It must not stay in the history of the browser.
+          history.replaceState(null, '', '/connect');
+          return this.#show(entryPage(t.org.extension.isCode, paragraph(t.org.extension.isCodeText), el('div', { class: 'row' }, textButton(t.org.extension.later, () => location.assign('/'), 'primary'))));
         default: return this.#signIn(waiting);
       }
     });
@@ -56,6 +62,13 @@ export class Entry {
   #enter(me: Me): void {
     this.#show(entryPage(t.org.entry.loading));
     this.#in.resolve(me);
+  }
+
+  /** The first time, what the extension adds is explained (F2-240). */
+  #welcome(me: Me): void {
+    // The link has been used: loading the page again must not say that it does not work.
+    history.replaceState(null, '', '/');
+    this.#show(entryPage(t.org.extension.title, extensionHelp(this.#api), el('div', { class: 'row' }, textButton(t.org.extension.later, () => this.#enter(me), 'primary'))));
   }
 
   /** If it fails there is nothing to show but why, and a way to try again. */
@@ -108,7 +121,7 @@ export class Entry {
         textField('description', t.org.form.description, { maxLength: ORG_LIMITS.description, rows: 3 }),
       ],
       submit: t.org.entry.start,
-      run: async (values) => this.#enter(await this.#api.setUp(token, personIn(values), { name: values.name, description: values.description })),
+      run: async (values) => this.#welcome(await this.#api.setUp(token, personIn(values), { name: values.name, description: values.description })),
     })));
   }
 
@@ -139,7 +152,7 @@ export class Entry {
     this.#show(entryPage(t.org.entry.join(org.name), ...(org.description ? [paragraph(org.description, 'org-description')] : []), ...about, paragraph(t.org.entry.joinText), form({
       fields: [...personFields({ firstName, lastName }), ...newSignIn(), paragraph(t.org.entry.notPrivate, 'notice')],
       submit: t.org.entry.joinButton,
-      run: async (values) => this.#enter(await this.#api.acceptInvitation(secret, personIn(values))),
+      run: async (values) => this.#welcome(await this.#api.acceptInvitation(secret, personIn(values))),
     })));
   }
 

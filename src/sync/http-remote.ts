@@ -1,11 +1,17 @@
+import { LIMITS } from '../model/limits';
+import { bearerOf, waysOf } from '../org/credentials';
+import { readAtMost, readJson } from '../org/read';
 import { PERSON_HEADER, readHistoryPage } from './protocol';
 import { FileRefused, Unreachable, type Remote, type Trouble } from './remote';
+
+/** In bytes. A page of the history can have an action that touches the whole board. */
+const LONGEST = 50_000_000;
 
 interface Problem { readonly code: string }
 
 async function problemOf(response: Response): Promise<Problem | null> {
   try {
-    const { error } = await response.json() as { error?: Problem };
+    const { error } = await readJson(response, LONGEST) as { error?: Problem };
     return typeof error?.code === 'string' ? error : null;
   } catch {
     return null;
@@ -26,17 +32,19 @@ export interface RemoteOptions {
   readonly board: string;
   /** Who is using it: for the server it must be the one who is signed in. */
   readonly user: string;
+  /** The secret of an extension. The web app has a cookie instead. */
+  readonly session?: string;
   readonly fetch?: typeof fetch;
 }
 
 type Init = Omit<RequestInit, 'headers'> & { readonly headers?: Readonly<Record<string, string>> };
 
-export function remoteBoard({ origin, board, user, fetch: request = (...args) => fetch(...args) }: RemoteOptions): Remote {
+export function remoteBoard({ origin, board, user, session, fetch: request = (...args) => fetch(...args) }: RemoteOptions): Remote {
   const path = `${origin}/api/boards/${board}`;
 
   async function call(address: string, init: Init = {}): Promise<Response> {
     try {
-      return await request(path + address, { credentials: 'same-origin', cache: 'no-store', ...init, headers: { ...init.headers, [PERSON_HEADER]: user } });
+      return await request(path + address, { cache: 'no-store', ...waysOf(session), ...init, headers: { ...init.headers, [PERSON_HEADER]: user, ...bearerOf(session) } });
     } catch {
       throw new Unreachable('offline');
     }
@@ -45,7 +53,7 @@ export function remoteBoard({ origin, board, user, fetch: request = (...args) =>
   async function data(address: string, init?: Init): Promise<unknown> {
     const response = await call(address, init);
     if (!response.ok) throw new Unreachable(troubleOf(response.status, await problemOf(response)), response.status);
-    return ((await response.json()) as { data: unknown }).data;
+    return await readJson(response, LONGEST).then((answer) => (answer as { data: unknown }).data, () => { throw new Unreachable('server'); });
   }
 
   return {
@@ -78,14 +86,14 @@ export function remoteBoard({ origin, board, user, fetch: request = (...args) =>
         if (problem?.code === 'not-found') return null;
         throw new Unreachable(troubleOf(response.status, problem), response.status);
       }
-      let content: ArrayBuffer;
+      let content: Uint8Array<ArrayBuffer> | null;
       try {
-        content = await response.arrayBuffer();
+        content = await readAtMost(response, LIMITS.fileSize);
       } catch {
         throw new Unreachable('offline');
       }
       // Whatever arrives is not trusted because of where it comes from (F2-276).
-      if (hex(await crypto.subtle.digest('SHA-256', content)) !== sha) throw new Unreachable('server');
+      if (!content || hex(await crypto.subtle.digest('SHA-256', content)) !== sha) throw new Unreachable('server');
       return new Blob([content]);
     },
 

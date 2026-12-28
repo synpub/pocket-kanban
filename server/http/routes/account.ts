@@ -1,6 +1,8 @@
 import { rememberDevice } from '../../core/devices';
 import { BODIES } from '../../core/input';
-import { endSession, sessionsOf, startSession, useSession } from '../../core/sessions';
+import { dropConnectionCode, newConnectionCode, useConnectionCode } from '../../core/connection-codes';
+import { Refused } from '../../core/refused';
+import { endSession, sessionsOf, startSession } from '../../core/sessions';
 import { changeNickname, changePassword, leave, signIn, type Owner } from '../../core/sign-in';
 import { COSTS } from '../../core/pace';
 import { changeProfile, isNicknameFree, type User } from '../../core/users';
@@ -18,16 +20,26 @@ export function enter(call: Call, user: User): WithCookies {
 
 export const signedOut = (): WithCookies => new WithCookies(null, [NO_SESSION]);
 
-const ownerIn = ({ services: { db, now }, user, session, client, cookie }: SignedCall<never>): Owner =>
-  ({ user, session, client, isOpen: () => useSession(db, cookie!, now()) !== null });
+const ownerIn = ({ user, session, client, open }: SignedCall<never>): Owner => ({ user, session, client, isOpen: () => open() !== null });
 
 export const ACCOUNT: readonly Route[] = [
-  route('POST /api/sign-in', 'anyone', BODIES.signIn, async (call) => enter(call, await signIn(call.services, call.body, call.client))),
+  route('POST /api/sign-in', 'visitor', BODIES.signIn, async (call) => enter(call, await signIn(call.services, call.body, call.client))),
   // It works also when the session has already ended: the browser must forget it anyway.
-  route('POST /api/sign-out', 'anyone', null, ({ services: { db, now }, cookie }) => {
-    const session = cookie && useSession(db, cookie, now());
+  route('POST /api/sign-out', 'anyone', null, ({ services: { db }, open }) => {
+    const session = open();
     if (session) endSession(db, session.user, session.id);
     return signedOut();
+  }),
+  // The address goes with the secret, after the #, as in the links: it is all that the extension needs to know.
+  // Only for the web app: from the session of an extension, whoever has stolen it could open others.
+  route('POST /api/me/connection-code', 'user', null, ({ services: { db, now }, user, origin, extension }) => {
+    if (extension) throw new Refused('wrong-origin');
+    const { secret, expiresAt } = newConnectionCode(db, user.id, now());
+    return { code: `${origin}/connect#${secret}`, expiresAt };
+  }),
+  route('POST /api/connect', 'anyone', BODIES.secret, ({ services: { db, now }, extension, browser, body }) => {
+    if (!extension) throw new Refused('wrong-origin');
+    return useConnectionCode(db, body.secret, { browser, origin: extension }, now());
   }),
   route('GET /api/me', 'user', null, ({ user }) => user),
   route('PATCH /api/me', 'user', BODIES.profile, ({ services: { db, pace }, user, body }) => {
@@ -52,6 +64,7 @@ export const ACCOUNT: readonly Route[] = [
   route('GET /api/me/sessions', 'user', null, ({ services: { db, now }, user, session }) => sessionsOf(db, user.id, session, now())),
   route('DELETE /api/me/sessions/:session', 'user', null, ({ services: { db }, user, session, params }) => {
     endSession(db, user.id, params.session);
+    dropConnectionCode(db, user.id);
     return params.session === session ? signedOut() : null;
   }),
 ];

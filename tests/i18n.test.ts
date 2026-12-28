@@ -175,7 +175,7 @@ describe('the history', () => {
 });
 
 /** Words in the code that nobody sees. */
-const HIDDEN = /console\.|\.name = |^\s*(\/\/|\*|\/\*)|import |'Pocket Kanban'|· Pocket Kanban|v\.check|wrong place|name: 'Checklist'/;
+const HIDDEN = /console\.|\.name = |^\s*(\/\/|\*|\/\*)|import |'Pocket Kanban'|· Pocket Kanban|v\.check|wrong place|name: 'Checklist'|'Bearer'/;
 
 it('no text of the interface is outside of the dictionaries', () => {
   const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.ts') && !/i18n|icons\.ts/.test(name));

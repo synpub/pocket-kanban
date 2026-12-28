@@ -35,8 +35,13 @@ export function boardFor(db: Db, user: User, board: string): BoardInfo {
   return found;
 }
 
+/** Those that are being copied here will need one too. */
+export function mustHavePlace(db: Db): void {
+  if (db.all<{ n: number }>('SELECT (SELECT count(*) FROM boards) + (SELECT count(*) FROM copies) AS n')[0]!.n >= SERVER_LIMITS.boards) throw new Refused('limit');
+}
+
 export function createBoard(db: Db, admin: User, { name, description, color }: Input<'board'>, now: number): BoardInfo {
-  if (db.all<{ n: number }>('SELECT count(*) AS n FROM boards')[0]!.n >= SERVER_LIMITS.boards) throw new Refused('limit');
+  mustHavePlace(db);
   const id = newBoardId();
   db.all('INSERT INTO boards (id, name, description, color, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)', id, name, description, color, now, admin.id);
   return boardFor(db, admin, id);

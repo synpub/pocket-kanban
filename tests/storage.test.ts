@@ -12,7 +12,7 @@ import { commit, createBoard, deleteBoard, listBoards, loadBoard, openBoard } fr
 import { watchBoards, type BoardEvent } from '../src/storage/channel';
 import { db, MIGRATIONS, openDatabase } from '../src/storage/db';
 
-const STORES = ['boards', 'states', 'ops', 'blobs', 'shared', 'outbox', 'lost'] as const;
+const STORES = ['boards', 'states', 'ops', 'blobs', 'shared', 'outbox', 'lost', 'servers'] as const;
 
 beforeEach(async () => {
   const database = await db();

@@ -2,6 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type St
 import { KanbanError } from '../errors';
 import type { LoggedOp } from '../history/entry';
 import type { BoardState } from '../model/types';
+import type { ConnectedServer } from '../org/server-record';
 import type { Lost, Queued, SharedCopy } from '../sync/copies';
 import { keepDeletedComments, nameChecklist, opsReadyToShare, readyToShare, splitChecklist, withColor, withHistory } from './upgrade';
 
@@ -36,6 +37,8 @@ export interface Schema extends DBSchema {
   outbox: { key: number; value: Queued; indexes: { board: [string, string, string] } };
   /** What their server has refused, or has never received, until the person says that it can go (F2-263). */
   lost: { key: number; value: Lost; indexes: { board: [string, string, string] } };
+  /** Those that the extension is connected to (F2-242). The web app has none here. */
+  servers: { key: string; value: ConnectedServer };
 }
 
 type Migration = (database: IDBPDatabase<Schema>, tx: IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>) => void | Promise<void>;
@@ -77,6 +80,7 @@ export const MIGRATIONS: readonly Migration[] = [
     for (const saved of await states.getAll()) await states.put({ ...saved, state: readyToShare(saved.state) });
     for (let cursor = await tx.objectStore('ops').openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(opsReadyToShare(cursor.value));
   },
+  (database) => { database.createObjectStore('servers', { keyPath: 'id' }); },
 ];
 
 /** `onClosed` is called when the connection can no longer be used. */

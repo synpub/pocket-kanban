@@ -19,23 +19,23 @@ export const LINKS: readonly Route[] = [
 
   route('GET /api/operator/status', 'operator', null, ({ services }) => serverStatus(services)),
   route('POST /api/operator/setup-token', 'operator', null, ({ services: { db, now } }) => newSetupToken(db, now())),
-  route('POST /api/setup/look', 'anyone', BODIES.token, ({ services: { db, now }, body }) => lookAtSetup(db, body.token, now())),
-  route('POST /api/setup', 'anyone', BODIES.setup, async (call) => enter(call, await setUp(call.services, call.body))),
-  route('POST /api/setup/password', 'anyone', BODIES.setupPassword, async (call) => enter(call, await setUpPassword(call.services, call.body))),
+  route('POST /api/setup/look', 'visitor', BODIES.token, ({ services: { db, now }, body }) => lookAtSetup(db, body.token, now())),
+  route('POST /api/setup', 'visitor', BODIES.setup, async (call) => enter(call, await setUp(call.services, call.body))),
+  route('POST /api/setup/password', 'visitor', BODIES.setupPassword, async (call) => enter(call, await setUpPassword(call.services, call.body))),
 
   route('GET /api/invitations', 'admin', null, ({ services: { db, now } }) => listInvitations(db, now())),
   route('POST /api/invitations', 'admin', BODIES.invitation, ({ services: { db, now }, origin, user, body }) => inviteLink(origin, invite(db, user, body, now()))),
   route('DELETE /api/invitations/:invitation', 'admin', null, ({ services: { db }, params }) => cancelInvitation(db, params.invitation)),
   route('POST /api/invitations/:invitation/link', 'admin', null, ({ services: { db, now }, origin, user, params }) =>
     inviteLink(origin, renewInvitation(db, user, params.invitation, now()))),
-  route('POST /api/invitations/look', 'anyone', BODIES.secret, ({ services: { db, now }, body }) => lookAtInvitation(db, body.secret, now())),
-  route('POST /api/invitations/accept', 'anyone', BODIES.accept, async (call) => enter(call, await acceptInvitation(call.services, call.body))),
+  route('POST /api/invitations/look', 'visitor', BODIES.secret, ({ services: { db, now }, body }) => lookAtInvitation(db, body.secret, now())),
+  route('POST /api/invitations/accept', 'visitor', BODIES.accept, async (call) => enter(call, await acceptInvitation(call.services, call.body))),
 
   route('POST /api/users/:user/reset', 'admin', null, ({ services: { db, now }, origin, user, params }) => {
     const { secret, expiresAt } = newReset(db, user, params.user, now());
     return { link: link(origin, 'reset', secret), expiresAt };
   }),
   route('DELETE /api/users/:user/reset', 'admin', null, ({ services: { db }, params }) => cancelReset(db, params.user)),
-  route('POST /api/resets/look', 'anyone', BODIES.secret, ({ services: { db, now }, body }) => lookAtReset(db, body.secret, now())),
-  route('POST /api/resets/use', 'anyone', BODIES.useReset, async (call) => enter(call, await useReset(call.services, call.body))),
+  route('POST /api/resets/look', 'visitor', BODIES.secret, ({ services: { db, now }, body }) => lookAtReset(db, body.secret, now())),
+  route('POST /api/resets/use', 'visitor', BODIES.useReset, async (call) => enter(call, await useReset(call.services, call.body))),
 ];

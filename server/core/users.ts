@@ -94,13 +94,14 @@ export function setNickname(db: Db, id: string, nickname: string): User {
 }
 
 /**
- * Ends the sessions of that person, except the one given, and the link to choose another password. Their browsers are no
+ * Ends the sessions of that person, except the one given, the link to choose another password and the code for the extension. Their browsers are no
  * longer known: one of them could be of who knew the old password. To be used in a transaction.
  */
 export function setPassword(db: Db, user: User, hash: string, keep?: string): void {
   db.all('UPDATE users SET password = ? WHERE id = ?', hash, user.id);
   db.all('DELETE FROM resets WHERE user = ? AND used_at IS NULL', user.id);
   db.all('DELETE FROM devices WHERE user = ?', user.id);
+  db.all('DELETE FROM connection_codes WHERE user = ?', user.id);
   endSessions(db, user.id, keep);
   forgive(db, user.nickname);
 }
@@ -113,6 +114,10 @@ function checkOtherAdmins(db: Db, user: User): void {
 function withdrawLinks(db: Db, admin: string): void {
   db.all('DELETE FROM invitations WHERE created_by = ?', admin);
   db.all('DELETE FROM resets WHERE created_by = ? AND used_at IS NULL', admin);
+  db.all('DELETE FROM connection_codes WHERE user = ?', admin);
+  // Nobody else can go on with what they were copying here, and it takes the place of a board.
+  db.all('INSERT OR IGNORE INTO deleted_boards (id) SELECT id FROM copies WHERE created_by = ?', admin);
+  db.all('DELETE FROM copies WHERE created_by = ?', admin);
 }
 
 export function changeRole(db: Db, id: string, role: Role): void {

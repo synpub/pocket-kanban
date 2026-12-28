@@ -1,35 +1,38 @@
 import { drafted, takeLost } from '../../board/drafts';
 import { messageFor } from '../../errors';
+import { exportShared } from '../../copying/export-shared';
 import { t } from '../../i18n';
 import { columnsOf } from '../../model/select';
 import type { Me, SharedBoardInfo, Space } from '../../org/answers';
 import type { OrgApi } from '../../org/api';
 import { OrgError } from '../../org/error';
-import { forgetEverything, lastBoard, leftBy, rememberBoard } from '../../org/person';
 import { columnOps } from '../../settings/new-columns';
 import { collectBlobs, requestPersistence } from '../../storage/blobs';
 import { dismissLost, endShared, lostBy } from '../../storage/shared';
 import { remoteBoard } from '../../sync/http-remote';
+import type { Remote } from '../../sync/remote';
 import { SharedBoards } from '../../sync/shared-boards';
-import { confirmAction, confirmDelete } from '../dialogs';
+import { confirmAction, confirmDelete, confirmExport } from '../dialogs';
 import { el } from '../dom';
 import type { HelpOptions } from '../help-view';
 import type { BoardHost, MakeHost, PageTools } from '../host';
 import { openMenu } from '../menu';
 import { textButton, toolButton } from '../parts';
+import { saveAs } from '../save-as';
 import { AdminView, type AdminTab } from './admin-view';
+import { extensionHelp } from './extension-help';
+import type { Home } from './home';
 import { showLost } from './lost-changes';
 import { ProfileView } from './profile-view';
 import { SharedMenu } from './shared-menu';
 import { isEnding } from './space-bar';
 import { StatusButton } from './status-button';
 
-/** The web app knows only the server that it comes from. */
-export const HERE = '';
 /** Menus do not wait longer for what may have changed on the server. */
 const PATIENCE = 1_500;
 
 export interface SignedIn {
+  readonly home: Home;
   readonly api: OrgApi;
   readonly me: Me;
   readonly boards: readonly SharedBoardInfo[];
@@ -56,10 +59,11 @@ export class SharedHost implements BoardHost {
   readonly menu: BoardHost['menu'];
   readonly tools: readonly HTMLElement[];
   readonly lastTools: readonly HTMLElement[];
-  readonly settings = { asBrowser: t.org.languageOfBrowser };
+  readonly settings: BoardHost['settings'];
   readonly help: HelpOptions;
   readonly #page: PageTools;
   readonly #api: OrgApi;
+  readonly #home: Home;
   readonly #boards: SharedMenu;
   readonly #status: StatusButton;
   #me: Me;
@@ -72,14 +76,16 @@ export class SharedHost implements BoardHost {
   /** The page is about to be loaded again. */
   #leaving = false;
 
-  constructor(page: PageTools, { api, me, boards, version }: SignedIn) {
+  constructor(page: PageTools, { home, api, me, boards, version }: SignedIn) {
     this.#page = page;
+    this.#home = home;
+    this.settings = home.settings;
     this.#api = api;
     this.#me = me;
     this.#known = boards;
     this.help = helpOf(version);
     this.board = this.#sharedBoards();
-    this.#status = new StatusButton(page.show, () => this.#comeBack());
+    this.#status = new StatusButton(page.show, () => home.outdated(api).catch((error: unknown) => ({ text: messageFor(error) })));
     this.#boards = new SharedMenu({
       attempt: this.#attempt, open: page.open,
       look: async () => {
@@ -89,7 +95,9 @@ export class SharedHost implements BoardHost {
       nameOf: (id) => this.#nameOf(id),
       create: (name) => this.#create(name),
       change: (op) => this.board.change(() => [op]),
+      export: (name) => this.#export(name),
       remove: (id, name) => this.#remove(id, name),
+      arrange: (own) => home.menu(own, page),
       showPeople: (id) => this.#showAdmin('boards', id),
       showAbout: (name, description) => page.openOver(name, { element: el('p', { class: 'org-description', text: description }), update: () => undefined }),
     });
@@ -98,7 +106,7 @@ export class SharedHost implements BoardHost {
       update: (state, opening) => {
         this.#boards.update(state, opening);
         this.#status.update(state || opening ? this.board.status : null);
-        if (state) rememberBoard(state.id);
+        if (state) home.opened(state.id);
       },
     };
     const person = toolButton('person', t.org.menu.you, () => void this.#attempt(() => this.#openPerson(person)));
@@ -111,9 +119,11 @@ export class SharedHost implements BoardHost {
   async list(): Promise<readonly SharedBoardInfo[]> {
     if (!this.#fresh) await this.#lookAtBoards();
     this.#fresh = false;
-    const last = lastBoard();
+    const last = this.#home.last();
     return this.#known.toSorted((a, b) => Number(b.id === last) - Number(a.id === last));
   }
+
+  elsewhere(): Promise<ReadonlySet<string>> { return this.#home.elsewhere(); }
 
   welcome(): readonly Node[] {
     const { noBoards } = t.org;
@@ -123,13 +133,22 @@ export class SharedHost implements BoardHost {
   }
 
   async started(): Promise<void> {
-    showLost(await lostBy(HERE, this.#me.id), this.#page);
+    showLost(await lostBy(this.#home.server, this.#me.id), this.#page);
     this.#started = true;
     this.#visitOthers();
     addEventListener('online', () => void this.#lookAtBoards());
+    await this.#home.started(this.#api, this.#page);
+    if (this.#home.stale) await this.#attempt(() => this.#catchUp());
     await requestPersistence();
     await collectBlobs();
     if (this.#isAdmin) await this.#checkSpace();
+  }
+
+  /** There may be boards now for who had none. */
+  async #catchUp(): Promise<void> {
+    const before = this.#known.length;
+    await this.#look();
+    if (!before && this.#known.length) await this.#page.openLatest();
   }
 
   /** What was found here at the beginning has been shown: before, what is found now would be shown twice. */
@@ -156,15 +175,24 @@ export class SharedHost implements BoardHost {
     if (this.#leaving) return;
     this.#leaving = true;
     this.#page.setAside();
-    location.reload();
+    void this.#home.comeBack();
+  }
+
+  #remote(board: string): Remote {
+    const { origin, session } = this.#home;
+    return remoteBoard({ origin, board, user: this.#me.id, ...(session ? { session } : {}) });
   }
 
   #sharedBoards(): SharedBoards {
     const { events, show } = this.#page;
     const user = this.#me.id;
-    return new SharedBoards({ server: HERE, user, remote: (board) => remoteBoard({ origin: location.origin, board, user }) }, {
+    return new SharedBoards({ server: this.#home.server, user, remote: (board) => this.#remote(board) }, {
       onChange: events.onChange, onError: events.onError, onConfirmed: events.onLogged,
-      onStatus: (status) => this.#status.update(status),
+      onStatus: (status) => {
+        this.#status.update(status);
+        // From now on it can only be read.
+        if (status.kind === 'outdated' && this.board.state) events.onChange(this.board.state);
+      },
       onLost: (lost) => showLost(lost, this.#page),
       onStepRefused: () => show(t.org.said.stepRefused),
       onRestored: () => show(t.org.said.restored),
@@ -191,6 +219,7 @@ export class SharedHost implements BoardHost {
     try {
       this.#known = await this.#api.boards();
       this.#visitOthers();
+      await this.#home.learned(this.#me, this.#known);
     } catch (error) {
       if (error instanceof OrgError && error.code === 'signed-out') this.#comeBack();
       else console.warn('[Pocket Kanban]', messageFor(error));
@@ -201,7 +230,9 @@ export class SharedHost implements BoardHost {
   async #look(): Promise<void> {
     const look = async (): Promise<void> => {
       const [me] = await Promise.all([this.#api.me().catch(() => null), this.#lookAtBoards()]);
-      if (me) this.#me = me;
+      if (!me) return;
+      this.#me = me;
+      await this.#home.learned(me, this.#known);
     };
     await Promise.race([look(), new Promise((resolve) => { setTimeout(resolve, PATIENCE); })]);
   }
@@ -212,6 +243,16 @@ export class SharedHost implements BoardHost {
     this.#fresh = true;
     await this.#page.open(board.id);
     if (await this.board.arrived) await this.board.change((state) => (state.id === board.id && !columnsOf(state).length ? columnOps() : []));
+  }
+
+  async #export(board: string): Promise<void> {
+    if (!await confirmExport(board, t.org.menu.exportText)) return;
+    const { confirmed } = this.board;
+    if (!confirmed) return;
+    this.#page.show(t.boards.exporting);
+    const { name, file } = await exportShared(confirmed, this.#remote(confirmed.state.id));
+    saveAs(file, name);
+    this.#page.show(t.boards.exported(board));
   }
 
   async #remove(id: string, name: string): Promise<void> {
@@ -230,7 +271,7 @@ export class SharedHost implements BoardHost {
     if (this.board.state?.id !== id) return;
     await this.board.close();
     this.#known = this.#known.filter((board) => board.id !== id);
-    await dismissLost((await endShared({ server: HERE, user: this.#me.id, board: id }, name)).map(({ n }) => n));
+    await dismissLost((await endShared({ server: this.#home.server, user: this.#me.id, board: id }, name)).map(({ n }) => n));
     await this.#page.openLatest();
     this.#page.show(t.org.said.deleted(name));
   }
@@ -253,8 +294,9 @@ export class SharedHost implements BoardHost {
     openMenu(button, `${this.#me.firstName} ${this.#me.lastName}`, [
       { label: t.org.menu.profile, run: () => this.#showProfile() },
       ...(this.#isAdmin ? [{ label: t.org.menu.admin, run: () => this.#showAdmin('org') }] : []),
+      ...(this.#home.recommends ? [{ label: t.org.extension.menu, run: () => this.#page.openOver(t.org.extension.title, { element: extensionHelp(this.#api), update: () => undefined }) }] : []),
       'separator',
-      { label: t.org.menu.signOut, run: () => void this.#attempt(() => this.#signOut()) },
+      { label: this.#home.farewell.label, run: () => void this.#attempt(() => this.#signOut()) },
     ]);
   }
 
@@ -271,18 +313,19 @@ export class SharedHost implements BoardHost {
   }
 
   /** False if the person would rather keep what is only here. */
-  async #mayForget(): Promise<boolean> {
+  async #mayForget(asked = false): Promise<boolean> {
     await this.board.written();
-    const left = await leftBy(HERE, this.#me.id) + this.#page.typing();
-    return left === 0 || confirmAction(t.org.signOut.question, t.org.signOut.text(left), t.org.menu.signOut);
+    const left = await this.#home.left() + this.#page.typing();
+    const { question, text, confirm, always } = this.#home.farewell;
+    return (left === 0 && (asked || !always)) || confirmAction(question, text(left), confirm);
   }
 
   async #signOut(): Promise<void> {
-    if (await this.#mayForget()) await this.#goodbye(() => this.#api.signOut());
+    if (await this.#mayForget()) await this.#goodbye(() => this.#home.signOut(this.#api));
   }
 
   async #leaveOrg(password: string): Promise<void> {
-    if (!await confirmAction(t.org.profile.leaveQuestion, t.org.profile.leaveText, t.org.profile.leaveConfirm) || !await this.#mayForget()) return;
+    if (!await confirmAction(t.org.profile.leaveQuestion, t.org.profile.leaveText, t.org.profile.leaveConfirm) || !await this.#mayForget(true)) return;
     await this.#goodbye(() => this.#api.leave(password));
   }
 
@@ -297,8 +340,8 @@ export class SharedHost implements BoardHost {
       throw error;
     }
     await this.board.close();
-    await forgetEverything(HERE, this.#me.id);
-    location.assign('/');
+    await this.#home.forget();
+    this.#home.goodbye();
   }
 }
 

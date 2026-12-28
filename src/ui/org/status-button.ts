@@ -12,8 +12,13 @@ const ICONS: Readonly<Record<Status['kind'], IconName>> = {
 /** When everything goes well its icon is enough: words that come and go would only distract. */
 const QUIET: readonly Status['kind'][] = ['connecting', 'synced', 'sending'];
 
-function explanation(status: Status): string {
-  const text = status.kind === 'daily-limit' ? t.org.statusLimit(formatMoment(status.until)) : t.org.statusText[status.kind];
+export interface StatusHelp {
+  readonly text: string;
+  readonly action?: ToastAction;
+}
+
+function explanation(status: Status, outdated?: string): string {
+  const text = outdated ?? (status.kind === 'daily-limit' ? t.org.statusLimit(formatMoment(status.until)) : t.org.statusText[status.kind]);
   return 'pending' in status && status.pending ? `${text} ${t.org.waiting(status.pending)}` : text;
 }
 
@@ -22,8 +27,15 @@ export class StatusButton {
   readonly element: HTMLButtonElement;
   #status: Status = { kind: 'connecting' };
 
-  constructor(show: (text: string, action?: ToastAction) => void, reload: () => void) {
-    this.element = el('button', { class: 'button quiet tool status', attrs: { type: 'button', hidden: true }, on: { click: () => show(explanation(this.#status), this.#status.kind === 'outdated' ? { label: t.org.said.reload, run: reload } : undefined) } });
+  /** `outdated`: what to do if one of the two sides must be updated. */
+  constructor(show: (text: string, action?: ToastAction) => void, outdated: () => Promise<StatusHelp>) {
+    const explain = async (): Promise<void> => {
+      const status = this.#status;
+      if (status.kind !== 'outdated') return show(explanation(status));
+      const { text, action } = await outdated();
+      show(explanation(status, text), action);
+    };
+    this.element = el('button', { class: 'button quiet tool status', attrs: { type: 'button', hidden: true }, on: { click: () => void explain() } });
   }
 
   /** Null if there is no board. */

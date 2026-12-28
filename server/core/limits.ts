@@ -32,6 +32,8 @@ export const SERVER_LIMITS = {
   serverSpace: 4_800_000_000,
   /** How many actions at a time. */
   historyPage: 50,
+  /** How many contents of a copied board are asked for at a time: each is a call, and they are limited. */
+  copiedFiles: 100,
   /** In bytes, for the requests of this API. */
   body: 64 * 1024,
 } as const;
@@ -43,6 +45,10 @@ export const LASTS = {
   expiredInvitation: 30 * DAY,
   reset: DAY,
   session: 30 * DAY,
+  /** A copy of a local board that nobody goes on with. */
+  copy: DAY,
+  /** To connect an extension. */
+  connectionCode: 10 * MINUTE,
   /** To open the connection of a board. */
   ticket: 30_000,
   /** Then it needs another ticket. */

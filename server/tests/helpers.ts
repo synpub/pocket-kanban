@@ -7,6 +7,7 @@ import { copyBoard } from '../core/boards';
 import { setBoardSpace, setFileSpace } from '../core/space';
 import type { Places } from '../core/files/place';
 import { DEFAULT_FILES, type FileSettings } from '../core/files/settings';
+import { serveCopy } from '../http/copies';
 import { serveFile } from '../http/files';
 import { serveOperator } from '../http/operator';
 import { backUpOrg, mustBeEmpty, restoreOrg } from '../core/backup/org';
@@ -69,7 +70,7 @@ export async function newServer({ files = DEFAULT_FILES, places }: { readonly fi
   }, places);
   const server: TestServer = {
     db, hasher, world, now: Date.UTC(2027, 0, 1),
-    serve: async (request) => guard(request) ?? await serveOperator(request, forOperator) ?? await serveFile(request, handle, world.store) ?? handle(request),
+    serve: async (request) => guard(request) ?? await serveOperator(request, forOperator) ?? await serveFile(request, handle, world.store) ?? await serveCopy(request, handle, world.copies) ?? handle(request),
     wake: () => tellBoards(services),
   };
   const services = { db, hasher, boards: world.boards, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => server.now), operatorKey: OPERATOR, version: '2.0.0', files };
@@ -121,6 +122,40 @@ export class Browser {
     const answer = await this.call(method, path, body);
     if (answer.error) throw new Error(`${method} ${path}: ${answer.status} ${JSON.stringify(answer.error)}`);
     return answer.data;
+  }
+}
+
+/** The extension, connected or not. As Chrome does, it says where it is from only when it changes something. */
+export class Extension {
+  secret: string | null = null;
+  readonly origin: string;
+
+  constructor(private readonly server: Pick<TestServer, 'serve'>, id = 'a'.repeat(32)) { this.origin = `chrome-extension://${id}`; }
+
+  async call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+    const response = await this.server.serve(new Request(ORIGIN + path, {
+      method,
+      headers: {
+        ...(method === 'GET' ? {} : { origin: this.origin }), ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(this.secret ? { authorization: `Bearer ${this.secret}` } : {}), 'cf-connecting-ip': '203.0.113.1', ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }));
+    const answer = await response.json() as { data?: unknown; error?: Answer['error'] };
+    return { status: response.status, data: answer.data, error: answer.error, headers: response.headers };
+  }
+
+  async ok(method: string, path: string, body?: unknown): Promise<Answer['data']> {
+    const answer = await this.call(method, path, body);
+    if (answer.error) throw new Error(`${method} ${path}: ${answer.status} ${JSON.stringify(answer.error)}`);
+    return answer.data;
+  }
+
+  /** Returns the person. */
+  async connect(code: string): Promise<Answer['data']> {
+    const { user, session } = await this.ok('POST', '/api/connect', { secret: secretOf(code) });
+    this.secret = session;
+    return user;
   }
 }
 

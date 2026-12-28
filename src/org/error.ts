@@ -12,3 +12,17 @@ export class OrgError extends Error {
     this.name = 'OrgError';
   }
 }
+
+/**
+ * Why the extension does not connect to a server. `impostor`: it cannot prove to be the one it says (F2-204).
+ * `newer` and `older`: the two have no version of the protocol in common (F2-268).
+ */
+export type ConnectProblem = 'wrong-code' | 'used-code' | 'no-access' | 'impostor' | 'other-person' | 'newer' | 'older';
+
+export class ConnectError extends Error {
+  /** `org` and `name` say who is already connected. */
+  constructor(readonly code: ConnectProblem, readonly org = '', readonly person = '') {
+    super(code);
+    this.name = 'ConnectError';
+  }
+}

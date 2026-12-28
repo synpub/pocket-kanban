@@ -3,6 +3,8 @@ import { icon } from './icons';
 
 export type MenuItem =
   | 'separator'
+  /** Some items under a title. */
+  | { readonly group: string; readonly items: readonly MenuItem[] }
   | {
     readonly label: string;
     readonly run: () => void;
@@ -16,6 +18,9 @@ export type MenuItem =
 
 function itemView(item: MenuItem, close: () => void): HTMLElement {
   if (item === 'separator') return el('hr', { attrs: { role: 'separator' } });
+  if ('group' in item) {
+    return el('div', { class: 'menu-group', attrs: { role: 'group', 'aria-label': item.group } }, el('p', { text: item.group, attrs: { 'aria-hidden': 'true' } }), ...item.items.map((one) => itemView(one, close)));
+  }
   const { label, run, disabled = false, checked, radio = false, danger = false } = item;
   const role = checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox';
   const button = el('button', {

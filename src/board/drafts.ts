@@ -69,6 +69,11 @@ export const drafted = (store: Storage = localStorage, tab = TAB): readonly Draf
 export const draftTabs = (store: Storage = localStorage, tab = TAB): readonly string[] =>
   [...new Set(placesOf(store).map((place) => place.tab))].filter((other) => other !== tab);
 
+/** On some boards, in any tab. */
+const draftsOn = (boards: ReadonlySet<string>, store: Storage): readonly Place[] => placesOf(store).filter(({ board }) => boards.has(board));
+export const countDrafts = (boards: ReadonlySet<string>, store: Storage = localStorage): number => draftsOn(boards, store).length;
+export const dropDrafts = (boards: ReadonlySet<string>, store: Storage = localStorage): void => draftsOn(boards, store).forEach(({ key }) => store.removeItem(key));
+
 /**
  * Takes over what was being typed in a closed tab. Returns the texts for which there is no place,
  * because this tab has a different one in the same field. `busy` is a card to leave for later.

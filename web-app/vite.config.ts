@@ -5,7 +5,7 @@ import { notices } from '../scripts/notices';
 const here = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 /** The addresses of the links (F2-231): the same page, which looks at where it is. */
-const PAGES = ['setup', 'invite', 'reset'];
+const PAGES = ['setup', 'invite', 'reset', 'connect'];
 const withPages = (): Plugin => ({
   name: 'with-pages',
   enforce: 'post',

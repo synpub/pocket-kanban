@@ -7,6 +7,7 @@ import { SERVER_LIMITS } from '../core/limits';
 import type { Db } from '../core/ports';
 import { readFromServer, type FromClient, type FromServer } from '../../src/sync/protocol';
 import { backUpBoard, backUpLog, restoreBoard, restoreLog, restoreProgress } from '../core/backup/board';
+import type { Copies } from '../http/copies';
 import type { OperatorServices } from '../http/operator';
 import { memoryDb } from './memory-db';
 
@@ -124,10 +125,18 @@ export class World {
 
   readonly boards: Boards = {
     tell: async (board, news) => { this.answer('boards'); this.home(board).board.tell(board, structuredClone(news)); },
-    remove: async (board) => { this.answer('boards'); await this.home(board).board.remove(); },
+    remove: async (board) => { this.answer('boards'); await this.home(board).board.remove(board); },
     ticket: async (board, viewer) => { this.answer('boards'); return this.home(board).board.ticket(viewer); },
     change: async (board, user, change) => { this.answer('boards'); return this.home(board).board.change(user, change); },
     history: async (board, query) => { this.answer('boards'); return this.home(board).board.history(query); },
+    progress: async (board, owner) => { this.answer('boards'); return this.home(board).board.incoming.progress(owner); },
+    needs: async (board, owner, shas) => { this.answer('boards'); return this.home(board).board.incoming.needs(board, owner, shas); },
+    copied: async (board, owner) => { this.answer('boards'); return this.home(board).board.copied(owner); },
+  };
+
+  readonly copies: Copies = {
+    addLog: async (board, owner, content) => { this.answer('boards'); return this.home(board).board.incoming.addLog(owner, content); },
+    finish: async (board, owner, content) => { this.answer('boards'); await this.home(board).board.incoming.finish(board, owner, content); },
   };
 
   /** Opens a connection with a ticket, or null if it is no good. */

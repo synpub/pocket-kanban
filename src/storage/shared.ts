@@ -1,9 +1,15 @@
+import type { IDBPTransaction } from 'idb';
+import { KanbanError } from '../errors';
 import type { Lost, Pending, Place, SharedCopy } from '../sync/copies';
 import { sweepBlobs, type PreparedFile } from './blobs';
-import { ALL_STORES, db, write, type FullTx } from './db';
+import { ALL_STORES, db, write, type FullTx, type Schema } from './db';
 
 const keyOf = ({ server, user, board }: Place): [string, string, string] => [server, user, board];
 const pendingOf = ({ n, batch, at }: Pending): Pending => ({ n, batch, at });
+
+/** Another page of the extension may have just disconnected the server: nothing of it may come back. */
+const isKnown = async (tx: Pick<IDBPTransaction<Schema, ['servers'], 'readwrite'>, 'objectStore'>, { server }: Place): Promise<boolean> =>
+  server === '' || await tx.objectStore('servers').getKey(server) !== undefined;
 
 export interface SavedBoard {
   readonly copy: SharedCopy | null;
@@ -22,7 +28,8 @@ export async function loadPending(place: Place): Promise<readonly Pending[]> {
 
 /** From here on a change survives a restart, with the content of its files (F2-253). */
 export function queue(place: Place, change: Omit<Pending, 'n'>, files: readonly PreparedFile[] = []): Promise<Pending> {
-  return write(['outbox', 'blobs'], async (tx) => {
+  return write(['outbox', 'blobs', 'servers'], async (tx) => {
+    if (!await isKnown(tx, place)) throw new KanbanError('not-found');
     const { server, user, board } = place;
     await Promise.all(files.map(({ sha, blob }) => tx.objectStore('blobs').put(blob, sha)));
     // The number is given by the database, also when more tabs write at the same time.
@@ -39,7 +46,8 @@ export async function saveShared(copy: SharedCopy, answered: readonly number[], 
   const save = async (tx: Pick<FullTx, 'objectStore'>): Promise<void> => {
     await Promise.all([...answered.map((n) => tx.objectStore('outbox').delete(n)), ...lost.map((one) => tx.objectStore('lost').put(one))]);
   };
-  await write(['shared', ...ALL_STORES], async (tx) => {
+  await write(['shared', 'servers', ...ALL_STORES], async (tx) => {
+    if (!await isKnown(tx as never, copy)) return;
     const known = await tx.objectStore('shared').get(keyOf(copy));
     // Another tab may have saved something newer.
     if (!known || known.generation !== copy.generation || known.seq <= copy.seq) await tx.objectStore('shared').put(copy);

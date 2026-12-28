@@ -1,26 +1,9 @@
-import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
 import { addCards, createBoard } from '../fixtures';
-import { expect, invite, luca, openPerson, status, test } from './fixtures';
+import { expect, expectAccessible, expectToFit, invite, luca, openPerson, status, test } from './fixtures';
 import { de } from '../../src/i18n/de';
 import { es } from '../../src/i18n/es';
 import { fr } from '../../src/i18n/fr';
 import { it } from '../../src/i18n/it';
-
-async function expectAccessible(page: Page): Promise<void> {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
-  }
-}
-/** Nothing is cut, even in a narrow window. */
-async function expectToFit(page: Page): Promise<void> {
-  await page.setViewportSize({ width: 360, height: 700 });
-  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.entry-box, .entry-box *, .settings, .settings *')]
-    .filter((one) => one.clientWidth && !one.matches('input, svg, svg *, progress, .visually-hidden') && one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== 'inline')
-    .map((one) => `${one.className} ${one.textContent}`))).toEqual([]);
-  await page.setViewportSize({ width: 1280, height: 800 });
-}
 
 test('every page is accessible, and fits in a narrow window', async ({ server, anna, newBrowser }) => {
   test.slow();
@@ -36,6 +19,12 @@ test('every page is accessible, and fits in a narrow window', async ({ server, a
   await expectAccessible(reader.page);
   await expectToFit(reader.page);
   const link = await invite(page, 'Marta', 'Neri');
+  await openPerson(page, 'Browser extension…');
+  await page.getByRole('button', { name: 'Create a code' }).click();
+  const code = await page.getByRole('textbox', { name: 'Connection code' }).inputValue();
+  await expectAccessible(page);
+  await expectToFit(page);
+  await page.keyboard.press('Escape');
   await openPerson(page, 'Administration…');
   for (const tab of ['Organization', 'People', 'Boards', 'Space']) {
     await page.getByRole('tab', { name: tab }).click();
@@ -45,7 +34,7 @@ test('every page is accessible, and fits in a narrow window', async ({ server, a
     await expectToFit(page);
   }
   const guest = await newBrowser();
-  for (const path of [server.origin, link, `${server.origin}/reset#wrong`, await server.setupLink()]) {
+  for (const path of [server.origin, link, `${server.origin}/reset#wrong`, code, await server.setupLink()]) {
     await guest.page.goto(path);
     await expect(guest.page.getByRole('heading', { level: 1 })).not.toHaveText('Loading…');
     await expectAccessible(guest.page);

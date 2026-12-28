@@ -7,7 +7,7 @@ import type { Lost } from '../src/sync/copies';
 import { db } from '../src/storage/db';
 import { boardsHere, countUnsent } from '../src/storage/shared';
 import { SharedBoards } from '../src/sync/shared-boards';
-import { Network, QUICK, until } from './sync-world';
+import { knowServers, Network, QUICK, until } from './sync-world';
 
 let org: TestOrg;
 const open: SharedBoards[] = [];
@@ -44,6 +44,7 @@ beforeEach(async () => {
   org = await newOrg();
   const database = await db();
   await Promise.all((['shared', 'outbox', 'lost', 'blobs'] as const).map((store) => database.clear(store)));
+  await knowServers('admin', 'writer', 'reader', 'one', 'two');
 });
 afterEach(async () => { await Promise.all(open.splice(0).map((boards) => boards.close())); });
 

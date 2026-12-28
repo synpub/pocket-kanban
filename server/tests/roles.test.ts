@@ -24,6 +24,9 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
   'POST /api/invitations/accept': [EVERYONE, () => ({ secret: 's'.repeat(43), firstName: 'X', lastName: 'Y', nickname: 'xyz', password: 'plum-Tractor-42' })],
   'POST /api/resets/look': [EVERYONE, () => ({ secret: 's'.repeat(43) })],
   'POST /api/resets/use': [EVERYONE, () => ({ secret: 's'.repeat(43), password: 'plum-Tractor-42' })],
+  // Only for an extension: see extension.test.ts.
+  'POST /api/connect': [[], () => ({ secret: 's'.repeat(43) })],
+  'POST /api/me/connection-code': [SIGNED_IN],
   'GET /api/me': [SIGNED_IN],
   'PATCH /api/me': [SIGNED_IN, () => ({ firstName: 'New' })],
   'PUT /api/me/password': [SIGNED_IN, () => ({ current: 'plum-Tractor-42', password: 'another-Good-one' })],
@@ -45,6 +48,14 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
   'PUT /api/boards/:board/files/:sha': [WRITERS],
   'DELETE /api/boards/:board': [ADMIN, () => ({ name: 'Alpha' })],
   'PUT /api/boards/:board/people/:user': [ADMIN, () => ({ rights: 'edit' })],
+  'POST /api/copies': [ADMIN],
+  'GET /api/copies/:board': [ADMIN],
+  'DELETE /api/copies/:board': [ADMIN],
+  'POST /api/copies/:board/log': [ADMIN],
+  'PUT /api/copies/:board': [ADMIN],
+  'PUT /api/copies/:board/files/:sha': [ADMIN],
+  'POST /api/copies/:board/files': [ADMIN, () => ({ files: [] })],
+  'POST /api/copies/:board/end': [ADMIN, () => ({ access: [] })],
   'GET /api/users': [ADMIN],
   'PATCH /api/users/:user': [ADMIN, () => ({ role: 'admin' })],
   'DELETE /api/users/:user': [ADMIN, () => ({ erase: true })],
@@ -58,7 +69,7 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
 
 /** These requests answer that the secret, or the password, is wrong: it means that they were taken into consideration. */
 const PAST_THE_DOOR = new Set(['no-such-link', 'wrong-sign-in', 'last-admin', 'not-found', 'wrong-content']);
-const tables = ['org', 'users', 'boards', 'access', 'invitations', 'resets', 'setup_token', 'connections', 'file_space', 'deleted_boards'];
+const tables = ['org', 'users', 'boards', 'access', 'invitations', 'resets', 'setup_token', 'connections', 'connection_codes', 'file_space', 'deleted_boards', 'copies'];
 /** For who cannot see the board, it does not exist. */
 const hidden = (path: string, method: string, who: Who): boolean => who === 'other' && path.startsWith('/api/boards/:board') && (method === 'GET' || !ALLOWED[`${method} ${path}`]![0].every((each) => each === 'admin'));
 
@@ -89,7 +100,7 @@ describe.each(Object.entries(ALLOWED))('%s', (route, [allowed, body]) => {
       expect(answer.status === 200 || PAST_THE_DOOR.has(answer.error!.code), JSON.stringify(answer.error)).toBe(true);
       return;
     }
-    const code = who === 'nobody' || who === 'operator' || path.startsWith('/api/operator/') ? 'signed-out' : hidden(path, method, who) ? 'not-found' : 'not-allowed';
+    const code = route === 'POST /api/connect' ? 'wrong-origin' : who === 'nobody' || who === 'operator' || path.startsWith('/api/operator/') ? 'signed-out' : hidden(path, method, who) ? 'not-found' : 'not-allowed';
     expect(answer.error).toEqual({ code });
     expect(answer.data).toBeUndefined();
     expect(snapshot()).toBe(before);

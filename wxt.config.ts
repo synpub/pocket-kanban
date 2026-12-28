@@ -12,6 +12,9 @@ const locales = Object.entries({ en, it, de, fr, es }).map(([language, { chrome 
   relativeDest: `_locales/${language}/messages.json`,
 }));
 
+/** For who tries a server on their own computer. */
+const LOCAL = ['localhost', '127.0.0.1'];
+
 export default defineConfig({
   imports: false,
   // Not a dot folder: Chrome's folder picker hides those.
@@ -30,10 +33,12 @@ export default defineConfig({
     commands: {
       _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } },
     },
-    permissions: ['storage', 'unlimitedStorage', 'activeTab'],
+    permissions: ['storage', 'unlimitedStorage', 'activeTab', 'alarms'],
+    // Nothing until the user connects a server: then Chrome asks for its address only (F2-241). Without https, only this computer.
+    optional_host_permissions: ['https://*/*', ...LOCAL.map((host) => `http://${host}/*`)],
     content_security_policy: {
-      // No connect-src: with default-src 'none', Chrome blocks every network request.
-      extension_pages: "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; base-uri 'none'; form-action 'none'",
+      // Only for the shared boards. The pages of the local ones have a stricter policy of their own, that forbids every connection.
+      extension_pages: `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' blob:; connect-src https: wss: ${LOCAL.flatMap((host) => [`http://${host}:*`, `ws://${host}:*`]).join(' ')}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     },
   },
 });

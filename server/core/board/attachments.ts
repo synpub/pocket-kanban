@@ -53,17 +53,25 @@ export class Attachments {
     const wanted = wantedBy(batches);
     if (!wanted.length) return () => {};
     const letGo = this.#hold(wanted);
-    const work = this.#claim(wanted, board, user);
-    this.#claiming.add(work);
     try {
-      await work;
+      await this.bring(wanted, board, user);
       return letGo;
     } catch (error) {
       letGo();
       throw error;
+    }
+  }
+
+  /** From now on the board needs these contents. Gives back those that this person still has to send. */
+  async bring(shas: readonly string[], board: string, user: string): Promise<readonly string[]> {
+    const work = this.#claim(shas, board, user);
+    this.#claiming.add(work);
+    try {
+      await work;
     } finally {
       this.#claiming.delete(work);
     }
+    return shas.filter((sha) => !this.#contents.has(sha, this.#services.now()));
   }
 
   async #claim(wanted: readonly string[], board: string, user: string): Promise<void> {

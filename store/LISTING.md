@@ -34,6 +34,7 @@ Texts and answers for the developer dashboard. The package comes from `npm run z
 | --- | --- |
 | `storage` | Remembers the board and the column last used in the popup, to propose them again for the next card. |
 | `unlimitedStorage` | Boards can have attachments, up to 20 MB each, and exist only in the browser. Without this permission Chrome could refuse to save them, or clear them when the disk is almost full. |
+| `alarms` | Only when the user has connected a server: tries again, later, to send to it the changes made on its boards without a connection. |
 | `activeTab` | When the user clicks the icon or uses its shortcut, reads the title and the address of the current tab, to propose them for a new card. Nothing else of the page is read. |
 
 **Remote code**: No. All the code is in the package.

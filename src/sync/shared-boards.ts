@@ -59,8 +59,10 @@ export class SharedBoards implements OpenBoard {
 
   get me(): string { return this.#options.user; }
   get state(): BoardState | null { return this.#session?.state ?? null; }
+  get confirmed(): SharedSession['confirmed'] { return this.#session?.confirmed ?? null; }
   get can(): OpenBoard['can'] { return this.#session?.can ?? { undo: false, redo: false }; }
-  get readOnly(): boolean { return this.#session?.state != null && this.#session.rights === 'read'; }
+  /** Also when the two sides do not understand each other any more (F2-268). */
+  get readOnly(): boolean { return this.#session?.state != null && (this.#session.rights === 'read' || this.#session.status.kind === 'outdated'); }
   get status(): Status { return this.#session?.status ?? { kind: 'connecting' }; }
   /** Whether the board has arrived: false if another one was opened, or it is no longer accessible. */
   get arrived(): Promise<boolean> { return this.#arrived.promise; }

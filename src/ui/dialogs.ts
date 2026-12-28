@@ -88,11 +88,11 @@ export function showImage(name: string, address: string): void {
 }
 
 /** Whoever gets the file can read more than what is on the board. */
-export async function confirmExport(name: string): Promise<boolean> {
+export async function confirmExport(name: string, text = t.boards.exportText): Promise<boolean> {
   const button = submit(t.boards.exportButton);
   button.autofocus = true;
   return (await ask(t.boards.export(name), [
-    el('p', { text: t.boards.exportText }),
+    el('p', { text }),
     el('p', { text: t.boards.exportWarning }),
   ], button, () => name)) !== null;
 }

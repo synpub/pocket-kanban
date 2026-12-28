@@ -1,8 +1,9 @@
 import { failure, overLimit } from '../http/answer';
+import { serveCopy } from '../http/copies';
 import { serveFile } from '../http/files';
 import { guard } from '../http/guard';
 import { serveOperator, type OperatorServices } from '../http/operator';
-import { backupBoardsOn } from './board';
+import { backupBoardsOn, copiesOn } from './board';
 import { orgOf, type Env } from './env';
 import { operatorFilesOn, storeOn } from './files';
 import { dataOf, isOverLimit, type Reply } from './rpc';
@@ -32,7 +33,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   const board = CONNECT.exec(pathname)?.[1];
   if (board && request.method === 'GET' && TICKET.test(searchParams.get('ticket') ?? '')) return env.BOARD.get(env.BOARD.idFromName(board)).fetch(request);
   const org = (each: Request): Promise<Response> => orgOf(env).fetch(each);
-  return await serveOperator(request, forOperator(env)) ?? await serveFile(request, org, storeOn(env.FILES)) ?? org(request);
+  return await serveOperator(request, forOperator(env)) ?? await serveFile(request, org, storeOn(env.FILES))
+    ?? await serveCopy(request, org, copiesOn(env)) ?? org(request);
 }
 
 export default {

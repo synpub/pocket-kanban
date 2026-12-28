@@ -14,7 +14,7 @@ beforeEach(async () => {
   fakeBrowser.reset();
   vi.restoreAllMocks();
   const database = await db();
-  await Promise.all((['boards', 'states', 'ops', 'blobs'] as const).map((store) => database.clear(store)));
+  await Promise.all((['boards', 'states', 'ops', 'blobs', 'servers'] as const).map((store) => database.clear(store)));
 });
 
 describe('the page in front', () => {
@@ -49,15 +49,16 @@ describe('a card from the popup', () => {
   it('goes to the end of its column, which is remembered', async () => {
     const { state } = await createBoard('Work');
     const place = { board: state.id, col: columnsOf(state)[1]!.id };
+    const target = { place: null, board: state.id };
     expect(await lastPlace()).toBeNull();
-    await capture(place, { title: 'One', link: 'https://example.com/' });
-    await capture(place, { title: 'Two', link: '' });
+    await capture(target, place.col, { title: 'One', link: 'https://example.com/' });
+    await capture(target, place.col, { title: 'Two', link: '' });
     expect(cardsIn((await loadBoard(state.id)).state, place.col).map(({ title, desc }) => [title, desc])).toEqual([['One', '<https://example.com/>'], ['Two', '']]);
     expect(await lastPlace()).toEqual(place);
   });
   it('is refused where nobody would see it', async () => {
     const { state } = await createBoard('Work');
-    await expect(capture({ board: state.id, col: 'gone' }, { title: 'One', link: '' })).rejects.toMatchObject({ code: 'invalid-op' });
+    await expect(capture({ place: null, board: state.id }, 'gone', { title: 'One', link: '' })).rejects.toMatchObject({ code: 'invalid-op' });
     expect(await lastPlace()).toBeNull();
   });
   it('is saved also when its place cannot be remembered', async () => {
@@ -74,7 +75,7 @@ describe('opening the last board', () => {
   const BASE = 'chrome-extension://test/board.html';
   const withTabs = (...addresses: readonly string[]) => {
     const create = vi.fn(); const update = vi.fn(); const focus = vi.fn();
-    vi.spyOn(fakeBrowser.runtime, 'getURL').mockReturnValue(BASE);
+    vi.spyOn(fakeBrowser.runtime, 'getURL').mockImplementation((path) => `chrome-extension://test${path}`);
     Object.assign(fakeBrowser.runtime, { getContexts: async () => addresses.map((documentUrl, n) => ({ documentUrl, tabId: n + 1, windowId: n + 10 })) });
     Object.assign(fakeBrowser.tabs, { create, update });
     Object.assign(fakeBrowser.windows, { update: focus });

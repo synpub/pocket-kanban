@@ -31,9 +31,10 @@ const sum = (db: Db, column: string, table: string): number => db.all<{ total: n
 
 /** In bytes, all the files, wherever they are kept. */
 const filesSpace = (db: Db): number => sum(db, 'bytes', 'file_space');
-const serverSpace = (db: Db): number => db.size() + sum(db, 'here', 'file_space') + sum(db, 'bytes', 'boards');
+const serverSpace = (db: Db): number => db.size() + sum(db, 'here', 'file_space') + sum(db, 'bytes', 'boards') + sum(db, 'bytes', 'copies');
 
-const hasRoom = (db: Db): boolean => serverSpace(db) <= SERVER_LIMITS.serverSpace;
+/** For so much more, in bytes. */
+export const hasRoom = (db: Db, bytes = 0): boolean => serverSpace(db) + bytes <= SERVER_LIMITS.serverSpace;
 
 /** Whether another file of this size can be kept. */
 export const fitsFile = (db: Db, { place, limit }: Pick<FileSettings, 'place' | 'limit'>, bytes: number): boolean =>

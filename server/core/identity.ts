@@ -1,11 +1,6 @@
 import { newBoardId } from '../../src/model/ids';
+import { proofText, type ServerIdentity } from '../../src/org/identity';
 import type { Db } from './ports';
-
-/** Clients recognize the server by this, not by its address (F2-204). */
-export interface Identity {
-  readonly id: string;
-  readonly publicKey: string;
-}
 
 const encode = (bytes: ArrayBuffer): string => Buffer.from(bytes).toString('base64url');
 
@@ -19,14 +14,11 @@ export async function ensureIdentity(db: Db): Promise<void> {
   db.all('INSERT OR IGNORE INTO org (one, id, public_key, private_key) VALUES (1, ?, ?, ?)', newBoardId(), encode(publicKey), encode(privateKey));
 }
 
-export const identity = (db: Db): Identity => db.all<Identity>('SELECT id, public_key AS publicKey FROM org')[0]!;
+export const identity = (db: Db): ServerIdentity => db.all<ServerIdentity>('SELECT id, public_key AS publicKey FROM org')[0]!;
 
-/**
- * Proves that this is the server that the client knows. The address the client has used is part of what is signed:
- * otherwise another server could pass the challenge on to this one, and pretend to be it with the answer.
- */
+/** Proves that this is the server that the client knows. */
 export async function prove(db: Db, origin: string, challenge: string): Promise<string> {
   const { id, key } = db.all<{ id: string; key: string }>('SELECT id, private_key AS key FROM org')[0]!;
   const privateKey = await crypto.subtle.importKey('pkcs8', Buffer.from(key, 'base64url'), 'Ed25519', false, ['sign']);
-  return encode(await crypto.subtle.sign('Ed25519', privateKey, new TextEncoder().encode(['pocket-kanban', id, origin, challenge].join('\n'))));
+  return encode(await crypto.subtle.sign('Ed25519', privateKey, proofText({ id, origin, challenge })));
 }

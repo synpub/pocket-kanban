@@ -1,8 +1,11 @@
 import * as v from 'valibot';
 import type { Color } from '../model/types';
+import { readJson } from './read';
+import type { CopyInProgress } from './server-record';
+import { bearerOf, waysOf } from './credentials';
 import { PERSON_HEADER } from '../sync/protocol';
 import {
-  Invitation, InvitationInfo, Me, Member, NewLink, NicknameInfo, Nothing, Org, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, type BoardRights, type Rights, type Role,
+  Connected, ConnectionCode, Copied, Invitation, InvitationInfo, Me, Member, Missing, NewCopy, NewLink, NicknameInfo, Nothing, Org, Proof, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, type BoardRights, type Rights, type Role,
 } from './answers';
 import { REFUSALS, type RefusedCode } from './codes';
 import { OrgError } from './error';
@@ -24,6 +27,8 @@ export interface ApiOptions {
   readonly origin?: string;
   /** Who the page is for, once it is known: if another person has signed in meanwhile, the server refuses. */
   readonly user?: string;
+  /** The secret of an extension. The web app has a cookie instead. */
+  readonly session?: string;
   readonly fetch?: typeof fetch;
 }
 
@@ -42,28 +47,36 @@ export interface BoardChange {
 
 export type OrgApi = ReturnType<typeof orgApi>;
 
+/** No answer is longer: what comes from a server is not trusted (F2-291). */
+const LONGEST = 5_000_000;
+
+/** It is sent as it is. */
+const isContent = (body: object | string): body is Blob | string => typeof body === 'string' || body instanceof Blob;
+
 /** The requests to a server that are not about the content of the boards. They all throw `OrgError`. */
-export function orgApi({ origin = '', user, fetch: request = (...args) => fetch(...args) }: ApiOptions = {}) {
-  async function call<S extends v.GenericSchema>(schema: S, what: `${Method} ${string}`, body?: object): Promise<v.InferOutput<S>> {
+export function orgApi({ origin = '', user, session, fetch: request = (...args) => fetch(...args) }: ApiOptions = {}) {
+  async function call<S extends v.GenericSchema>(schema: S, what: `${Method} ${string}`, body?: object | string): Promise<v.InferOutput<S>> {
     const [method, path] = what.split(' ') as [Method, string];
     let response: Response;
     try {
       response = await request(`${origin}/api${path}`, {
-        method, credentials: 'same-origin', cache: 'no-store',
-        ...(body ? { body: JSON.stringify(body) } : {}),
-        headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...(user ? { [PERSON_HEADER]: user } : {}) },
+        method, cache: 'no-store', ...waysOf(session),
+        ...(body === undefined ? {} : { body: isContent(body) ? body : JSON.stringify(body) }),
+        headers: { ...(body === undefined ? {} : { 'content-type': isContent(body) ? 'application/octet-stream' : 'application/json' }), ...(user ? { [PERSON_HEADER]: user } : {}), ...bearerOf(session) },
       });
     } catch {
       throw new OrgError('offline');
     }
     if (!response.ok) throw await refusalOf(response);
-    const answer = v.safeParse(v.object({ data: schema }), await response.json().catch(() => null));
+    const answer = v.safeParse(v.object({ data: schema }), await readJson(response, LONGEST).catch(() => null));
     if (!answer.success) throw new OrgError('failed');
     return (answer.output as { data: v.InferOutput<S> }).data;
   }
 
   return {
     server: () => call(Server, 'GET /server'),
+    prove: async (challenge: string) => (await call(Proof, 'POST /server/proof', { challenge })).signature,
+    connect: (secret: string) => call(Connected, 'POST /connect', { secret }),
     signIn: (nickname: string, password: string) => call(Me, 'POST /sign-in', { nickname, password }),
     signOut: () => call(Nothing, 'POST /sign-out'),
 
@@ -83,6 +96,7 @@ export function orgApi({ origin = '', user, fetch: request = (...args) => fetch(
     leave: (password: string) => call(Nothing, 'DELETE /me', { password }),
     sessions: () => call(v.array(Session), 'GET /me/sessions'),
     endSession: (id: string) => call(Nothing, `DELETE /me/sessions/${id}`),
+    connectionCode: () => call(ConnectionCode, 'POST /me/connection-code'),
 
     org: () => call(Org, 'GET /org'),
     changeOrg: (org: Org) => call(Org, 'PATCH /org', org),
@@ -103,5 +117,16 @@ export function orgApi({ origin = '', user, fetch: request = (...args) => fetch(
     deleteBoard: (id: string, name: string) => call(Nothing, `DELETE /boards/${id}`, { name }),
     /** Null takes the board away from them. */
     giveBoard: (board: string, user: string, rights: Rights | null) => call(Nothing, `PUT /boards/${board}/people/${user}`, { rights }),
+
+    beginCopy: () => call(NewCopy, 'POST /copies'),
+    copyProgress: (id: string) => call(Copied, `GET /copies/${id}`),
+    sendCopyLog: (id: string, rows: string) => call(Nothing, `POST /copies/${id}/log`, rows),
+    /** Which of these files have not been sent yet. */
+    neededByCopy: async (id: string, files: readonly string[]) => (await call(Missing, `POST /copies/${id}/files`, { files })).missing,
+    sendCopyFile: (id: string, sha: string, content: Blob) => call(Nothing, `PUT /copies/${id}/files/${sha}`, content),
+    /** All the rest: from then on nothing else can be added. */
+    sendCopy: (id: string, board: string) => call(Nothing, `PUT /copies/${id}`, board),
+    endCopy: (id: string, access: CopyInProgress['access']) => call(SharedBoardInfo, `POST /copies/${id}/end`, { access }),
+    cancelCopy: (id: string) => call(Nothing, `DELETE /copies/${id}`),
   };
 }

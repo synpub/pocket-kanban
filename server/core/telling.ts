@@ -2,6 +2,7 @@ import type { BoardNews, BoardPerson, Boards } from './board/ports';
 import { cut } from '../../src/board/text';
 import { LIMITS } from '../../src/model/limits';
 import type { Color } from '../../src/model/types';
+import { dropOldCopies } from './copies';
 import type { Db, Services } from './ports';
 import { adminsOf } from './users';
 
@@ -48,6 +49,8 @@ export async function tellBoard({ db, boards }: Services, id: string): Promise<v
 
 /** Tells the boards all that they do not know yet. Those that do not answer are told later. */
 export async function tellBoards({ db, boards, wakeAt, now }: Services): Promise<void> {
+  const nextCopy = dropOldCopies(db, now());
+  if (nextCopy !== null) wakeAt(nextCopy);
   const changed = db.all<BoardRow>(`${BOARD} WHERE told < version`);
   const deleted = db.all<{ id: string }>('SELECT id FROM deleted_boards');
   if (!changed.length && !deleted.length) return;

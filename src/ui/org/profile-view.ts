@@ -90,8 +90,9 @@ export class ProfileView implements BoardDialogContent {
     return part(t.org.profile.password, hint(t.org.profile.passwordHint), box);
   }
 
-  #sessionView({ id, browser, current }: Session): ItemView<Session> {
+  #sessionView({ id, browser: name, current, extension }: Session): ItemView<Session> {
     const { api, attempt, show } = this.#context;
+    const browser = extension ? t.org.profile.extensionIn(name) : name;
     const when = el('span', { class: 'when' });
     const end = textButton(t.org.profile.end, () => void attempt(async () => {
       await api.endSession(id);

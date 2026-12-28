@@ -4,11 +4,13 @@ import { capture } from '../capture/add';
 import { openLastBoard } from '../capture/open-board';
 import { NO_PAGE, pageOf, webAddress, type Page } from '../capture/page';
 import { lastPlace, type CardPlace } from '../capture/place';
+import { listTargets, stateOf, type Target } from '../capture/targets';
+import { visitInBackground } from '../background/messages';
 import { messageFor } from '../errors';
 import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import { columnsOf } from '../model/select';
-import { listBoards, loadBoard } from '../storage/boards';
+import type { BoardState } from '../model/types';
 import { settings, watchSettings } from '../settings/settings';
 import { applyAppearance } from './appearance';
 import { el } from './dom';
@@ -25,6 +27,9 @@ async function pageInFront(): Promise<Page> {
   }
 }
 
+/** To see the columns of a board that has never been here. */
+const PATIENCE = 10_000;
+
 const field = (label: string, input: HTMLElement): HTMLElement => el('label', {}, el('span', { text: label }), input);
 
 /** What opens from the icon of the extension: adds a card about the page in front. */
@@ -37,6 +42,7 @@ export class Popup {
   readonly #column = el('select');
   readonly #add = el('button', { class: 'button primary', text: t.popup.add, attrs: { type: 'submit' } });
   readonly #message = el('p', { class: 'popup-message', attrs: { role: 'alert' } });
+  #targets: readonly Target[] = [];
   #saving = false;
 
   constructor(root: Element, close: () => void) {
@@ -49,14 +55,25 @@ export class Popup {
 
   async start(): Promise<void> {
     await this.#try(async () => {
-      const [boards, place, page] = await Promise.all([listBoards(), lastPlace(), pageInFront()]);
+      const [targets, place, page] = await Promise.all([listTargets(), lastPlace(), pageInFront()]);
+      this.#targets = targets;
       this.#title.value = page.title;
       this.#link.value = page.link;
-      this.#board.replaceChildren(...boards.map(({ id, name }) => el('option', { text: name, attrs: { value: id } })));
-      if (boards.some(({ id }) => id === place?.board)) this.#board.value = place!.board;
-      if (boards.length) await this.#showColumns(place);
-      this.#draw(boards.length > 0);
+      this.#board.replaceChildren(...this.#boardOptions());
+      const last = targets.findIndex(({ place: at, board }) => board === place?.board && (at?.server ?? '') === (place.server ?? ''));
+      if (last >= 0) this.#board.value = String(last);
+      this.#draw(targets.length > 0);
+      if (targets.length) await this.#showColumns(place);
     });
+  }
+
+  /** Under the name of their Org, if there are others than the local ones. */
+  #boardOptions(): readonly HTMLElement[] {
+    const options = this.#targets.map(({ name, org }, at) => ({ org, option: el('option', { text: name, attrs: { value: String(at) } }) }));
+    if (options.every(({ org }) => org === null)) return options.map(({ option }) => option);
+    return this.#targets.map(({ place, org }) => ({ key: place?.server ?? '', label: org ?? t.org.servers.local }))
+      .filter(({ key }, at, all) => all.findIndex((other) => other.key === key) === at)
+      .map(({ key, label }) => el('optgroup', { attrs: { label } }, ...options.filter((_, at) => (this.#targets[at]!.place?.server ?? '') === key).map(({ option }) => option)));
   }
 
   #draw(hasBoards: boolean): void {
@@ -74,11 +91,27 @@ export class Popup {
   }
 
   async #showColumns(place: CardPlace | null = null): Promise<void> {
-    const columns = columnsOf((await loadBoard(this.#board.value)).state);
+    const chosen = this.#board.value;
+    const target = this.#targets[Number(chosen)]!;
+    this.#add.disabled = true;
+    this.#column.replaceChildren();
+    const state = await this.#stateOf(target);
+    // Another one has been chosen meanwhile.
+    if (this.#board.value !== chosen) return;
+    const columns = state ? columnsOf(state) : [];
     this.#column.replaceChildren(...columns.map(({ id, name }) => el('option', { text: name, attrs: { value: id } })));
     if (columns.some(({ id }) => id === place?.col)) this.#column.value = place!.col;
     this.#add.disabled = !columns.length;
-    this.#message.textContent = columns.length ? '' : t.popup.noColumns;
+    this.#message.textContent = columns.length ? '' : state ? t.popup.noColumns : t.org.popup.notHere;
+  }
+
+  /** One that has never been opened is asked to its server. */
+  async #stateOf(target: Target): Promise<BoardState | null> {
+    const state = await stateOf(target);
+    if (state || !target.place) return state;
+    this.#message.textContent = t.org.popup.reading;
+    await visitInBackground(target.place.server, target.board, PATIENCE);
+    return stateOf(target);
   }
 
   async #save(): Promise<void> {
@@ -92,10 +125,22 @@ export class Popup {
     if (this.#saving || this.#add.disabled) return;
     this.#saving = true;
     await this.#try(async () => {
-      await capture({ board: this.#board.value, col: this.#column.value }, { title, link: link ?? '' });
-      this.#close();
+      this.#add.disabled = true;
+      const target = this.#targets[Number(this.#board.value)]!;
+      const captured = await capture(target, this.#column.value, { title, link: link ?? '' });
+      if (captured === 'added') this.#close();
+      else this.#tell(captured === 'waiting' ? t.org.popup.waiting : t.org.popup.refused);
     });
+    this.#add.disabled = false;
     this.#saving = false;
+  }
+
+  /** Nothing else to do: the card must not be added twice. */
+  #tell(text: string): void {
+    const close = textButton(t.buttons.close, this.#close, 'primary');
+    this.#message.textContent = text;
+    this.#root.querySelector('form')!.replaceWith(el('div', { class: 'popup-empty' }, this.#message, close));
+    close.focus();
   }
 
   async #try(work: () => Promise<void>): Promise<void> {

@@ -74,6 +74,17 @@ export const ORG_SCHEMA: Migrations = [[
   `CREATE TABLE attempts (
     key TEXT PRIMARY KEY, failures INTEGER NOT NULL, next_at INTEGER NOT NULL, first_at INTEGER NOT NULL
   ) STRICT, WITHOUT ROWID`,
+], [
+  // Null for a page of the server. For an extension, the only origin from which the session is good.
+  'ALTER TABLE sessions ADD COLUMN origin TEXT',
+  `CREATE TABLE connection_codes (
+    user TEXT PRIMARY KEY REFERENCES users (id), secret TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL
+  ) STRICT, WITHOUT ROWID`,
+], [
+  // Local boards that somebody is copying here. They become boards only at the end.
+  `CREATE TABLE copies (
+    id TEXT PRIMARY KEY, created_by TEXT NOT NULL REFERENCES users (id), used_at INTEGER NOT NULL, bytes INTEGER NOT NULL DEFAULT 0
+  ) STRICT, WITHOUT ROWID`,
 ]];
 
 export function migrate(db: Db, migrations: Migrations): void {

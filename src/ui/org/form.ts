@@ -1,10 +1,10 @@
 import { messageFor } from '../../errors';
 import { t } from '../../i18n';
-import { OrgError } from '../../org/error';
+import { ConnectError, OrgError } from '../../org/error';
 import { ORG_LIMITS } from '../../org/limits';
 import { el } from '../dom';
 
-export type FieldName = 'firstName' | 'lastName' | 'nickname' | 'password' | 'current' | 'name' | 'description' | 'role';
+export type FieldName = 'firstName' | 'lastName' | 'nickname' | 'password' | 'current' | 'name' | 'description' | 'role' | 'code';
 type Input = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
 export interface FormField {
@@ -98,7 +98,7 @@ export function form({ fields, submit, danger = false, run }: FormOptions): HTML
   const button = el('button', { class: danger ? 'button danger' : 'button primary', text: submit, attrs: { type: 'submit' } });
   const problem = el('p', { class: 'problem', attrs: { role: 'alert' } });
   const complain = (error: unknown): void => {
-    const names = error instanceof OrgError ? guilty(error) : [];
+    const names = error instanceof OrgError ? guilty(error) : error instanceof ConnectError ? ['code'] : [];
     const field = names.map((name) => inputs.find((one) => one.name === name && !one.element.hidden)).find(Boolean);
     if (!field) {
       problem.textContent = messageFor(error);

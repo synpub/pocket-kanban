@@ -51,6 +51,8 @@ export interface BoardHost {
   readonly lastTools: readonly HTMLElement[];
   /** The first is the one to open, if no other is asked for. */
   list(): Promise<readonly { readonly id: string }[]>;
+  /** The boards that this page does not open, but others of this browser do: what is being typed on them is not lost. */
+  elsewhere?(): Promise<ReadonlySet<string>>;
   /** What to show without any board. */
   welcome(): readonly Node[];
   readonly settings: SettingsOptions;

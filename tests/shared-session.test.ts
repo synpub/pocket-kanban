@@ -11,7 +11,7 @@ import { countUnsent, dismissLost, forgetPerson, loadShared, readLost, whoIsHere
 import type { Lost } from '../src/sync/copies';
 import { SharedSession, type SharedEvents } from '../src/sync/shared-session';
 import type { Status } from '../src/sync/status';
-import { Network, QUICK, until } from './sync-world';
+import { knowServers, Network, QUICK, until } from './sync-world';
 
 const DAY = 24 * 3_600_000;
 let org: TestOrg;
@@ -54,6 +54,7 @@ beforeEach(async () => {
   [col, card] = [newId(), newId()];
   const database = await db();
   await Promise.all((['shared', 'outbox', 'lost', 'blobs', 'states'] as const).map((store) => database.clear(store)));
+  await knowServers('admin', 'writer', 'reader', 'one', 'two');
   admin = tab('admin');
   await synced(admin);
   await say(admin, { t: 'col.add', id: col, name: 'To do', pos: 'a0' }, { t: 'card.add', id: card, col, pos: 'a0', title: 'First' });
@@ -369,6 +370,26 @@ describe('more tabs on the same board', () => {
     await synced(admin);
     for (const { network } of [one, two]) network.online = true;
     await until(() => one.seen.lost.length === 1 && two.seen.lost.length === 1);
+  });
+
+  it('hear that all has been sent only when what was refused is written down', async () => {
+    const leader = tab('writer');
+    await synced(leader);
+    const other = tab('writer');
+    await synced(leader, other);
+    leader.network.goOffline();
+    await until(() => other.session.status.kind === 'offline');
+    await say(other, { t: 'comment.add', card, id: newId(), text: 'Too late' });
+    await say(admin, { t: 'card.archive', id: card }, { t: 'card.purge', id: card });
+    await synced(admin);
+    let found: ReturnType<typeof readLost> | null = null;
+    other.seen.statuses.push = (status) => {
+      if (status.kind === 'synced') found ??= readLost({ server: '', user: org.writerId, board: org.alpha });
+      return 0;
+    };
+    leader.network.online = true;
+    await until(() => found !== null);
+    expect(await found).toHaveLength(1);
   });
 });
 

@@ -4,13 +4,13 @@ import { parseInput } from '../core/input';
 import type { Services } from '../core/ports';
 import { Refused } from '../core/refused';
 import { migrate, ORG_SCHEMA } from '../core/schema';
-import { useSession } from '../core/sessions';
 import { tellBoards } from '../core/telling';
 import { findUser, type User } from '../core/users';
 import { answer, failure, overLimit, refusal } from './answer';
 import { readJson } from './body';
 import { browserName } from './browser';
-import { deviceIn, isForSession, sessionCookie, sessionIn } from './cookie';
+import { callerOf, openSession, type Caller } from './caller';
+import { deviceIn, isForSession, sessionCookie } from './cookie';
 import { checkKey } from './key';
 import { match, type Match } from './match';
 import { WithCookies, type SignedCall, type Who } from './route';
@@ -24,8 +24,8 @@ export interface AppOptions extends Services {
 
 interface Signed { readonly user: User; readonly session: string; readonly renewed: boolean }
 
-function signedIn({ db, now }: Services, cookie: string | null): Signed {
-  const session = cookie && useSession(db, cookie, now());
+function signedIn({ db, now }: Services, caller: Caller): Signed {
+  const session = openSession(db, caller, now());
   const user = session && findUser(db, session.user);
   if (!session || !user) throw new Refused('signed-out');
   return { user, session: session.id, renewed: session.renewed };
@@ -37,9 +37,10 @@ function checkPerson(request: Request, user: string): void {
   if (expected !== null && expected !== user) throw new Refused('signed-out');
 }
 
-function identify(services: Services, who: Who, request: Request, cookie: string | null): Signed | null {
-  if (who === 'anyone') {
-    const session = cookie && request.headers.has(PERSON_HEADER) && useSession(services.db, cookie, services.now());
+function identify(services: Services, who: Who, request: Request, caller: Caller): Signed | null {
+  if (who === 'visitor' && caller.isExtension) throw new Refused('wrong-origin');
+  if (who === 'anyone' || who === 'visitor') {
+    const session = request.headers.has(PERSON_HEADER) && openSession(services.db, caller, services.now());
     if (session) checkPerson(request, session.user);
     return null;
   }
@@ -47,7 +48,7 @@ function identify(services: Services, who: Who, request: Request, cookie: string
     checkKey(request, services.operatorKey);
     return null;
   }
-  const signed = signedIn(services, cookie);
+  const signed = signedIn(services, caller);
   checkPerson(request, signed.user.id);
   if (who === 'admin' && signed.user.role !== 'admin') throw new Refused('not-allowed');
   return signed;
@@ -58,13 +59,13 @@ function lengthOf({ headers }: Request): number | null {
   return length && /^\d{1,15}$/.test(length) ? Number(length) : null;
 }
 
-async function run(options: AppOptions, { route, params }: Match, request: Request, cookie: string | null): Promise<Response> {
+async function run(options: AppOptions, { route, params }: Match, request: Request, caller: Caller): Promise<Response> {
   // The body may take a long time to arrive: the rights that count are those of when it is all here.
   const input = route.body && await readJson(request);
-  const signed = identify(options, route.who, request, cookie);
+  const signed = identify(options, route.who, request, caller);
   const url = new URL(request.url);
   const call = {
-    services: options, params, cookie, user: signed?.user, session: signed?.session, origin: url.origin, query: Object.fromEntries(url.searchParams),
+    services: options, params, open: () => openSession(options.db, caller, options.now()), extension: caller.origin, user: signed?.user, session: signed?.session, origin: url.origin, query: Object.fromEntries(url.searchParams),
     length: lengthOf(request),
     client: { address: options.addressOf(request), device: deviceIn(request) }, browser: browserName(request.headers.get('user-agent') ?? ''),
     body: route.body ? parseInput(route.body, input) : undefined,
@@ -74,10 +75,10 @@ async function run(options: AppOptions, { route, params }: Match, request: Reque
 }
 
 async function respond(options: AppOptions, found: Match, request: Request): Promise<Response> {
-  const cookie = sessionIn(request);
+  const caller = callerOf(request);
   // Who has no right to make the request is told so before anything about its content.
-  const renewed = identify(options, found.route.who, request, cookie)?.renewed ? [sessionCookie(cookie!)] : [];
-  const response = await run(options, found, request, cookie).catch((error: unknown) => {
+  const renewed = identify(options, found.route.who, request, caller)?.renewed && !caller.isExtension ? [sessionCookie(caller.secret!)] : [];
+  const response = await run(options, found, request, caller).catch((error: unknown) => {
     if (error instanceof Refused) return refusal(error);
     throw error;
   });

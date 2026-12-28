@@ -8,7 +8,7 @@ import { importBoard } from '../transfer/import';
 import { askColor, askName, confirmDelete, confirmExport } from './dialogs';
 import { el } from './dom';
 import { icon } from './icons';
-import { openMenu } from './menu';
+import { openMenu, type MenuItem } from './menu';
 import { saveAs } from './save-as';
 
 interface BoardsContext {
@@ -18,6 +18,12 @@ interface BoardsContext {
   readonly open: (id: string) => Promise<void>;
   /** The open board has been changed, or deleted, without going through it. */
   readonly refresh: () => Promise<void>;
+  /** Together with the boards that are elsewhere. */
+  readonly arrange: (own: readonly MenuItem[]) => Promise<readonly MenuItem[]>;
+  /** After those for a new board. */
+  readonly others: readonly MenuItem[];
+  /** Where a local board can be copied to. */
+  readonly copies: (board: string) => Promise<readonly MenuItem[]>;
 }
 
 /** The name of the board, which opens the menu with all of them, and what can be done to a whole board. */
@@ -60,16 +66,19 @@ export class BoardsMenu {
   readonly chooseFile = (): void => this.#chooser.click();
 
   async #openMenu(): Promise<void> {
-    const boards = await listBoards();
-    const state = this.#state;
-    if (!state) return;
-    const { attempt, open } = this.#context;
-    const { id, name, color } = state;
+    const { attempt, open, arrange, others, copies } = this.#context;
+    const boards = await arrange((await listBoards()).map((board) => ({
+      label: board.name, checked: board.id === this.#state?.id, radio: true, run: () => { if (board.id !== this.#state?.id) void attempt(() => open(board.id)); },
+    })));
+    if (!this.#state) return;
+    const { id, name, color } = this.#state;
+    const places = await copies(id);
     openMenu(this.#button, t.boards.menu, [
-      ...boards.map((board) => ({ label: board.name, checked: board.id === id, radio: true, run: () => { if (board.id !== id) void attempt(() => open(board.id)); } })),
+      ...boards,
       'separator',
       { label: t.boards.items.new, run: () => void this.create() },
       { label: t.boards.items.import, run: this.chooseFile },
+      ...others,
       'separator',
       { label: t.boards.items.rename, run: () => void attempt(() => this.#rename(id, name)) },
       { label: t.boards.items.color, run: () => void attempt(() => this.#recolor(id, name, color)) },
@@ -78,6 +87,7 @@ export class BoardsMenu {
         this.#context.show(t.boards.duplicated(name));
       }) },
       { label: t.boards.items.export, run: () => this.exportBoard(id, name) },
+      ...places,
       { label: t.boards.items.delete, danger: true, run: () => void attempt(() => this.#delete(id, name)) },
     ]);
   }

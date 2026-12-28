@@ -1,3 +1,4 @@
+import { db } from '../src/storage/db';
 import type { Place } from '../src/sync/copies';
 import type { SessionDelays } from '../src/sync/shared-session';
 import { FileRefused, Unreachable, type Remote, type WireEvents } from '../src/sync/remote';
@@ -84,4 +85,10 @@ export async function until(check: () => unknown, what: string | (() => string) 
     if (Date.now() - start > 5_000) throw new Error(`Waited too long for ${typeof what === 'string' ? what : what()}`);
     await new Promise((resolve) => { setTimeout(resolve, 1); });
   }
+}
+
+/** The names that the tests give to other browsers of the same person: for the storage they are servers, and it wants to know them. */
+export async function knowServers(...ids: readonly string[]): Promise<void> {
+  const database = await db();
+  await Promise.all(ids.map((id) => database.put('servers', { id } as never)));
 }

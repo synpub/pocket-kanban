@@ -8,10 +8,10 @@ export interface Target {
 }
 interface Fixtures { context: BrowserContext; address: string; page: Page }
 
-const DIST = fileURLToPath(new URL('../dist/chrome-mv3', import.meta.url));
+export const DIST = fileURLToPath(new URL('../dist/chrome-mv3', import.meta.url));
 
-/** The ID Chrome gave to the extension: there is no service worker to read it from. */
-async function extensionId(context: BrowserContext): Promise<string> {
+/** The ID Chrome gave to the extension. */
+export async function extensionId(context: BrowserContext): Promise<string> {
   const page = await context.newPage();
   await page.goto('chrome://extensions');
   const id = await page.evaluate(async () => {

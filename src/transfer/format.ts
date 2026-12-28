@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { KanbanError } from '../errors';
 import { shaOf, type LoggedOp } from '../history/entry';
+import { FINAL } from '../history/final';
 import { FIELDS, isUser, parseOp, type Op } from '../model/schema';
 import { author, moment, parseState } from '../model/state-schema';
 import type { BoardState } from '../model/types';
@@ -48,9 +49,6 @@ export function writeBoardFile({ createdAt, saved, log }: BoardFile, exportedAt:
   const entries = log.map(({ board: _, sha: __, ...entry }): SharedEntry => ({ ...entry, cards: entry.cards.map(([, card]) => card) }));
   return JSON.stringify({ app: 'pocket-kanban', format: FORMAT, exportedAt, createdAt, seq, undo, redo, state, log: entries });
 }
-
-/** These cannot be undone, and undoing never does them. */
-const FINAL: ReadonlySet<Op['t']> = new Set(['card.purge', 'col.purge', 'person.merge', 'person.erase']);
 
 function validOp(input: unknown): Op {
   const op = parseOp(input);

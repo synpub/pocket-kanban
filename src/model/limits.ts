@@ -30,3 +30,6 @@ export const LIMITS = {
 } as const;
 
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'gray'] as const;
+
+/** How long the content of a file is kept after it was removed, so that it can come back (C-38). */
+export const KEPT_FOR = 30 * 24 * 60 * 60_000;

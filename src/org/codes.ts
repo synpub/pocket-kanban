@@ -20,6 +20,7 @@ export const REFUSALS = {
   'name-does-not-match': 409,
   limit: 409,
   'files-full': 409,
+  full: 409,
   'too-large': 413,
   'wrong-content': 422,
   'not-json': 415,

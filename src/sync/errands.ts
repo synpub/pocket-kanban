@@ -1,8 +1,8 @@
 import { boardsHere } from '../storage/shared';
 import type { Lost } from './copies';
 import type { Remote } from './remote';
-import { SharedSession, type SessionDelays } from './shared-session';
-import type { Status } from './status';
+import type { SessionDelays } from './shared-session';
+import { visit, type Outcome } from './visit';
 
 export interface ErrandsOptions {
   /** As in `Place`. */
@@ -19,12 +19,6 @@ export interface ErrandsEvents {
   readonly onLost: (lost: readonly Lost[]) => void;
   readonly onOver: (why: 'signed-out' | 'ended', board: string, lost: readonly Lost[]) => void;
 }
-
-/** `later`: the server cannot be reached, and it would be the same for the others. */
-type Outcome = 'done' | 'later';
-const LATER: readonly Status['kind'][] = ['offline', 'server', 'daily-limit', 'outdated'];
-/** Another tab may have the board, and be waiting too. */
-const PATIENCE = 30_000;
 
 /**
  * Looks after the boards that are not open, one at a time: takes to the server what was done on them (F2-253), and finds
@@ -89,31 +83,12 @@ export class Errands {
 
   async #visit(board: string): Promise<Outcome> {
     const { server, user, remote, delays } = this.#options;
-    const { promise, resolve } = Promise.withResolvers<Outcome>();
-    const session = new SharedSession({ server, user, board }, remote(board), {
-      onChange: () => {}, onStepRefused: () => {}, onRestored: () => {},
-      onError: this.#events.onError, onLost: this.#events.onLost,
-      onStatus: ({ kind }) => {
-        if (LATER.includes(kind)) resolve('later');
-        // With no space left, the others may still have what makes some.
-        else if (kind === 'synced' || kind === 'read-only' || kind === 'full') resolve('done');
-      },
-      onOver: (why, lost) => {
-        resolve(why === 'ended' ? 'done' : 'later');
-        this.#events.onOver(why, board, lost);
-      },
-    }, delays);
-    const timer = setTimeout(() => resolve('done'), PATIENCE);
-    let left: Promise<void> | null = null;
-    const leave = (): Promise<void> => {
-      resolve('done');
-      return (left ??= session.close());
-    };
+    const { onError, onLost, onOver } = this.#events;
+    const { outcome, leave } = visit({ server, user, board }, remote(board), delays, { onError, onLost, onOver: (why, lost) => onOver(why, board, lost) });
     this.#visiting = { board, leave };
-    const outcome = await promise;
-    clearTimeout(timer);
+    const found = await outcome;
     await leave();
     this.#visiting = null;
-    return outcome;
+    return found;
   }
 }

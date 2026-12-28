@@ -1,6 +1,7 @@
 import type { Color } from '../../../src/model/types';
 import type { HistoryPage } from '../../../src/sync/protocol';
 import type { Rights } from '../../../src/sync/ledger';
+import type { CopyProgress } from '../incoming/incoming';
 import type { Db } from '../ports';
 
 /** Somebody who has a board open. */
@@ -69,6 +70,13 @@ export interface Boards {
   ticket(board: string, viewer: Viewer): Promise<string>;
   change(board: string, user: string, change: Partial<Omit<BoardCopy, 'seq'>>): Promise<BoardCopy>;
   history(board: string, query: HistoryQuery): Promise<HistoryPage>;
+
+  /** Of a local board that `owner` is copying there (F2-245). */
+  progress(board: string, owner: string): Promise<CopyProgress>;
+  /** Which of these contents still have to be sent. */
+  needs(board: string, owner: string, shas: readonly string[]): Promise<readonly string[]>;
+  /** It is all there. */
+  copied(board: string, owner: string): Promise<BoardCopy>;
 }
 
 /** The files, as the boards see them. These too may fail. */

@@ -1,5 +1,5 @@
 import { KanbanError } from '../errors';
-import { LIMITS } from '../model/limits';
+import { KEPT_FOR, LIMITS } from '../model/limits';
 import { filesOf } from '../model/select';
 import { contentsOf } from '../sync/copies';
 import { ALL_STORES, db, write, type FullTx } from './db';
@@ -29,8 +29,7 @@ export async function readBlob(sha: string): Promise<Blob | null> {
   return (await (await db()).get('blobs', sha)) ?? null;
 }
 
-/** How long the content of a file is kept after it was removed, so that it can come back. */
-export const KEPT_FOR = 30 * 24 * 60 * 60_000;
+export { KEPT_FOR };
 
 /** The log knows when a content was last added or removed, by any board. */
 async function isRecent(tx: FullTx, sha: string, now: number): Promise<boolean> {

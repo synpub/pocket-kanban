@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { createTestHarness } from 'wrangler';
 
@@ -85,11 +86,18 @@ export async function fillPerson(page: Page, firstName: string, lastName: string
   await field(page, 'Password').fill(PASSWORD);
 }
 
+/** Whoever has just joined sees first the page about the extension. */
+export async function toBoards(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'The browser extension' })).toBeVisible();
+  await page.getByRole('button', { name: 'Go to the boards' }).click();
+}
+
 export async function setUp(page: Page, link: string): Promise<void> {
   await page.goto(link);
   await fillPerson(page, 'Anna', 'Rossi');
   await field(page, 'Name of the organization').fill('Acme');
   await page.getByRole('button', { name: 'Start' }).click();
+  await toBoards(page);
   await expect(page.getByRole('heading', { name: 'Your first shared board' })).toBeVisible();
 }
 
@@ -122,6 +130,7 @@ export async function join(page: Page, link: string, firstName: string, lastName
   await page.goto(link);
   await fillPerson(page, firstName, lastName);
   await page.getByRole('button', { name: 'Join' }).click();
+  await toBoards(page);
 }
 
 /** Another person who has joined, with their browser. */
@@ -151,4 +160,19 @@ export async function manage(page: Page, person: string, item: string): Promise<
   await page.getByRole('tab', { name: 'People' }).click();
   await page.getByRole('button', { name: `Manage ${person}` }).click();
   await page.getByRole('menuitem', { name: item }).click();
+}
+
+export async function expectAccessible(page: Page): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    expect((await new AxeBuilder({ page }).analyze()).violations.map(({ id, nodes }) => [id, nodes.map((node) => node.target)])).toEqual([]);
+  }
+}
+/** Nothing is cut, even in a narrow window. */
+export async function expectToFit(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 360, height: 700 });
+  expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.entry-box, .entry-box *, .settings, .settings *')]
+    .filter((one) => one.clientWidth && !one.matches('input, svg, svg *, progress, .visually-hidden') && one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== 'inline')
+    .map((one) => `${one.className} ${one.textContent}`))).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 800 });
 }

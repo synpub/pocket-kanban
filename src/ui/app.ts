@@ -499,7 +499,8 @@ export class App implements BoardCommands {
       this.#savePending();
     }
     void this.#try(async () => {
-      const boards = new Set((await this.#host.list()).map((board) => board.id));
+      const [mine, others] = await Promise.all([this.#host.list(), this.#host.elsewhere?.()]);
+      const boards = new Set([...mine.map((board) => board.id), ...(others ?? [])]);
       const state = this.#board.state;
       const words = drafted().filter(({ board, card }) => !boards.has(board) || (board === state?.id && !state.cards[card]))
         .flatMap((drafts) => takeLost(drafts, undefined));

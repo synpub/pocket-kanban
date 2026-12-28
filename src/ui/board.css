@@ -254,6 +254,7 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
 .menu button:focus-visible { outline-offset: -3px; }
 .menu button:disabled { opacity: 0.45; cursor: default; }
 .menu .danger { color: var(--danger); }
+.menu-group p { padding: 8px 10px 4px; color: var(--muted); font-size: 0.82rem; font-weight: 650; overflow-wrap: anywhere; }
 .menu hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--line); }
 .modal { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: var(--lifted); }
 .modal::backdrop { background: rgb(8 14 28 / 0.5); }

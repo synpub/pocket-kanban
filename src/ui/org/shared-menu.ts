@@ -15,8 +15,11 @@ export interface SharedMenuContext {
   readonly look: () => Promise<{ readonly boards: readonly SharedBoardInfo[]; readonly admin: boolean }>;
   readonly nameOf: (id: string) => string | undefined;
   readonly open: (id: string) => Promise<void>;
+  /** Together with the boards that are elsewhere. */
+  readonly arrange: (own: readonly MenuItem[]) => Promise<readonly MenuItem[]>;
   readonly create: (name: string) => Promise<void>;
   readonly change: (op: Extract<Op, { t: 'board.set' }>) => Promise<boolean>;
+  readonly export: (name: string) => Promise<void>;
   readonly remove: (id: string, name: string) => Promise<void>;
   /** Of the open board. */
   readonly showPeople: (id: string) => void;
@@ -65,21 +68,21 @@ export class SharedMenu {
 
   async #open(): Promise<void> {
     const { boards, admin } = await this.#context.look();
-    const { attempt, open } = this.#context;
+    const { attempt, open, arrange } = this.#context;
     const all = boards.map(({ id, name, rights }): MenuItem => ({
       label: rights === 'read' ? t.org.menu.readOnlyBoard(this.#nameNow(id, name)) : this.#nameNow(id, name), checked: id === this.#current, radio: true,
       run: () => { if (id !== this.#current) void attempt(() => open(id)); },
     }));
     const state = this.#state;
     openMenu(this.#button, t.boards.menu, [
-      ...all,
+      ...await arrange(all),
       ...(admin ? ['separator', { label: t.boards.items.new, run: () => void this.create() }] as const : []),
       ...(state ? this.#itemsOf(state, admin) : []),
     ]);
   }
 
   #itemsOf({ id, name, color, description }: BoardState, admin: boolean): readonly MenuItem[] {
-    const { attempt, change, remove, showPeople, showAbout } = this.#context;
+    const { attempt, change, export: exportBoard, remove, showPeople, showAbout } = this.#context;
     if (!admin) return description ? ['separator', { label: t.org.menu.about, run: () => showAbout(name, description) }] : [];
     return [
       'separator',
@@ -96,6 +99,7 @@ export class SharedMenu {
         if (next !== null && next !== description) await change({ t: 'board.set', description: next });
       }) },
       { label: t.org.menu.people, run: () => showPeople(id) },
+      { label: t.boards.items.export, run: () => void attempt(() => exportBoard(name)) },
       { label: t.boards.items.delete, danger: true, run: () => void attempt(() => remove(id, name)) },
     ];
   }

@@ -48,6 +48,8 @@ export const BODIES = {
   org: v.partial(org),
   board: v.strictObject({ name: boardName, description: may(description, ''), color: may(v.nullable(FIELDS.color), null) }),
   boardChange: v.strictObject({ name: may(boardName), description: may(description), color: may(v.nullable(FIELDS.color)) }),
+  contents: v.strictObject({ files: v.pipe(v.array(FIELDS.sha), v.maxLength(SERVER_LIMITS.copiedFiles)) }),
+  access: v.strictObject({ access: v.pipe(v.array(v.strictObject({ user, rights })), v.maxLength(SERVER_LIMITS.users)) }),
   typedName: v.strictObject({ name: v.pipe(v.string(), v.trim()) }),
   rights: v.strictObject({ rights: v.nullable(rights) }),
   role: v.strictObject({ role: v.picklist(['admin', 'user']) }),

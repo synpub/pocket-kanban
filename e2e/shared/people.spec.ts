@@ -1,5 +1,5 @@
 import { addCards, answer, createBoard, expectCards } from '../fixtures';
-import { expect, field, fillPerson, invite, join, luca, manage, openPerson, PASSWORD, setUp, signIn, status, test } from './fixtures';
+import { expect, field, fillPerson, invite, join, luca, manage, openPerson, PASSWORD, setUp, signIn, status, test, toBoards } from './fixtures';
 
 const NEW = 'quiet-Harbor-77';
 
@@ -44,7 +44,28 @@ test('says what is wrong next to where it is, and keeps what was written', async
   await expect(field(page, 'Nickname')).not.toHaveAccessibleDescription(/already/);
   await field(page, 'Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Join' }).click();
+  await toBoards(page);
   await expect(page.getByRole('heading', { name: 'No boards yet' })).toBeVisible();
+});
+
+test('the extension is recommended after joining, and connected with a code', async ({ anna, server, newBrowser }) => {
+  const { page } = anna;
+  await openPerson(page, 'Browser extension…');
+  const box = page.getByRole('dialog', { name: 'The browser extension' });
+  await expect(box.getByRole('link', { name: 'Get the extension' })).toBeVisible();
+  await box.getByRole('button', { name: 'Create a code' }).click();
+  const code = await box.getByRole('textbox', { name: 'Connection code' }).inputValue();
+  expect(code).toMatch(new RegExp(`^${server.origin}/connect#[\\w-]{43}$`));
+  // Opened by mistake, it says what to do, and is not used up.
+  const other = await newBrowser();
+  await other.page.goto(code);
+  await expect(other.page.getByRole('heading', { name: 'This is a connection code' })).toBeVisible();
+  const origin = `chrome-extension://${'a'.repeat(32)}`;
+  const response = await fetch(`${server.origin}/api/connect`, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify({ secret: code.split('#')[1] }) });
+  expect(response.status).toBe(200);
+  await page.keyboard.press('Escape');
+  await openPerson(page, 'Your profile…');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Extension in' })).toBeVisible();
 });
 
 test('signing out leaves nothing in the browser', async ({ anna, server }) => {

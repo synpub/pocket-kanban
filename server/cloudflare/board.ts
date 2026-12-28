@@ -4,9 +4,11 @@ import { backUpBoard, backUpLog, restoreBoard, restoreLog, restoreProgress, type
 import { SharedBoard } from '../core/board/board';
 import type { Admitted, BoardCopy, BoardNews, Boards, Connection, HistoryQuery, Viewer } from '../core/board/ports';
 import { SERVER_LIMITS } from '../core/limits';
+import type { CopyProgress } from '../core/incoming/incoming';
 import { Refused } from '../core/refused';
 import type { Bytes } from '../core/streams';
 import { refusal } from '../http/answer';
+import type { Copies } from '../http/copies';
 import type { OperatorServices } from '../http/operator';
 import { orgOf, type Env } from './env';
 import { claimOn, filesOn } from './files';
@@ -82,7 +84,14 @@ export class Board extends DurableObject<Env> {
   }
 
   tell(board: string, news: BoardNews): void { this.#board.tell(board, news); }
-  remove(): Promise<void> { return this.#board.remove(); }
+  remove(board: string): Promise<void> { return this.#board.remove(board); }
+
+  progress(owner: string): CopyProgress { return this.#board.incoming.progress(owner); }
+  needs(board: string, owner: string, shas: readonly string[]): Promise<Reply<readonly string[]>> { return reply(() => this.#board.incoming.needs(board, owner, shas)); }
+  addLog(owner: string, content: Bytes): Promise<Reply<CopyProgress>> { return reply(() => this.#board.incoming.addLog(owner, content)); }
+  finish(board: string, owner: string, content: Bytes): Promise<Reply<void>> { return reply(() => this.#board.incoming.finish(board, owner, content)); }
+  copied(owner: string): Promise<Reply<BoardCopy>> { return reply(() => this.#board.copied(owner)); }
+
   ticket(viewer: Viewer): Promise<Reply<string>> { return reply(() => this.#board.ticket(viewer)); }
   change(user: string, change: Partial<Omit<BoardCopy, 'seq'>>): Promise<Reply<BoardCopy>> { return reply(() => this.#board.change(user, change)); }
   /** As text: it is only passed on. */
@@ -93,10 +102,21 @@ export function boardsOn({ BOARD }: Env): Boards {
   const get = (board: string): DurableObjectStub<Board> => BOARD.get(BOARD.idFromName(board));
   return {
     tell: async (board, news) => { await get(board).tell(board, news); },
-    remove: async (board) => { await get(board).remove(); },
+    remove: async (board) => { await get(board).remove(board); },
     ticket: async (board, viewer) => dataOf(await get(board).ticket(viewer)),
     change: async (board, user, change) => dataOf(await get(board).change(user, change)),
     history: async (board, query) => JSON.parse(dataOf(await get(board).history(query))) as HistoryPage,
+    progress: async (board, owner) => await get(board).progress(owner),
+    needs: async (board, owner, shas) => dataOf(await get(board).needs(board, owner, shas) as Reply<readonly string[]>),
+    copied: async (board, owner) => dataOf(await get(board).copied(owner)),
+  };
+}
+
+export function copiesOn({ BOARD }: Env): Copies {
+  const get = (board: string): DurableObjectStub<Board> => BOARD.get(BOARD.idFromName(board));
+  return {
+    addLog: async (board, owner, content) => dataOf(await get(board).addLog(owner, content)),
+    finish: async (board, owner, content) => dataOf(await get(board).finish(board, owner, content) as Reply<void>),
   };
 }
 

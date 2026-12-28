@@ -6,7 +6,8 @@ import { App } from '../app';
 import { applyAppearance } from '../appearance';
 import { countLeft } from '../language-change';
 import { Entry } from './entry';
-import { HERE, sharedHost } from './shared-host';
+import { sharedHost } from './shared-host';
+import { HERE, webHome } from './web-home';
 
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -44,6 +45,6 @@ export async function start(root: Element): Promise<void> {
     watchPerson(me.id, () => location.reload());
     const mine = orgApi({ user: me.id });
     const [boards, { version }] = await Promise.all([mine.boards(), mine.server()]);
-    await new App(root, sharedHost({ api: mine, me, boards, version })).start();
+    await new App(root, sharedHost({ home: webHome(me.id), api: mine, me, boards, version })).start();
   });
 }

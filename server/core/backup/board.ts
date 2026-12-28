@@ -16,7 +16,7 @@ import { BoardReader, readRows, writeRows, type BoardBackup, type BoardHead } fr
 /** The SHA-256 of nothing. */
 const EMPTY = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 /** In bytes: a page of the log, and a whole board without its log. A character may take three. */
-const PAGE = 30_000_000;
+export const PAGE = 30_000_000;
 const BOARD = 60_000_000;
 
 export interface LogPage {
@@ -69,8 +69,8 @@ export interface RestoreProgress {
   readonly done: boolean;
 }
 
-/** Only on a board that was never here, or that was being restored from the same backup. */
-function begin(db: Db, backup: string): void {
+/** Only on a board that was never here, or that was already arriving from the same place. */
+export function begin(db: Db, backup: string): void {
   const restored = readMeta(db, META.restored);
   if (restored === backup) return;
   if (restored !== null || readMeta(db, META.board) !== null) throw new Refused('not-allowed');
@@ -94,7 +94,8 @@ export async function restoreLog(db: Db, backup: string, content: Bytes): Promis
   return restoreProgress(db, backup);
 }
 
-async function readBoard(content: Bytes): Promise<BoardBackup | null> {
+/** Null if something is not as it should be. */
+export async function readBoard(content: Bytes): Promise<BoardBackup | null> {
   const reader = new BoardReader();
   for await (const line of linesOf(content, BOARD)) reader.add(line);
   return reader.end();
@@ -103,11 +104,12 @@ async function readBoard(content: Bytes): Promise<BoardBackup | null> {
 /** From now on the board needs these contents. Gives back the size of those that are here. */
 export type Claim = (shas: readonly string[], board: string) => Promise<ReadonlyMap<string, number>>;
 
-function save(db: Db, { head, state }: BoardBackup, files: ReadonlyMap<string, number>): void {
+/** The board is here from now on. To be used in a transaction. */
+export function saveBoard(db: Db, { head, state }: BoardBackup, files: ReadonlyMap<string, number>): void {
   saveState(db, emptyState(head.board), state);
   for (const [user, { undo, redo }] of Object.entries(head.steps)) db.all('INSERT INTO steps (user, undo, redo) VALUES (?, ?, ?)', user, JSON.stringify(undo), JSON.stringify(redo));
   // Those of files already removed may not be in the backup: then they can no longer come back.
-  for (const { sha, until } of head.files) if (files.has(sha)) db.all('INSERT INTO files (sha, size, until) VALUES (?, ?, ?)', sha, files.get(sha)!, until);
+  for (const { sha, until } of head.files) if (files.has(sha)) db.all('INSERT OR REPLACE INTO files (sha, size, until) VALUES (?, ?, ?)', sha, files.get(sha)!, until);
   writeMeta(db, META.version, '0');
   writeMeta(db, META.people, '[]');
   // The name that the Org has may be a little older, or newer.
@@ -132,6 +134,6 @@ export async function restoreBoard(db: Db, backup: string, id: string, content: 
     // Two at the same moment.
     if (done) return;
     if (board.head.seq !== last) throw new Refused('invalid');
-    save(db, board, files);
+    saveBoard(db, board, files);
   });
 }

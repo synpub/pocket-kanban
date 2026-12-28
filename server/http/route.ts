@@ -1,6 +1,7 @@
 import type * as v from 'valibot';
 import type { IDS } from '../core/input';
 import type { Services } from '../core/ports';
+import type { OpenSession } from '../core/sessions';
 import type { Client } from '../core/throttle';
 import type { User } from '../core/users';
 
@@ -8,8 +9,11 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type ParamName = keyof typeof IDS;
 type ParamsIn<Path extends string> = Path extends `${string}:${infer Name}/${infer Rest}` ? Name | ParamsIn<`/${Rest}`> : Path extends `${string}:${infer Name}` ? Name : never;
 
-/** Who can make a request. The operator is the CLI, with its key. */
-export type Who = 'anyone' | 'operator' | 'user' | 'admin';
+/**
+ * Who can make a request. The operator is the CLI, with its key. A visitor is anyone, but only from the pages of the
+ * server: an extension never asks for a password.
+ */
+export type Who = 'anyone' | 'visitor' | 'operator' | 'user' | 'admin';
 
 export interface Call<Params extends string = string, Body = unknown> {
   readonly services: Services;
@@ -22,8 +26,10 @@ export interface Call<Params extends string = string, Body = unknown> {
   readonly length: number | null;
   readonly params: Readonly<Record<Params, string>>;
   readonly body: Body;
-  /** The secret in the cookie, whether it is still good or not. */
-  readonly cookie: string | null;
+  /** The session of who makes the request, if it is good now: it may have ended since the beginning. */
+  readonly open: () => OpenSession | null;
+  /** Of the extension that makes the request, if it is one. */
+  readonly extension: string | null;
 }
 
 export interface SignedCall<Params extends string = string, Body = unknown> extends Call<Params, Body> {

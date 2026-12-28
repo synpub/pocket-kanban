@@ -3,12 +3,14 @@ import { browser } from 'wxt/browser';
 
 /** Where the last card was put from the popup. */
 export interface CardPlace {
+  /** Only for a shared board. */
+  readonly server?: string | undefined;
   readonly board: string;
   readonly col: string;
 }
 
 const KEY = 'lastPlace';
-const PlaceSchema = v.object({ board: v.string(), col: v.string() });
+const PlaceSchema = v.object({ server: v.optional(v.string()), board: v.string(), col: v.string() });
 
 export async function lastPlace(): Promise<CardPlace | null> {
   try {
@@ -21,9 +23,9 @@ export async function lastPlace(): Promise<CardPlace | null> {
   }
 }
 
-export async function rememberPlace({ board, col }: CardPlace): Promise<void> {
+export async function rememberPlace({ server, board, col }: CardPlace): Promise<void> {
   try {
-    await browser.storage.local.set({ [KEY]: { board, col } });
+    await browser.storage.local.set({ [KEY]: { ...(server ? { server } : {}), board, col } });
   } catch (error) {
     console.warn('[Pocket Kanban]', error);
   }

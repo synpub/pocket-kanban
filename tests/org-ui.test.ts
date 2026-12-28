@@ -224,9 +224,9 @@ describe('one’s own nickname', () => {
 });
 
 describe('the state of the board', () => {
-  it('says something only when there is something to say, and explains it with a click', () => {
+  it('says something only when there is something to say, and explains it with a click', async () => {
     const [show, reload] = [vi.fn(), vi.fn()];
-    const button = new StatusButton(show, reload);
+    const button = new StatusButton(show, () => Promise.resolve({ text: 'Too old.', action: { label: 'Reload', run: reload } }));
     expect(button.element.hidden).toBe(true);
     button.update({ kind: 'synced' });
     expect([button.element.hidden, button.element.textContent, button.element.getAttribute('aria-label')]).toEqual([false, '', 'Up to date']);
@@ -239,6 +239,8 @@ describe('the state of the board', () => {
     expect(show.mock.lastCall![0]).toMatch(/it starts again on .*2027/);
     button.update({ kind: 'outdated', pending: 0 });
     button.element.click();
+    await settle();
+    expect(show.mock.lastCall![0]).toBe('Too old.');
     show.mock.lastCall![1].run();
     expect(reload).toHaveBeenCalledOnce();
     button.update(null);

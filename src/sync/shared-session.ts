@@ -10,7 +10,8 @@ import type { Mark } from '../board/open-board';
 import type { SessionEvents } from '../board/session';
 import type { Lost, Pending, Place, SharedCopy } from './copies';
 import { Courier, COURIER_DELAYS, type CourierDelays } from './courier';
-import { MESSAGE, weightOf, WORK, type FromServer } from './protocol';
+import { mustBePossible } from './possible';
+import type { FromServer } from './protocol';
 import { toHistory, type SharedHistory } from './shared-history';
 import type { Remote, Trouble } from './remote';
 import { add, attempt, emptyReplica, receiveNothing, receiveRows, receiveWhole, replicaOf, withRights, type Followed, type Replica, type Settled } from './replica';
@@ -92,6 +93,8 @@ export class SharedSession {
   /** Null until the board arrives for the first time. */
   get state(): BoardState | null { return this.#replica.generation === null || this.#over ? null : this.#replica.shown.state; }
   get seq(): number { return this.#replica.shown.seq; }
+  /** Without what the server has not received yet. */
+  get confirmed(): Replica['confirmed'] | null { return this.state && this.#replica.confirmed; }
   get rights(): Replica['rights'] { return this.#replica.rights; }
   get status(): Status { return this.#status; }
   get can(): { readonly undo: boolean; readonly redo: boolean } {
@@ -114,13 +117,7 @@ export class SharedSession {
       const ops = make(state);
       if (!ops.length) return true;
       const change = { batch: { id: newId(), kind: 'do', ops }, at: Date.now() } as const;
-      const { entries, refused, why } = attempt(this.#replica, { ...change, n: 0 });
-      const [problem] = refused;
-      if (why === 'read-only') throw new KanbanError('read-only');
-      if (problem || why) throw new KanbanError(problem?.why === 'limit' ? 'limit' : 'invalid-op', { cause: problem?.why ?? why });
-      if (!entries.length) return true;
-      // It could never be sent.
-      if (JSON.stringify(ops).length > MESSAGE - 1_000 || weightOf(change.batch) > WORK) throw new KanbanError('limit');
+      if (!mustBePossible(this.#replica, change).length) return true;
       await this.#queueUp(change, files);
       return true;
     });
@@ -239,7 +236,15 @@ export class SharedSession {
     if (JSON.stringify(status) === JSON.stringify(this.#status)) return;
     this.#status = status;
     this.#events.onStatus(status);
-    if (this.#courier) this.#tabs.tell({ t: 'status', status });
+    if (this.#courier) void this.#spreadStatus();
+  }
+
+  /** Who hears that everything has been sent looks in the database for what was refused: that must already be there. */
+  async #spreadStatus(): Promise<void> {
+    // What the server has just answered is still being looked at.
+    await Promise.resolve();
+    await this.#saving;
+    if (!this.#over) this.#tabs.tell({ t: 'status', status: this.#status });
   }
 
   /** Reads what is in the database: at the beginning, or because another tab says that there is something newer. */
@@ -270,7 +275,7 @@ export class SharedSession {
         this.#courier?.wake();
         return;
       case 'behind':
-        if (this.#courier) void this.#save(true).then(() => this.#tabs.tell({ t: 'status', status: this.#status }));
+        if (this.#courier) void this.#catchUp();
         return;
       case 'saved':
         if (!this.#courier) void this.#reload();
@@ -296,6 +301,22 @@ export class SharedSession {
       default:
         this.#finish(message.why, []);
     }
+  }
+
+  /** Whoever asks may have left something in the database, as the popup and the service worker do. */
+  async #catchUp(): Promise<void> {
+    await this.#save(true);
+    // Whoever takes its place will look by itself, and what is said from here is no longer true.
+    if (this.#silent) return;
+    try {
+      const pending = await loadPending(this.#place);
+      if (this.#over || this.#silent) return;
+      this.#show(add(this.#replica, pending));
+      this.#courier?.wake();
+    } catch (error) {
+      this.#events.onError(error);
+    }
+    this.#tabs.tell({ t: 'status', status: this.#status });
   }
 
   /** What the server says to all the tabs. Null if something is missing in between. */
