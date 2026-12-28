@@ -117,12 +117,14 @@ beforeEach(async () => {
 
 describe('a backup on an empty server', () => {
   it('gives back the same Org: people, passwords, rights, boards, history and files', async () => {
+    await org.writer.ok('PUT', `/api/boards/${org.alpha}/wishes`, { kinds: ['created'] });
     const other = await newServer();
     await restore(other, await save(org.server));
     const [admin, walter] = [await signIn(other, 'anna'), await signIn(other, 'walter')];
     expect(await admin.ok('GET', '/api/org')).toEqual(await org.admin.ok('GET', '/api/org'));
     expect(await admin.ok('GET', '/api/users')).toEqual(await org.admin.ok('GET', '/api/users'));
     expect(await walter.ok('GET', '/api/boards')).toEqual(await org.writer.ok('GET', '/api/boards'));
+    expect(await walter.ok('GET', '/api/me/wishes')).toEqual([{ board: org.alpha, kinds: ['created'] }]);
     for (const board of [org.alpha, org.beta]) {
       expect(await stateOf(other, admin, board)).toEqual(await stateOf(org.server, org.admin, board));
       expect(await historyOf(admin, board)).toEqual(await historyOf(org.admin, board));
@@ -186,7 +188,7 @@ describe('a backup on an empty server', () => {
   it('has neither sessions, nor invitations, nor links', async () => {
     await org.admin.ok('POST', '/api/invitations', { firstName: 'Luca', lastName: 'Bianchi', role: 'admin' });
     const { org: text } = await save(org.server);
-    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['access', 'boards', 'description', 'id', 'name', 'privateKey', 'publicKey', 'users']);
+    expect(Object.keys(JSON.parse(text) as object).sort()).toEqual(['access', 'boards', 'description', 'id', 'name', 'privateKey', 'publicKey', 'users', 'wishes']);
     expect(text).not.toContain('Luca');
   });
 });

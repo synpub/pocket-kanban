@@ -70,6 +70,20 @@ describe('the shared boards of a person', () => {
     expect(admin.seen.states).toHaveLength(count);
   });
 
+  it('know whether everything has arrived, also when the connection comes back', async () => {
+    const first = page('admin');
+    await first.boards.open(org.alpha);
+    expect(await first.boards.complete).toBe(true);
+    await first.boards.close();
+    const net = { online: false };
+    const admin = page('admin', 'admin', net);
+    await admin.boards.open(org.alpha);
+    expect(await admin.boards.complete).toBe(false);
+    admin.networks.get(org.alpha)!.online = true;
+    await synced(admin);
+    expect(await admin.boards.complete).toBe(true);
+  });
+
   it('opened quickly one after the other end up on the last', async () => {
     const admin = page('admin');
     const first = admin.boards.open(org.alpha);

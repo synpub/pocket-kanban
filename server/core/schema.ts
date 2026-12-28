@@ -85,6 +85,42 @@ export const ORG_SCHEMA: Migrations = [[
   `CREATE TABLE copies (
     id TEXT PRIMARY KEY, created_by TEXT NOT NULL REFERENCES users (id), used_at INTEGER NOT NULL, bytes INTEGER NOT NULL DEFAULT 0
   ) STRICT, WITHOUT ROWID`,
+], [
+  // What each person was told (F2-282). `seq` is the number of the change, on its board.
+  `CREATE TABLE notices (
+    user TEXT NOT NULL REFERENCES users (id), at INTEGER NOT NULL, board TEXT NOT NULL REFERENCES boards (id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL, kind TEXT NOT NULL, author TEXT NOT NULL REFERENCES users (id), card TEXT NOT NULL, title TEXT NOT NULL,
+    more INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, at, board, seq, kind, card)
+  ) STRICT, WITHOUT ROWID`,
+  'CREATE INDEX notices_card ON notices (board, card)',
+  // When the old ones were deleted the last time.
+  'ALTER TABLE org ADD COLUMN tidied_at INTEGER NOT NULL DEFAULT 0',
+  // What each person wants to be told about, only where it is not the usual: names between spaces.
+  `CREATE TABLE wishes (
+    user TEXT NOT NULL REFERENCES users (id), board TEXT NOT NULL REFERENCES boards (id) ON DELETE CASCADE, kinds TEXT NOT NULL,
+    PRIMARY KEY (user, board)
+  ) STRICT, WITHOUT ROWID`,
+  // With this the push services know that it is always the same server. It is made when somebody needs it.
+  'CREATE TABLE push_key (one INTEGER PRIMARY KEY CHECK (one = 1), public_key TEXT NOT NULL, private_key TEXT NOT NULL) STRICT',
+  // The browsers that want system notifications, and whether there is something to tell them (F2-285).
+  `CREATE TABLE pushes (
+    session TEXT PRIMARY KEY, user TEXT NOT NULL REFERENCES users (id), endpoint TEXT NOT NULL UNIQUE, due INTEGER NOT NULL DEFAULT 0
+  ) STRICT, WITHOUT ROWID`,
+  // The sessions that have ended, until their lines are closed.
+  'CREATE TABLE ended_sessions (id TEXT PRIMARY KEY) STRICT, WITHOUT ROWID',
+  `CREATE TRIGGER session_over AFTER DELETE ON sessions BEGIN
+    DELETE FROM pushes WHERE session = OLD.id;
+    INSERT OR IGNORE INTO ended_sessions (id) VALUES (OLD.id);
+  END`,
+], [
+  // To know how many there are without reading the others.
+  'CREATE INDEX notices_unread ON notices (user, at) WHERE read = 0',
+], [
+  // How many times in a row the push service of a browser has not answered.
+  'ALTER TABLE pushes ADD COLUMN tries INTEGER NOT NULL DEFAULT 0',
+], [
+  // The boards know the nicknames too: they have to be told.
+  'UPDATE boards SET version = version + 1',
 ]];
 
 export function migrate(db: Db, migrations: Migrations): void {

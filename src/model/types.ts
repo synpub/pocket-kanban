@@ -22,6 +22,8 @@ export interface Label {
 export interface Person {
   readonly id: string;
   readonly name: string;
+  /** Only of who has an account: with it they are mentioned. */
+  readonly nickname?: string;
   /** Their name was erased. */
   readonly erased?: true;
 }

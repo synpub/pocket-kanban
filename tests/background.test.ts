@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { newOrg, ORIGIN, type TestOrg } from '../server/tests/helpers';
+import { newOrg, openBoard, ORIGIN, send, type TestOrg } from '../server/tests/helpers';
 import { visitInBackground, wakeWorker } from '../src/background/messages';
 import { Rounds } from '../src/background/rounds';
 import { startWorker } from '../src/background/start';
@@ -11,6 +11,7 @@ import { lastPlace } from '../src/capture/place';
 import { listTargets, stateOf } from '../src/capture/targets';
 import { newId } from '../src/model/ids';
 import { cardsIn, columnsOf } from '../src/model/select';
+import type { Unread } from '../src/org/answers';
 import { OrgError } from '../src/org/error';
 import type { ConnectedServer } from '../src/org/server-record';
 import { createBoard } from '../src/storage/boards';
@@ -20,6 +21,7 @@ import { countUnsent, loadShared, queue, readLost } from '../src/storage/shared'
 import type { Place } from '../src/sync/copies';
 import { SharedSession } from '../src/sync/shared-session';
 import { visit } from '../src/sync/visit';
+import { fakeAction } from './fake-action';
 import { Network, QUICK, until } from './sync-world';
 
 let org: TestOrg;
@@ -27,6 +29,7 @@ let server: ConnectedServer;
 let place: Place;
 let online: boolean;
 let asked: string[];
+let badge: () => string;
 const errors: unknown[] = [];
 
 const remote = (board: string): Network => {
@@ -39,7 +42,12 @@ const boards = async () => {
   if (!online) throw new OrgError('offline');
   return await org.writer.ok('GET', '/api/boards') as unknown as ConnectedServer['boards'];
 };
-const newRounds = () => new Rounds({ api: () => ({ boards: async () => [...await boards()] }), remote: (_, board) => remote(board), delays: QUICK, onError: (error) => errors.push(error) });
+const unread = async (): Promise<Unread> => {
+  asked.push('unread');
+  if (!online) throw new OrgError('offline');
+  return await org.writer.ok('GET', '/api/me/notices/unread') as Unread;
+};
+const newRounds = () => new Rounds({ api: () => ({ boards: async () => [...await boards()], unread }), remote: (_, board) => remote(board), delays: QUICK, onError: (error) => errors.push(error) });
 const col = newId();
 const column = (name: string, id = newId()) => ({ batch: { id: newId(), kind: 'do', ops: [{ t: 'col.add', id, name, pos: 'a0' }] }, at: Date.now() }) as const;
 /** What everybody has. */
@@ -62,6 +70,7 @@ beforeEach(async () => {
   const user = await org.writer.ok('GET', '/api/me') as unknown as ConnectedServer['user'];
   server = { id: 'acme', publicKey: 'x', origin: ORIGIN, org: 'Acme', user, session: 'secret', boards: await boards(), last: null };
   asked = [];
+  badge = fakeAction();
   place = { server: 'acme', user: user.id, board: org.alpha };
   await saveServer(server);
   access(true);
@@ -105,7 +114,7 @@ describe('the service worker', () => {
   it('finds it out also from the list of the boards, which comes first', async () => {
     await queue(place, column('To do'));
     const rounds = new Rounds({
-      api: () => ({ boards: () => Promise.reject(new OrgError('signed-out')) }), remote: (_, board) => remote(board), delays: QUICK, onError: (error) => errors.push(error),
+      api: () => ({ boards: () => Promise.reject(new OrgError('signed-out')), unread }), remote: (_, board) => remote(board), delays: QUICK, onError: (error) => errors.push(error),
     });
     await rounds.run();
     expect((await readServer('acme'))?.session).toBeNull();
@@ -145,7 +154,57 @@ describe('the service worker', () => {
   });
 });
 
+describe('what there is to know', () => {
+  const tell = async () => {
+    const socket = await openBoard(org, org.admin, org.alpha);
+    const [list, card] = [newId(), newId()];
+    await send(socket, { t: 'col.add', id: list, name: 'To do', pos: 'a0' }, { t: 'card.add', id: card, col: list, pos: 'a0', title: 'Pay' }, { t: 'card.assign', id: card, person: org.writerId, on: true });
+    return card;
+  };
+
+  it('is asked to each server, and is on the icon', async () => {
+    await newRounds().check();
+    expect(badge()).toBe('');
+    await tell();
+    await newRounds().check();
+    expect(asked).toEqual(['unread', 'unread']);
+    expect(badge()).toBe('1');
+    expect(await readServer('acme')).toMatchObject({ unread: 1 });
+  });
+
+  it('is not asked to who cannot be reached, and no longer counts once the session is over', async () => {
+    await tell();
+    await newRounds().check();
+    online = false;
+    await newRounds().check();
+    expect(badge()).toBe('1');
+    online = true;
+    const clear = vi.spyOn(fakeBrowser.notifications, 'clear');
+    vi.spyOn(fakeBrowser.permissions, 'contains').mockResolvedValue(true as never);
+    await org.writer.ok('POST', '/api/sign-out');
+    await new Rounds({ api: () => ({ boards: async () => [], unread: () => Promise.reject(new OrgError('signed-out')) }), delays: QUICK, onError: (error) => errors.push(error) }).check();
+    expect((await readServer('acme'))?.session).toBeNull();
+    expect(clear).toHaveBeenCalledExactlyOnceWith('notices:acme');
+    expect(badge()).toBe('');
+    asked = [];
+    await newRounds().check();
+    expect(asked).toEqual([]);
+  });
+});
+
 describe('waking the service worker', () => {
+  it('asks what is new when Chrome starts, and from time to time', async () => {
+    const [run, check] = [vi.fn(async () => {}), vi.fn(async () => {})];
+    startWorker({ run, check, visit: vi.fn() } as unknown as Rounds);
+    await fakeBrowser.runtime.onStartup.trigger();
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+    await fakeBrowser.alarms.onAlarm.trigger({ name: 'outbox', scheduledTime: 0, persistAcrossSessions: true });
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+    await wakeWorker();
+    await vi.waitFor(() => expect(run).toHaveBeenCalledTimes(3));
+    expect(check).toHaveBeenCalledTimes(2);
+  });
+
   const alarm = () => fakeBrowser.alarms.get('outbox');
 
   it('is for the known messages, and it comes back only if there is a server', async () => {

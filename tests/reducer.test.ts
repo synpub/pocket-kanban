@@ -234,6 +234,19 @@ describe('a shared board', () => {
     expect(rejection(withUsers(), { t: 'person.erase', id: id('anna') }, SERVER)).toBe('not-allowed');
     expect(run(withUsers(), [{ t: 'person.set', id: USER, name: 'Anna B.' }], SERVER).people[USER]).toEqual({ id: USER, name: 'Anna B.' });
   });
+  it('knows the nickname of who has an account, and of nobody else', () => {
+    const named = run(withUsers(), [{ t: 'person.set', id: USER, name: 'Anna B.', nickname: 'anna' }], SERVER);
+    expect(named.people[USER]).toEqual({ id: USER, name: 'Anna B.', nickname: 'anna' });
+    expect(run(named, [{ t: 'person.set', id: USER, name: 'Anna B.' }], SERVER).people[USER]).toEqual({ id: USER, name: 'Anna B.' });
+    expect(run(named, [{ t: 'person.erase', id: USER }], SERVER).people[USER]).toEqual({ id: USER, name: '—', erased: true });
+    expect(run(named, [{ t: 'person.set', id: id('luca'), name: 'Luca', nickname: 'anna' }, { t: 'person.add', id: id('eva'), name: 'Eva', nickname: 'anna' }]).people)
+      .toMatchObject({ [id('luca')]: { id: id('luca'), name: 'Luca' }, [id('eva')]: { id: id('eva'), name: 'Eva' } });
+  });
+  it('does not keep on the card who was mentioned in its description', () => {
+    const state = run(withUsers(), [{ t: 'card.set', id: id('card'), desc: 'Ask @anna', mentions: [USER] }]);
+    expect(state.cards[id('card')]).toMatchObject({ desc: 'Ask @anna' });
+    expect(state.cards[id('card')]).not.toHaveProperty('mentions');
+  });
   it('keeps what somebody did when their name is erased', () => {
     const state = run(withUsers(), [{ t: 'card.assign', id: id('card'), person: USER, on: true }]);
     const erased = run(state, [{ t: 'person.erase', id: USER }], SERVER);

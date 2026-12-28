@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addCard, addColumn, indexInColumn, moveCard, moveColumn, nudgeCard, nudgeColumn } from '../src/board/actions';
-import { dayAfter, dayOf, dueStatus, firstWeekday, formatDay, formatDue, formatMoment, monthAfter, monthName, spokenDay, weekdays, weeksOf } from '../src/board/dates';
+import { dayAfter, dayOf, dayTitle, dueStatus, firstWeekday, formatDay, formatDue, formatMoment, formatTime, monthAfter, monthName, spokenDay, weekdays, weeksOf } from '../src/board/dates';
 import { reuseEqual } from '../src/board/reuse';
 import { BoardSession } from '../src/board/session';
 import type { Op } from '../src/model/schema';
@@ -108,6 +108,12 @@ describe('dates', () => {
     expect(formatMoment(at, 'month-first')).toMatch(/^12\/05\/2026, 3:04\sPM$/);
     expect(formatMoment(at, 'year-first')).toBe('2026-12-05, 15:04');
     expect([monthName(today), spokenDay(today)]).toEqual(['December 2026', 'Thursday, December 24, 2026']);
+  });
+  it('have a name when they are near, and an hour of their own', () => {
+    expect(['2026-12-24', '2026-12-23', '2026-12-22', '2026-12-25'].map((day) => dayTitle(day, '2026-12-24'))).toEqual(['Today', 'Yesterday', 'Dec 22, 2026', 'Dec 25, 2026']);
+    const at = new Date(2026, 11, 5, 15, 4).getTime();
+    expect([formatTime(at, 'day-first'), formatTime(at, 'year-first')]).toEqual(['15:04', '15:04']);
+    for (const format of ['language', 'month-first'] as const) expect(formatTime(at, format)).toMatch(/^3:04\sPM$/);
   });
   it('go from a month to another, staying within it', () => {
     expect(['2026-01-31', '2028-01-31', '2026-12-24'].map((day) => monthAfter(day, 1))).toEqual(['2026-02-28', '2028-02-29', '2027-01-24']);

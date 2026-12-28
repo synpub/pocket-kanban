@@ -1,13 +1,13 @@
 import type { Me } from '../../org/answers';
 import { orgApi } from '../../org/api';
-import { enters, forgetEverything, isTabOfOthers, lastPerson, leftBy, othersHere, watchPerson } from '../../org/person';
+import { enters, isTabOfOthers, lastPerson, leftBy, othersHere, watchPerson } from '../../org/person';
 import { settings } from '../../settings/settings';
 import { App } from '../app';
 import { applyAppearance } from '../appearance';
 import { countLeft } from '../language-change';
 import { Entry } from './entry';
 import { sharedHost } from './shared-host';
-import { HERE, webHome } from './web-home';
+import { forgetPersonHere, HERE, webHome } from './web-home';
 
 const LOCAL = ['localhost', '127.0.0.1', '[::1]'];
 
@@ -17,7 +17,7 @@ async function makeRoom(entry: Entry, me: Me): Promise<void> {
   const left = await Promise.all(others.map((other) => leftBy(HERE, other)));
   const total = left.reduce((sum, n) => sum + n, isTabOfOthers(me.id) ? countLeft() : 0);
   if (total) await entry.askAboutOthers(total);
-  for (const other of others) await forgetEverything(HERE, other);
+  for (const other of others) await forgetPersonHere(other);
 }
 
 /** Whoever has a link, or a session, comes in; then their boards take the place of these pages. */
@@ -28,7 +28,7 @@ export async function start(root: Element): Promise<void> {
   document.title = 'Pocket Kanban';
   const last = lastPerson();
   // Another tab may have written something while they were signing out.
-  if (last?.signedOut) await forgetEverything(HERE, last.user);
+  if (last?.signedOut) await forgetPersonHere(last.user);
   const page = location.pathname.slice(1);
   const api = orgApi();
   const entry = new Entry(root, api);

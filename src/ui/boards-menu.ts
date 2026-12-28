@@ -76,19 +76,19 @@ export class BoardsMenu {
     openMenu(this.#button, t.boards.menu, [
       ...boards,
       'separator',
-      { label: t.boards.items.new, run: () => void this.create() },
-      { label: t.boards.items.import, run: this.chooseFile },
+      { label: t.boards.items.new, icon: 'plus', run: () => void this.create() },
+      { label: t.boards.items.import, icon: 'upload', run: this.chooseFile },
       ...others,
       'separator',
-      { label: t.boards.items.rename, run: () => void attempt(() => this.#rename(id, name)) },
-      { label: t.boards.items.color, run: () => void attempt(() => this.#recolor(id, name, color)) },
-      { label: t.boards.items.duplicate, run: () => void attempt(async () => {
+      { label: t.boards.items.rename, icon: 'edit', run: () => void attempt(() => this.#rename(id, name)) },
+      { label: t.boards.items.color, icon: 'drop', run: () => void attempt(() => this.#recolor(id, name, color)) },
+      { label: t.boards.items.duplicate, icon: 'copy', run: () => void attempt(async () => {
         await open((await duplicateBoard(id)).state.id);
         this.#context.show(t.boards.duplicated(name));
       }) },
-      { label: t.boards.items.export, run: () => this.exportBoard(id, name) },
+      { label: t.boards.items.export, icon: 'download', run: () => this.exportBoard(id, name) },
       ...places,
-      { label: t.boards.items.delete, danger: true, run: () => void attempt(() => this.#delete(id, name)) },
+      { label: t.boards.items.delete, icon: 'trash', danger: true, run: () => void attempt(() => this.#delete(id, name)) },
     ]);
   }
 

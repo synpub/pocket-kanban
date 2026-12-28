@@ -58,7 +58,10 @@ export async function connect({ origin, secret }: Code, servers: readonly Connec
     if (known && known.user.id !== user.id) throw new ConnectError('other-person', known.org, `${known.user.firstName} ${known.user.lastName}`);
     const [{ name }, boards] = await Promise.all([api.org(), api.boards()]);
     // The copies left halfway go on from where they were.
-    return { id, publicKey, origin, org: name, user, session, boards, last: known?.last ?? null, ...(known?.copies ? { copies: known.copies } : {}) };
+    return {
+      id, publicKey, origin, org: name, user, session, boards, last: known?.last ?? null, ...(known?.copies ? { copies: known.copies } : {}),
+      ...(known?.alerts ? { alerts: true } : {}), ...(known?.noticed ? { noticed: known.noticed } : {}), ...(known?.language ? { language: known.language } : {}),
+    };
   } catch (error) {
     // It would stay open for nothing.
     await api.signOut().catch(() => undefined);

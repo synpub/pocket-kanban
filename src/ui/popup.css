@@ -4,7 +4,8 @@ body:has(#popup) { width: 360px; background: var(--cloth); }
 .popup-head h1 { flex: 1; font-size: 1rem; }
 #popup form, .popup-empty { display: grid; gap: 12px; padding: 14px; }
 #popup label { display: grid; gap: 4px; min-width: 0; font-size: 0.86rem; font-weight: 600; }
-#popup :is(input, select) { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: inherit; font: inherit; font-size: 0.95rem; font-weight: 400; }
+#popup select { font-size: 0.95rem; font-weight: 400; }
+#popup input { width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: inherit; font: inherit; font-size: 0.95rem; font-weight: 400; }
 .popup-place { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .popup-message { color: var(--danger); }
 .popup-message:empty { display: none; }

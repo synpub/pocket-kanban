@@ -76,31 +76,31 @@ export class SharedMenu {
     const state = this.#state;
     openMenu(this.#button, t.boards.menu, [
       ...await arrange(all),
-      ...(admin ? ['separator', { label: t.boards.items.new, run: () => void this.create() }] as const : []),
+      ...(admin ? ['separator', { label: t.boards.items.new, icon: 'plus', run: () => void this.create() }] as const : []),
       ...(state ? this.#itemsOf(state, admin) : []),
     ]);
   }
 
   #itemsOf({ id, name, color, description }: BoardState, admin: boolean): readonly MenuItem[] {
     const { attempt, change, export: exportBoard, remove, showPeople, showAbout } = this.#context;
-    if (!admin) return description ? ['separator', { label: t.org.menu.about, run: () => showAbout(name, description) }] : [];
+    if (!admin) return description ? ['separator', { label: t.org.menu.about, icon: 'note', run: () => showAbout(name, description) }] : [];
     return [
       'separator',
-      { label: t.boards.items.rename, run: () => void attempt(async () => {
+      { label: t.boards.items.rename, icon: 'edit', run: () => void attempt(async () => {
         const next = await askName(t.boards.rename, t.buttons.rename, name);
         if (next && next !== name) await change({ t: 'board.set', name: next });
       }) },
-      { label: t.boards.items.color, run: () => void attempt(async () => {
+      { label: t.boards.items.color, icon: 'drop', run: () => void attempt(async () => {
         const next = await askColor(name, color);
         if (next !== undefined && next !== color) await change({ t: 'board.set', color: next });
       }) },
-      { label: t.org.menu.description, run: () => void attempt(async () => {
+      { label: t.org.menu.description, icon: 'note', run: () => void attempt(async () => {
         const next = await askDescription(name, description);
         if (next !== null && next !== description) await change({ t: 'board.set', description: next });
       }) },
-      { label: t.org.menu.people, run: () => showPeople(id) },
-      { label: t.boards.items.export, run: () => void attempt(() => exportBoard(name)) },
-      { label: t.boards.items.delete, danger: true, run: () => void attempt(() => remove(id, name)) },
+      { label: t.org.menu.people, icon: 'person', run: () => showPeople(id) },
+      { label: t.boards.items.export, icon: 'download', run: () => void attempt(() => exportBoard(name)) },
+      { label: t.boards.items.delete, icon: 'trash', danger: true, run: () => void attempt(() => remove(id, name)) },
     ];
   }
 }

@@ -94,13 +94,13 @@ export class ColumnItem {
   #openMenu(anchor: HTMLElement): void {
     const { id, name, done } = this.#col;
     openMenu(anchor, t.column.menu(name), [
-      { label: t.buttons.rename, run: () => this.rename() },
-      { label: t.column.completes, checked: done, run: () => this.#commands.setColumnDone(id, !done) },
+      { label: t.buttons.rename, icon: 'edit', run: () => this.rename() },
+      { label: t.column.completes, icon: 'open', checked: done, run: () => this.#commands.setColumnDone(id, !done) },
       'separator',
-      { label: t.column.moveLeft, disabled: this.#index === 0, run: () => this.#commands.nudgeColumn(id, -1) },
-      { label: t.column.moveRight, disabled: this.#index === this.#total - 1, run: () => this.#commands.nudgeColumn(id, 1) },
+      { label: t.column.moveLeft, icon: 'left', disabled: this.#index === 0, run: () => this.#commands.nudgeColumn(id, -1) },
+      { label: t.column.moveRight, icon: 'right', disabled: this.#index === this.#total - 1, run: () => this.#commands.nudgeColumn(id, 1) },
       'separator',
-      { label: t.column.archive, run: () => this.#commands.archiveColumn(id) },
+      { label: t.column.archive, icon: 'archive', run: () => this.#commands.archiveColumn(id) },
     ]);
   }
 }

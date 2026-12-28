@@ -1,6 +1,7 @@
 import { wakeWorker } from '../../background/messages';
 import { messageFor } from '../../errors';
-import { t } from '../../i18n';
+import { askNotifications, clearAlert, heard, mayNotify, showBadge } from '../../background/unread';
+import { LANGUAGE, t } from '../../i18n';
 import { returnAccess } from '../../org/access';
 import { isSpoken, tooFar } from '../../org/connect';
 import { OrgError } from '../../org/error';
@@ -10,7 +11,7 @@ import { changeServer, endSession, forgetServer, leftOn, listServers, readServer
 import { boardsOnServers, connectItem, groupBoards, type Go } from '../board-groups';
 import type { PageTools } from '../host';
 import { localAddress } from '../places';
-import type { Home } from './home';
+import type { Alerts, Home } from './home';
 
 /** What is being typed is found again on the next page. */
 const goFrom = ({ setAside, typing }: PageTools): Go => (address) => {
@@ -27,6 +28,22 @@ const quietly = async (work: Promise<unknown>): Promise<void> => {
   }
 };
 
+/** Chrome is asked only once for all the servers, but each one has its own choice. */
+const alertsOf = (id: string): Alerts => ({
+  text: t.org.notices.systemExtension,
+  state: async () => ((await readServer(id))?.alerts && await mayNotify() ? 'on' : 'off'),
+  turnOn: async () => {
+    if (!await askNotifications()) return 'off';
+    await changeServer(id, { alerts: true });
+    return 'on';
+  },
+  turnOff: async () => {
+    await changeServer(id, { alerts: false });
+    await clearAlert(id);
+    return 'off';
+  },
+});
+
 /** A server that the extension is connected to. */
 export function extensionHome(server: ConnectedServer): Home {
   const { id, origin, org, session } = server;
@@ -42,6 +59,8 @@ export function extensionHome(server: ConnectedServer): Home {
       label: servers.disconnect, question: servers.question(org), confirm: servers.confirm, always: true,
       text: (left) => (left ? `${servers.unsent(left)} ${servers.questionText}` : servers.questionText),
     },
+    alerts: alertsOf(id),
+    heard: (unread, seen) => heard(id, unread, seen),
     last: () => last,
     opened: (board) => {
       if (last === board) return;
@@ -50,6 +69,7 @@ export function extensionHome(server: ConnectedServer): Home {
     },
     learned: async (user, boards) => { await changeServer(id, { user, boards }); },
     started: async (api) => {
+      await quietly(changeServer(id, { language: LANGUAGE }));
       if (last) await quietly(changeServer(id, { last: { board: last, at: Date.now() } }));
       // What has not been sent yet is up to the service worker.
       addEventListener('pagehide', () => void wakeWorker());
@@ -73,6 +93,7 @@ export function extensionHome(server: ConnectedServer): Home {
     },
     forget: async () => {
       leaving = true;
+      await clearAlert(id);
       await forgetServer(await now());
       await returnAccess(origin, await listServers());
       await wakeWorker();
@@ -80,6 +101,7 @@ export function extensionHome(server: ConnectedServer): Home {
     goodbye: () => location.assign(localAddress()),
     comeBack: async () => {
       if (session) await endSession(id, session);
+      await Promise.all([clearAlert(id), showBadge()]);
       location.reload();
     },
     menu: async (own, page) => {

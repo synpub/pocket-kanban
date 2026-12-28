@@ -3,6 +3,7 @@ import { browser } from 'wxt/browser';
 import { listServers } from '../storage/servers';
 import { Request } from './messages';
 import { Rounds } from './rounds';
+import { openAlert, showBadge } from './unread';
 
 const ALARM = 'outbox';
 const MINUTES = 5;
@@ -37,12 +38,33 @@ async function schedule(): Promise<boolean> {
   return needed;
 }
 
+/** Until the user allows the notifications, Chrome does not even have them here. */
+function listenToAlerts(): void {
+  let listening = false;
+  const listen = (): void => {
+    if (listening || !browser.notifications) return;
+    listening = true;
+    browser.notifications.onClicked.addListener((id) => void openAlert(id).catch(complain));
+  };
+  listen();
+  browser.permissions.onAdded.addListener(listen);
+}
+
 /** All the listeners are added at once: this is how Chrome knows what to start the service worker for. */
 export function startWorker(rounds = new Rounds({ onError: complain })): void {
-  const look = (): Promise<void> => awake(async () => { if (await schedule()) await rounds.run(); }).catch(complain);
-  browser.runtime.onInstalled.addListener(() => void look());
-  browser.runtime.onStartup.addListener(() => void look());
-  browser.alarms.onAlarm.addListener(({ name }) => { if (name === ALARM) void look(); });
+  const look = (): Promise<void> => awake(async () => {
+    if (await schedule()) await rounds.run();
+    await showBadge();
+  }).catch(complain);
+  /** From time to time, also what there is to know. */
+  const lookAround = (): Promise<void> => awake(async () => {
+    if (await schedule()) await Promise.all([rounds.run(), rounds.check()]);
+    await showBadge();
+  }).catch(complain);
+  browser.runtime.onInstalled.addListener(() => void lookAround());
+  browser.runtime.onStartup.addListener(() => void lookAround());
+  browser.alarms.onAlarm.addListener(({ name }) => { if (name === ALARM) void lookAround(); });
+  listenToAlerts();
   // Only from the extension itself: nothing else can send it messages.
   browser.runtime.onMessage.addListener((message: unknown, _sender: unknown, answer: (answer: { readonly done: boolean }) => void) => {
     const request = v.safeParse(Request, message);

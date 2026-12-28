@@ -26,9 +26,9 @@ export interface LinkEvents {
   readonly onTrouble: (trouble: Trouble) => void;
 }
 
-/** Keeps one connection to a board open, whatever happens to the network. */
+/** Keeps one connection to a server open, whatever happens to the network. */
 export class Link {
-  readonly #remote: Remote;
+  readonly #remote: Pick<Remote, 'connect'>;
   readonly #events: LinkEvents;
   readonly #delays: Delays;
   #wire: Wire | null = null;
@@ -38,7 +38,7 @@ export class Link {
   #turn = 0;
   #closed = false;
 
-  constructor(remote: Remote, events: LinkEvents, delays: Delays = LINK_DELAYS) {
+  constructor(remote: Pick<Remote, 'connect'>, events: LinkEvents, delays: Delays = LINK_DELAYS) {
     this.#remote = remote;
     this.#events = events;
     this.#delays = delays;

@@ -5,6 +5,7 @@ import { SERVER_LIMITS } from './limits';
 import type { Db } from './ports';
 import { Refused } from './refused';
 import { endSessions } from './sessions';
+import { forgetNotices } from './notices';
 import { forgive } from './throttle';
 
 /** Somebody who can sign in. */
@@ -89,7 +90,10 @@ export function changeProfile(db: Db, id: string, change: Input<'profile'>): Use
 export function setNickname(db: Db, id: string, nickname: string): User {
   const user = { ...mustFindUser(db, id), nickname };
   checkNickname(db, nickname, id);
-  db.all('UPDATE users SET nickname = ? WHERE id = ?', nickname, id);
+  db.transaction(() => {
+    db.all('UPDATE users SET nickname = ? WHERE id = ?', nickname, id);
+    changedForPerson(db, user);
+  });
   return user;
 }
 
@@ -147,6 +151,7 @@ export function removeUser(db: Db, id: string, erase: boolean, now: number): voi
       withdrawLinks(db, id);
       endSessions(db, id);
       forgive(db, user.nickname);
+      forgetNotices(db, id);
       db.all('DELETE FROM access WHERE user = ?', id);
       db.all('DELETE FROM resets WHERE user = ?', id);
       db.all('DELETE FROM devices WHERE user = ?', id);

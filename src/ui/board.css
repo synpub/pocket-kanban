@@ -1,4 +1,5 @@
 @import '@fontsource-variable/instrument-sans';
+@import './dropdowns.css';
 @import './detail/detail.css';
 @import './whiteboard.css';
 
@@ -106,7 +107,6 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .filter-button .on { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #eda24e; color: #14213a; font-size: 0.8rem; font-weight: 700; }
 .filters {
   position: fixed; inset: auto; width: min(400px, 100vw - 16px); max-height: calc(100dvh - 72px); margin: 8px 0 0; padding: 14px 14px 0; overflow-y: auto; scroll-padding-bottom: 64px;
-  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--lifted);
   position-anchor: --filter; position-area: bottom span-left; position-try-fallbacks: flip-inline;
 }
 .filters:popover-open { display: grid; gap: 14px; }
@@ -252,16 +252,7 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
 .new-column .composer-open { border: 1.5px solid var(--line); border-radius: 8px; padding: 11px 12px; }
 .drop-line { position: absolute; z-index: 2; border-radius: 2px; background: var(--thread); pointer-events: none; }
 
-/* Menus, dialogs and messages */
-.menu { position: fixed; inset: auto; min-width: 210px; max-width: 320px; max-height: 70dvh; margin: 0; padding: 6px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); box-shadow: var(--lifted); }
-.menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 10px; border: 0; border-radius: 6px; background: none; text-align: start; }
-.menu button span { overflow-wrap: anywhere; }
-.menu button:hover:not(:disabled), .menu button:focus-visible { background: color-mix(in srgb, var(--ink) 10%, transparent); }
-.menu button:focus-visible { outline-offset: -3px; }
-.menu button:disabled { opacity: 0.45; cursor: default; }
-.menu .danger { color: var(--danger); }
-.menu-group p { padding: 8px 10px 4px; color: var(--muted); font-size: 0.82rem; font-weight: 650; overflow-wrap: anywhere; }
-.menu hr { margin: 6px 4px; border: 0; border-top: 1px solid var(--line); }
+/* Dialogs and messages */
 .modal { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); box-shadow: var(--lifted); }
 .modal::backdrop { background: rgb(8 14 28 / 0.5); }
 .modal h2 { margin-bottom: 12px; font-size: 1.2rem; overflow-wrap: anywhere; }

@@ -11,9 +11,10 @@ type Rename = (person: string) => string;
 function renamedOp(op: Op, rename: Rename): Op {
   switch (op.t) {
     case 'card.assign': case 'card.order': return { ...op, person: rename(op.person) };
-    case 'comment.add': case 'comment.set': return op.mentions ? { ...op, mentions: op.mentions.map(rename) } : op;
+    case 'card.set': case 'comment.add': case 'comment.set': return op.mentions ? { ...op, mentions: op.mentions.map(rename) } : op;
     case 'person.merge': return { ...op, from: rename(op.from), to: rename(op.to) };
-    case 'person.add': case 'person.set': case 'person.remove': case 'person.erase': return { ...op, id: rename(op.id) };
+    case 'person.add': case 'person.set': return { t: op.t, id: rename(op.id), name: op.name };
+    case 'person.remove': case 'person.erase': return { ...op, id: rename(op.id) };
     default: return op;
   }
 }

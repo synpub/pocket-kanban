@@ -14,7 +14,7 @@ function peopleIn(op: Op): readonly string[] {
   if (op.t === 'card.assign' || op.t === 'card.order') return [op.person];
   if (op.t === 'person.merge') return [op.from, op.to];
   if (op.t === 'person.add' || op.t === 'person.set' || op.t === 'person.remove' || op.t === 'person.erase') return [op.id];
-  return (op.t === 'comment.add' || op.t === 'comment.set') && op.mentions ? op.mentions : [];
+  return (op.t === 'card.set' || op.t === 'comment.add' || op.t === 'comment.set') && op.mentions ? op.mentions : [];
 }
 
 const isLocal = (op: Op): boolean => op.t !== 'person.erase' && !peopleIn(op).some(isUser);

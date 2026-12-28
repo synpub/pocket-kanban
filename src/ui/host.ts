@@ -27,6 +27,8 @@ export interface PageTools {
   readonly keep: (why: string, words: readonly string[], onClose: () => void, buttons?: readonly HTMLElement[]) => void;
   readonly open: (id: string) => Promise<void>;
   readonly openLatest: () => Promise<void>;
+  /** Whatever board it is on. If it is no longer there, the person is told so. */
+  readonly openCard: (board: string, card: string) => Promise<void>;
   /** Over the board. */
   readonly openOver: (title: string, content: BoardDialogContent) => void;
   /** Before the page is loaded again: what is being typed will be found there. */
@@ -59,6 +61,14 @@ export interface BoardHost {
   readonly help: HelpOptions;
   /** Once the first board is there, or the welcome. */
   started(): Promise<void>;
+  /** Whether all that is on the open board has arrived. False if it cannot, for now. */
+  arrived?(): Promise<boolean>;
+  /** The person has opened a card, or has closed it. */
+  onCard?(card: { readonly board: string; readonly card: string } | null): void;
+  /** What the person was told about. */
+  showNotices?(): void;
+  /** The IDs of who can see the open board now: they can be mentioned. */
+  people?(): Promise<readonly string[]>;
 }
 
 export type MakeHost = (page: PageTools) => BoardHost;

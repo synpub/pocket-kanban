@@ -4,6 +4,7 @@ import { moment, parseState } from '../../../src/model/state-schema';
 import type { BoardState, Card } from '../../../src/model/types';
 import { parseLogRow } from '../../../src/sync/protocol';
 import { lastOf, type LogRow } from '../../../src/sync/rows';
+import { NOTICE_KINDS } from '../../../src/org/notices';
 import { IDS } from '../input';
 import { SERVER_LIMITS } from '../limits';
 
@@ -39,12 +40,15 @@ export const OrgSchema = v.pipe(
     id: FIELDS.board, publicKey: key, privateKey: key, name: v.pipe(text(SERVER_LIMITS.orgName), v.minLength(1)), description: text(SERVER_LIMITS.description),
     users: v.array(user), boards: v.pipe(v.array(board), v.maxLength(SERVER_LIMITS.boards)),
     access: v.array(v.strictObject({ user: IDS.user, board: FIELDS.board, rights: v.picklist(['edit', 'read']) })),
+    /** What each person wants to be told about, only where it is not the usual. */
+    wishes: v.optional(v.array(v.strictObject({ user: IDS.user, board: FIELDS.board, kinds: v.pipe(v.array(v.picklist(NOTICE_KINDS)), v.maxLength(NOTICE_KINDS.length)) })), []),
   }),
-  v.check(({ users, boards, access }) => {
+  v.check(({ users, boards, access, wishes }) => {
     const [people, places] = [new Set(users.map(({ id }) => id)), new Set(boards.map(({ id }) => id))];
     return isUnique(users.map(({ id }) => id)) && isUnique(users.flatMap(({ nickname }) => nickname ?? [])) && isUnique(boards.map(({ id }) => id))
       && isUnique(access.map((one) => `${one.user} ${one.board}`))
-      && boards.every(({ createdBy }) => people.has(createdBy)) && access.every((one) => people.has(one.user) && places.has(one.board))
+      && isUnique(wishes.map((one) => `${one.user} ${one.board}`))
+      && boards.every(({ createdBy }) => people.has(createdBy)) && [...access, ...wishes].every((one) => people.has(one.user) && places.has(one.board))
       && users.some(({ role, removedAt }) => role === 'admin' && removedAt === null);
   }, 'does not hold together'),
 );

@@ -125,13 +125,13 @@ export class AdminPeople implements AdminPart {
     const { id, role, reset } = member;
     const name = fullName(member);
     openMenu(button, admin.manage(name), [
-      role === 'admin' ? { label: admin.makeUser, run: () => this.#do(async () => {
+      role === 'admin' ? { label: admin.makeUser, icon: 'person', run: () => this.#do(async () => {
         if (await confirmAction(admin.makeUserQuestion(name), admin.makeUserText, admin.makeUserButton)) await api.changeRole(id, 'user');
-      }) } : { label: admin.makeAdmin, run: () => this.#do(() => api.changeRole(id, 'admin')) },
-      { label: admin.resetLink, run: () => this.#do(async () => this.#showLink(name, await api.newReset(id))) },
-      ...(reset && reset.usedAt === null ? [{ label: admin.cancelReset, run: () => this.#do(() => api.cancelReset(id), admin.resetCancelled) }] : []),
+      }) } : { label: admin.makeAdmin, icon: 'shield', run: () => this.#do(() => api.changeRole(id, 'admin')) },
+      { label: admin.resetLink, icon: 'link', run: () => this.#do(async () => this.#showLink(name, await api.newReset(id))) },
+      ...(reset && reset.usedAt === null ? [{ label: admin.cancelReset, icon: 'close' as const, run: () => this.#do(() => api.cancelReset(id), admin.resetCancelled) }] : []),
       'separator',
-      { label: admin.remove, danger: true, run: () => this.#do(() => this.#remove(id, name)) },
+      { label: admin.remove, icon: 'trash', danger: true, run: () => this.#do(() => this.#remove(id, name)) },
     ]);
   }
 

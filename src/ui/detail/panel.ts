@@ -2,11 +2,12 @@ import { formatMoment } from '../../board/dates';
 import { FIELD, type Drafts } from '../../board/drafts';
 import { t } from '../../i18n';
 import { LIMITS } from '../../model/limits';
-import { columnsOf } from '../../model/select';
+import { columnsOf, isOnBoard } from '../../model/select';
 import type { BoardState, Card } from '../../model/types';
 import { EDITS, isReading } from '../access';
 import { closeFromOutside, el } from '../dom';
 import { iconButton } from '../parts';
+import type { CardSteps } from './card-steps';
 import { Checklists } from './checklists';
 import { labelsSection, peopleSection } from './choices';
 import { CardColor } from './color';
@@ -38,10 +39,12 @@ export class CardPanel {
   readonly #created = el('p', { class: 'hint' });
   readonly #sections: readonly Section[];
   readonly #timeline: Timeline;
+  readonly #steps: CardSteps;
   #shown = false;
   #gone = false;
 
-  constructor(context: CardContext, events: PanelEvents) {
+  constructor(context: CardContext, steps: CardSteps, events: PanelEvents) {
+    this.#steps = steps;
     this.#id = context.id;
     this.drafts = context.drafts;
     this.#title = new TextField({
@@ -62,7 +65,7 @@ export class CardPanel {
     close.autofocus = true;
     this.dialog = el('dialog', { class: 'panel' },
       el('div', { class: 'panel-body' },
-        el('header', { class: 'panel-head' }, this.#title.area, archive, close),
+        el('header', { class: 'panel-head' }, steps.element, this.#title.area, archive, close),
         el('div', { class: 'row panel-place' }, this.#column.element),
         ...this.#sections.map((section) => section.element), this.#created));
     this.#listen(files, events);
@@ -96,7 +99,7 @@ export class CardPanel {
     // It says that it is closed a little later: by now the board may be another one.
     if (!this.#shown || !this.dialog.open) return;
     const card = state.cards[this.#id];
-    if (card && !card.archived && !state.cols[card.col]!.archived) return this.#render(state, card);
+    if (card && isOnBoard(state, this.#id)) return this.#render(state, card);
     this.#gone = true;
     // An archived card can still be changed, a deleted one cannot.
     if (card) this.flush();
@@ -106,6 +109,7 @@ export class CardPanel {
   #render(state: BoardState, card: Card): void {
     this.dialog.setAttribute('aria-label', card.title);
     this.#created.textContent = t.detail.created(formatMoment(card.createdAt));
+    this.#steps.update(state);
     this.#title.update(card.title);
     this.#column.update(columnsOf(state), card.col);
     for (const section of this.#sections) section.update(state, card);

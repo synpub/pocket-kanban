@@ -1,10 +1,12 @@
 import type { Words } from '../en';
 import { grammarOf } from '../grammar';
+import { notices } from '../notices/it';
 
 const { quote: q, number, count, stop } = grammarOf('it', '“', '”');
 
 export const org: Words['org'] = {
-  formerMember: 'Ex membro',
+  formerMember: notices.formerMember,
+  notices,
   noAccount: (name) => `${name} (senza account)`,
   automatic: 'Automatico',
   noDescription: 'Nessuna descrizione.',

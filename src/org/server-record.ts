@@ -1,3 +1,4 @@
+import type { Language } from '../i18n/language';
 import type { Me, Rights, SharedBoardInfo } from './answers';
 import type { ServerIdentity } from './identity';
 
@@ -25,4 +26,14 @@ export interface ConnectedServer extends ServerIdentity {
   readonly last: { readonly board: string; readonly at: number } | null;
   /** By local board. */
   readonly copies?: Readonly<Record<string, CopyInProgress>>;
+  /** How many notices were not read yet, the last time that it was asked. */
+  readonly unread?: number;
+  /** Whether to show system notifications (F2-284). */
+  readonly alerts?: boolean;
+  /** The moment of the last notice that the extension knows: those before have already been shown. */
+  readonly noticed?: number;
+  /** The card of the system notification that is being shown, if it is about only one. */
+  readonly shown?: { readonly board: string; readonly card: string } | null;
+  /** In which to say it: the service worker cannot read the settings. */
+  readonly language?: Language;
 }

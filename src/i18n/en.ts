@@ -306,6 +306,9 @@ export const en = {
 
   /** A card, open. */
   detail: {
+    visited: 'Cards already seen',
+    back: (title?: string): string => (title === undefined ? 'Back' : `Back: ${title}`),
+    forward: (title?: string): string => (title === undefined ? 'Forward' : `Forward: ${title}`),
     color: 'Color',
     noColor: 'No color',
     title: 'Title',
@@ -618,6 +621,7 @@ export const en = {
     labelRemove: (label?: string): string => `Deleted the label ${or(label, 'a deleted label')}`,
     personAdd: (name: string): string => `Added ${name} to the people`,
     personRename: (name: string, person = 'somebody'): string => `Renamed ${person} to ${name}`,
+    personNickname: (person: string): string => `Changed the nickname of ${person}`,
     personMerge: (person = 'somebody'): string => `Merged ${person} into another person`,
     personRemove: (person = 'somebody'): string => `Removed ${person} from the people`,
     personErase: 'Erased the name of somebody who left',

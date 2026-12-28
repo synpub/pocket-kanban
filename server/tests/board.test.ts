@@ -226,9 +226,21 @@ describe('when the rights change', () => {
 
   it('a new person appears on the board, and a new name too', async () => {
     await give(org.otherId, 'edit');
-    expect(opsIn(admin.take())).toEqual([{ t: 'person.add', id: org.otherId, name: 'Olga Rossi' }]);
+    expect(opsIn(admin.take())).toEqual([{ t: 'person.add', id: org.otherId, name: 'Olga Rossi', nickname: 'olga' }]);
     await org.other.ok('PATCH', '/api/me', { lastName: 'Verdi' });
-    expect(opsIn(admin.take())).toEqual([{ t: 'person.set', id: org.otherId, name: 'Olga Verdi' }]);
+    expect(opsIn(admin.take())).toEqual([{ t: 'person.set', id: org.otherId, name: 'Olga Verdi', nickname: 'olga' }]);
+  });
+
+  it('a new nickname too, and who is gone leaves theirs to somebody else', async () => {
+    const rename = (browser: typeof org.other, nickname: string) => browser.ok('PUT', '/api/me/nickname', { nickname, password: PASSWORD });
+    await give(org.otherId, 'edit');
+    await rename(org.other, 'olga.r');
+    expect(opsIn(admin.take()).at(-1)).toEqual({ t: 'person.set', id: org.otherId, name: 'Olga Rossi', nickname: 'olga.r' });
+    await give(org.otherId, null);
+    await rename(org.other, 'olga');
+    admin.take();
+    await rename(org.writer, 'olga.r');
+    expect(opsIn(admin.take())).toEqual([{ t: 'person.set', id: org.otherId, name: 'Olga Rossi' }, { t: 'person.set', id: org.writerId, name: 'Walter Rossi', nickname: 'olga.r' }]);
   });
 
   it('who is removed, or signs out, is out at once', async () => {

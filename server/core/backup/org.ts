@@ -1,5 +1,7 @@
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import * as v from 'valibot';
+import { inOrder } from '../../../src/org/notices';
+import { readKinds } from '../notices';
 import { isReady } from '../setup';
 import type { Db } from '../ports';
 import { Refused } from '../refused';
@@ -9,7 +11,7 @@ import { OrgSchema, type OrgBackup } from './format';
 /** In bytes. */
 const ORG = 5_000_000;
 
-/** Sessions, invitations, links and the browsers already seen are not in it (F2-215). */
+/** Sessions, invitations, links, notices, system notifications and the browsers already seen are not in it (F2-215). */
 export function backUpOrg(db: Db): OrgBackup {
   if (!isReady(db)) throw new Refused('not-found');
   const org = db.all<Pick<OrgBackup, 'id' | 'publicKey' | 'privateKey' | 'name' | 'description'>>('SELECT id, public_key AS publicKey, private_key AS privateKey, name, description FROM org')[0]!;
@@ -20,6 +22,7 @@ export function backUpOrg(db: Db): OrgBackup {
     users: users.map((user) => ({ ...user, erased: user.erased === 1 })),
     boards: [...db.all<OrgBackup['boards'][number]>('SELECT id, name, description, color, created_at AS createdAt, created_by AS createdBy FROM boards ORDER BY created_at, id')],
     access: [...db.all<OrgBackup['access'][number]>('SELECT user, board, rights FROM access ORDER BY user, board')],
+    wishes: db.all<{ user: string; board: string; kinds: string }>('SELECT user, board, kinds FROM wishes ORDER BY user, board').map((one) => ({ ...one, kinds: [...readKinds(one.kinds)] })),
   };
 }
 
@@ -49,7 +52,7 @@ function parse(text: string): unknown {
 export async function restoreOrg(db: Db, content: Bytes, isHere: (board: string) => Promise<boolean>): Promise<void> {
   const parsed = v.safeParse(OrgSchema, parse(await textOf(content, ORG)), { abortEarly: true });
   if (!parsed.success || !isPair(parsed.output.publicKey, parsed.output.privateKey)) throw new Refused('invalid');
-  const { users, boards, access, ...org } = parsed.output;
+  const { users, boards, access, wishes, ...org } = parsed.output;
   // Not after having asked all the boards.
   mustBeEmpty(db);
   if (!(await Promise.all(boards.map(({ id }) => isHere(id)))).every(Boolean)) throw new Refused('wrong-content');
@@ -66,5 +69,6 @@ export async function restoreOrg(db: Db, content: Bytes, isHere: (board: string)
       db.all('INSERT INTO boards (id, name, description, color, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)', id, name, description, color, createdAt, createdBy);
     }
     for (const { user, board, rights } of access) db.all('INSERT INTO access (user, board, rights) VALUES (?, ?, ?)', user, board, rights);
+    for (const { user, board, kinds } of wishes) db.all('INSERT INTO wishes (user, board, kinds) VALUES (?, ?, ?)', user, board, inOrder(kinds).join(' '));
   });
 }

@@ -115,7 +115,7 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 | **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
 | **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `needs[]` (the cards it depends on), `places` (where it is on each whiteboard), `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
-| **Person** | `id`, `name` |
+| **Person** | `id`, `name`, `nickname?` (only of the users of a server) |
 | **Whiteboard** | `id`, `name`, `background` (`blank`, `business-model` or `value-proposition`) |
 | **Checklist** | `id`, `name`, `pos` |
 | **Checklist item** | `id`, `list`, `text`, `done`, `pos` |
@@ -168,7 +168,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `col.set` | `id`, `name?`, `pos?`, `done?` |
 | `col.archive`, `col.restore`, `col.purge` | `id` |
 | `card.add` | `id`, `col`, `pos`, `title`, `desc?`, `due?` |
-| `card.set` | `id`, `title?`, `desc?`, `due?`, `color?` (`null` removes them) |
+| `card.set` | `id`, `title?`, `desc?`, `due?`, `color?` (`null` removes them), `mentions?` (whom `desc` mentions and did not before: only to tell them, it is not kept on the card) |
 | `card.move` | `id`, `col`, `pos` |
 | `card.archive`, `card.restore`, `card.purge` | `id` |
 | `card.label` | `id`, `label`, `on` |
@@ -179,8 +179,8 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `label.add` | `id`, `name`, `color` |
 | `label.set` | `id`, `name?`, `color?` |
 | `label.remove` | `id` |
-| `person.add` | `id`, `name` |
-| `person.set` | `id`, `name` |
+| `person.add` | `id`, `name`, `nickname?` |
+| `person.set` | `id`, `name`, `nickname?` |
 | `person.merge` | `from`, `to` |
 | `person.remove` | `id` |
 | `person.erase` (F2, only from the server) | `id` (see F2-226) |
@@ -341,6 +341,7 @@ A view of its own, opened from the board, for the main aspects of the extension.
 - **F1-100** The detail of a card has a section, **Depends on**, with other cards of the same board. They are found by their title. Cards that would close a circle (C-17) are not offered. Each one shows its column and whether it is completed, and can be opened from there.
 - **F1-101** The card shows N/M, in its detail and on the board: M is how many cards it depends on, and N how many of those are in a `done` column, archived or not. This only informs: nothing prevents a card with open dependencies from being moved to a `done` column.
 - **F1-102** A button next to the filters shows, or hides, a line from each card to those it depends on, with an arrow at the end of the latter. The lines of completed dependencies look different, not only by color. They follow the cards when these move, scroll or are filtered. When a card is scrolled out of its column, its line goes to the edge of the column. The lines of the card selected, or under the pointer, stand out. The choice belongs to the tab, as the filters.
+- **F1-103** A card opened from another one, as from its dependencies, shows two arrows to go back and forward through the cards already seen, as in a browser. Each says which card it leads to; those archived or deleted since are skipped. Closing the card ends the trail.
 
 ### 5.13 Whiteboards
 
@@ -392,7 +393,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-213** The setup token is random, of at least 128 bits, works once and expires after 24 hours. The server keeps only its hash. `pocket-kanban token` makes a new one. On a server that already has admins, a new token gives one of them a new password, or creates another admin: it is the way back in when the only admin is locked out. A new password given this way ends all the sessions of that person.
 - **F2-214** `pocket-kanban update` installs a new version, after a backup. If the new version changes neither the protocol nor the way data is saved, and adds no class of Durable Objects (Cloudflare refuses to go back across one), `update --undo` goes back to the previous one and loses nothing. Otherwise the CLI says, before updating, that going back means restoring the backup, and losing what was done after it. An update MUST NOT delete or rename the classes that hold the data.
 - **F2-219** The releases are signed. `update` checks the signature of what it downloads with a key contained in the CLI, and refuses anything else.
-- **F2-215** `pocket-kanban backup` saves everything in one file on the computer: Org, users, rights, boards, history and attachments, with the ID and the keys of the server (F2-204) and what is needed to check the passwords. Sessions, invitations, links and the keys of the external storage are not in it. The file is readable only by the user who made it, and the CLI says that it must be kept safe.
+- **F2-215** `pocket-kanban backup` saves everything in one file on the computer: Org, users, rights, boards, history and attachments, with the ID and the keys of the server (F2-204) and what is needed to check the passwords. Neither sessions, invitations, links and the keys of the external storage, nor the list of the notifications are in it; what each person wants to be told about is. The file is readable only by the user who made it, and the CLI says that it must be kept safe.
 - **F2-207** The backup MUST NOT depend on the platform: its format is documented, has a version number, and names nothing of Cloudflare. A backup made on one platform can be restored on any other.
 - **F2-209** `restore` puts a backup on an empty server, also of another account: people sign in with the same password as before. It works in parts and can be resumed; if the daily limits of the free plan are not enough, it says how many days it will take, and the server opens to people only when it is complete. If the attachments do not fit in the database, it asks for an external storage first. System notifications have to be turned on again.
 - **F2-208** Every restore gives the logs a new **generation**, a random value exchanged at each connection. A client that finds a different one discards its confirmed copy, downloads the state again, sends its pending changes, and tells the user that what was done after the date of the backup may be missing.
@@ -434,7 +435,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-231** The link contains a random secret of at least 128 bits, after the `#`, so that it reaches neither the logs of the server nor the previews made by chat apps. The server keeps only its hash.
 - **F2-232** **Opening the link does not use it up.** It works once, when the person confirms, and expires after 7 days. Admins see the pending invitations, and can cancel them or make a new link.
 - **F2-233** The page of the invitation shows the name and the description of the Org and the names of the boards the person will see. The person can correct their first and last name, chooses a nickname and a password, and enters the board at once.
-- **F2-234** The nickname has 3 to 30 characters among `a–z 0–9 . _ -`, is unique in the Org, and is what the person signs in with. Capitals make no difference. In the profile, while another one is being written, the interface says whether it is the current one, taken or free; only who is signed in can ask the server, and at a limited pace.
+- **F2-234** The nickname has 3 to 30 characters among `a–z 0–9 . _ -`, is unique in the Org, and is what the person signs in with. Capitals make no difference. In the profile, while another one is being written, the interface says whether it is the current one, taken or free; only who is signed in can ask the server, and at a limited pace. Whoever sees a board knows the nicknames of its people, to mention them (F2-281).
 - **F2-235** The password has 10 to 128 characters, of any kind. The most common passwords, those with fewer than 4 different characters, and those that contain the nickname, are refused. While a new one is being written, the interface shows which of these rules it respects, and an idea of how strong it is; this happens in the browser, and nothing is sent. It is never stored or logged: the server keeps a salted hash, made with Argon2id and at least the cost recommended by OWASP at the time of release (19 MiB and 2 rounds in 2026).
 - **F2-236** Without email there is no automatic recovery. An admin makes a **reset link**, with the same rules as an invitation, which expires after 24 hours. Using it ends all the sessions of that person, and the admin sees that it was used. Admins cannot see or choose the passwords of others.
 - **F2-237** Repeated failed attempts slow down the next ones, for that nickname and for that network address. An account is never blocked for good: after 5 failures the wait doubles each time, up to 1 minute for a nickname; after 20, up to 5 minutes for an address. Failures are forgotten a day after the first. A browser from which that person has already signed in, recognized by a cookie of its own that gives no other right, has a separate count: so nobody can keep them out by failing on purpose with their nickname. The answer to a sign-in never tells whether the nickname exists; choosing a nickname, for who is invited or already in, does tell that it is taken. The hashes are computed in Durable Objects of their own: not in the Worker, where the free plan stops them after 10 ms, and not in the object of the Org, so that many attempts do not stop everybody else.
@@ -508,28 +509,28 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 
 ### 6.9 Notifications
 
-- **F2-280** Each person decides, for each board, what to be told about. Nobody is told about what they did themselves.
+- **F2-280** Each person decides, for each board, what to be told about. Nobody is told about what they did themselves, nor when something is undone or redone. Of one change to a card, each person is told only the most important thing: a mention first, then in the order of the table. When one change touches many cards, as an import does, there is one notice for each kind, about the first card, with how many others there are.
 
 | Event | Default |
 | --- | --- |
 | A card is assigned to me | on |
-| I am mentioned in a comment | on |
+| I am mentioned in a comment or in a description | on |
 | A card moves from another column to a `done` column | on |
 | A card is created | off |
 | A comment is added | off |
 
-- **F2-281** In a comment, `@` opens the list of the people who can see the board.
-- **F2-282** Notifications are in a list, in the web app and in the extension, with the board, the card, the author and the time. Opening one opens the card. The list keeps the last 200 of the last 90 days.
+- **F2-281** In a comment and in a description, `@` opens the list of the people who can see the board, with their name and their nickname: either can be typed to find them. What is written is the nickname, as in `@anna`; pointing at it shows the name. The whole name works too: if two people have the same one, both are told. A description saves itself while it is written: who is mentioned is told only when they were not in it before. The nicknames are kept on the board with the names, so everybody who sees a board knows those of its people. A mention with a nickname that has since changed is only text. Those who can no longer see the board are still known there with the nickname that they had, until somebody else on it takes the same one.
+- **F2-282** Notifications are in a list, in the web app and in the extension, with the board, the card, the author and the time. Opening one opens the card. The list keeps the last 200 of the last 90 days. Opening a card, from anywhere, marks as read what is about it.
 - **F2-283** The icon of the extension shows how many are unread, for all its servers together. With a board open it changes at once; otherwise, the extension asks each server every 5 minutes, while Chrome is open.
-- **F2-284** **System notifications** are off until the user turns them on, in the web app or in the extension: only then the browser asks for the permission. They can be turned off for each server. Several events close together make one notification.
-- **F2-285** The web app receives them also when it is closed, through the push service of the browser, whose maker sees that something has arrived but not its content. The server sends them in small groups, since each request can make only 50 calls on the free plan. The extension uses the check of F2-283, with no push service.
+- **F2-284** **System notifications** are off until the user turns them on, in the web app or in the extension: only then the browser asks for the permission. They can be turned off for each server. Several events close together make one notification. It leads to the card, or to the list if there is more than one. Nothing is shown to who is looking at that server at that moment.
+- **F2-285** The web app receives them also when it is closed, through the push service of the browser, whose maker sees that something has arrived but not its content: the message is empty, and the web app then asks its own server what is new. The server sends messages only to the services of the known browsers (Google, Mozilla, Microsoft, Apple), or anybody could make it call any address. The server sends them in small groups, since each request can make only 50 calls on the free plan. The extension uses the check of F2-283, with no push service.
 
 ### 6.10 Security and privacy
 
 - **F2-290** Everything travels over HTTPS and secure WebSockets. The extension refuses any other address, except those of the computer itself (`localhost`, `127.0.0.1`), to try a server on it.
 - **F2-291** What comes from a client is untrusted for the server, and what comes from a server is untrusted for the extension: both validate schema, limits and size. Nothing received reaches the page as HTML. The extension never runs code received from a server.
 - **F2-292** The server accepts changes only from its own web app and from connected extensions: it checks the origin of each request and connection, besides the session.
-- **F2-293** **Local boards keep the promise of F1-51.** They stay in a page of their own, with a stricter security policy written in the page itself, so that Chrome still blocks every connection from it. The policy of the extension also forbids putting its pages in a frame (`frame-ancestors 'none'`): the shared page, inside the local one, would be a way out. Nor may the code of the local page open the shared page and use it: a test MUST check it. Shared boards open in another page, which can connect only to `https:` and `wss:` addresses, and to the computer itself. The pages of the local boards can ask the service worker only to look at what is waiting on a board that it already knows: the content is read from the outbox, and never comes with the request. The service worker contacts a server only if something waits there, or if a page of the extension asks it for a shared board, as the popup does with one that is not here yet. The addresses of the servers cannot be known in advance, so there it is our code, with its tests, and not Chrome, that contacts only the connected servers. The documents MUST NOT promise more than this.
+- **F2-293** **Local boards keep the promise of F1-51.** They stay in a page of their own, with a stricter security policy written in the page itself, so that Chrome still blocks every connection from it. The policy of the extension also forbids putting its pages in a frame (`frame-ancestors 'none'`): the shared page, inside the local one, would be a way out. Nor may the code of the local page open the shared page and use it: a test MUST check it. Shared boards open in another page, which can connect only to `https:` and `wss:` addresses, and to the computer itself. The pages of the local boards can ask the service worker only to look at what is waiting on a board that it already knows: the content is read from the outbox, and never comes with the request. The service worker contacts a server only if something waits there, to ask how many notifications are unread (F2-283), or if a page of the extension asks it for a shared board, as the popup does with one that is not here yet. The addresses of the servers cannot be known in advance, so there it is our code, with its tests, and not Chrome, that contacts only the connected servers. The documents MUST NOT promise more than this.
 - **F2-294** New permissions of the extension: `alarms`, and, only when the user asks for what needs them, access to the address of each server and `notifications`. The update to 2.0 MUST NOT make Chrome disable the extension until the user accepts something.
 - **F2-295** Shared boards are not encrypted end to end: whoever manages the server and its Cloudflare account can read everything, and so can Cloudflare. The page of the invitation, the help and the privacy policy MUST say so in plain words.
 - **F2-296** The Org is responsible for the personal data on its server. The documents explain where the data is, how to export and delete it, and how to remove a person.
@@ -588,12 +589,24 @@ Tried on December 26, 2026, on an account with the free plan, then deleted.
 | R2 | **Yes**, on an account already in use | One command created server, databases, secret and address in 12 seconds. Still to be tried on a new account that has never had a card: before 2.4 |
 | R3 | **Yes** | 20 MB in and out, identical, with 0.3 seconds of computing |
 | R4 | **Yes** | 5,000 cards with 45 MB of text and 50 connections: 2,000 deliveries out of 2,000, 95% within 0.4 seconds; it wakes up in about half a second and reads 88 rows |
-| R5 | **Yes**, by estimate | 2 to 3 rows written for each change. 20 people with 300 changes each would use less than a fifth of the daily rows written. To be measured again in 2.6 |
+| R5 | **Yes**, by estimate | 2 to 3 rows written for each change. 20 people with 300 changes each would use less than a fifth of the daily rows written. Measured again in 2.6, below |
 | R6 | **Yes**, with `frame-ancestors` | No direct request leaves the page of the local boards. The question that Chrome asks the user is still to be tried by hand: in 2.5 |
-| R7 | **In part** | `notifications` can be optional, and the update to 2.0 adds no warning in Chrome. Push messages are still to be tried: in 2.6 |
+| R7 | **In part** | `notifications` can be optional, and the update to 2.0 adds no warning in Chrome. A push message shows its notification with the web app closed, and leads to the card: tried in 2.6 in Chromium, with a message delivered by the browser's own tools. Still to be tried by hand, with a real push service |
 | R8 | **Yes** | Updated and undone with no loss, also of what was written in between. A backup restored on another server is identical. Cloudflare refuses to undo an update that adds a class |
 
 **Decision:** go.
+
+**R5 and criterion 9, measured in 2.6** in Cloudflare's local runtime, counting the rows of every query, with 20 people on one board:
+
+| What | Rows read | Rows written |
+| --- | --- | --- |
+| A page opened | 160 | 1 |
+| A change, or a comment | 45 | 5 |
+| A card assigned to somebody | 65 | 10 |
+| A card completed, which tells the 19 others | 170 | 64 |
+| Asking what is unread, with nothing or with 200 notices | 6 to 450 | 0 |
+
+A normal day is 100 changes for each person, 10 of which are comments, 10 are assignments and 5 complete a card: about 19,000 rows written, a fifth of the limit. With 300 changes each, in the same proportions but for 10 completed cards, it is just under half. Rows read and requests stay below a quarter of their limits in both. What costs most is telling everybody about the completed cards.
 
 ## 9. Testing
 

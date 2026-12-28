@@ -22,4 +22,7 @@ export const BOARD_SCHEMA: Migrations = [[
   'CREATE TABLE steps (user TEXT PRIMARY KEY, undo TEXT NOT NULL, redo TEXT NOT NULL) STRICT, WITHOUT ROWID',
   // The contents that the board needs: until when, for those no longer on a card.
   'CREATE TABLE files (sha TEXT PRIMARY KEY, size INTEGER NOT NULL, until INTEGER) STRICT, WITHOUT ROWID',
+], [
+  // What the Org has to know, in order, until it does.
+  'CREATE TABLE outbox (n INTEGER PRIMARY KEY, text TEXT NOT NULL) STRICT',
 ]];

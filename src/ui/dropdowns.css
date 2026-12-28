@@ -1,0 +1,79 @@
+/* Everything that opens under a button looks the same: menus, choices, filters, the calendar, the people to mention. */
+:root {
+  --hover: color-mix(in srgb, var(--ink) 9%, transparent);
+  --picked: color-mix(in srgb, var(--thread) 17%, transparent);
+  --float: 0 1px 3px rgb(10 20 40 / 0.16), 0 14px 34px -8px rgb(10 20 40 / 0.42);
+}
+:is(.menu, .filters, .calendar, .mention-list) { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--float); scrollbar-width: thin; }
+:is(.menu, .filters, .calendar):popover-open { transition: translate 0.14s ease-out; }
+@starting-style { :is(.menu, .filters, .calendar):popover-open { translate: 0 -6px; } }
+
+/* Menus. The icons and the marks are in a column of their own, and the names begin at the same point. */
+.menu { position: fixed; inset: auto; min-width: 224px; max-width: min(330px, 100vw - 16px); max-height: 70dvh; margin: 0; padding: 6px; overflow-y: auto; }
+.menu button, .mention-list li { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 12px 6px 9px; border: 0; border-radius: 7px; background: none; text-align: start; cursor: pointer; }
+.menu-mark { display: grid; flex: none; place-items: center; width: 18px; height: 18px; color: var(--muted); }
+.menu-mark svg { width: 17px; height: 17px; }
+.menu-name { min-width: 0; overflow-wrap: anywhere; }
+.menu button:is(:hover:not(:disabled), :focus-visible), .mention-list li:is(:hover, [aria-selected='true']) { background: var(--hover); }
+.menu button:is(:hover:not(:disabled), :focus-visible) .menu-mark { color: inherit; }
+.menu button:focus-visible { outline-offset: -3px; }
+.menu button:disabled { opacity: 0.45; cursor: default; }
+.menu button[aria-checked='true'] { background: var(--picked); font-weight: 600; }
+.menu button[aria-checked='true']:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--thread) 28%, transparent); }
+.menu button[aria-checked='true'] .menu-mark { color: var(--focus); }
+.menu .danger, .menu .danger .menu-mark { color: var(--danger); }
+.menu .danger:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--danger) 13%, transparent); }
+.menu-group { display: grid; gap: 1px; }
+.menu-group p { padding: 9px 10px 4px; color: var(--muted); font-size: 0.8rem; font-weight: 650; overflow-wrap: anywhere; }
+.menu-group + .menu-group { margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.menu hr { margin: 5px 9px; border: 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.mention-list { position: absolute; z-index: 2; min-width: 220px; max-width: min(320px, 100%); max-height: 248px; margin: 0; padding: 5px; overflow-y: auto; }
+.mention-list li { min-height: 46px; padding: 5px 14px 5px 8px; }
+.mention-list .person { flex: none; min-width: 32px; height: 32px; border-radius: 16px; font-size: 0.76rem; }
+.who { display: grid; min-width: 0; line-height: 1.25; overflow-wrap: anywhere; }
+.who b { font-weight: 650; }
+.who .nickname { color: color-mix(in srgb, var(--ink) 65%, var(--muted)); font-size: 0.84rem; }
+
+/* What is chosen from a list: the button. */
+select, .column-choice { min-height: 36px; border: 1px solid var(--line); border-radius: 9px; background-color: var(--card); color: var(--ink); font: inherit; cursor: pointer; transition: border-color 0.12s; }
+:is(select, .column-choice):hover:not(:disabled), .column-choice[aria-expanded='true'] { border-color: var(--ink); }
+:is(select, .column-choice):disabled { opacity: 0.55; cursor: default; }
+select {
+  max-width: 100%; padding: 6px 32px 6px 11px; overflow: hidden; appearance: none; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 17px center, right 12px center; background-repeat: no-repeat; background-size: 5px 5px;
+}
+:is(.form-field, #popup) select { width: 100%; min-width: 0; }
+.file-list li:has(> select) { flex-wrap: wrap; }
+.file-list li:has(> select) > :first-child { flex: 1 1 100px; min-width: 0; }
+.file-list select { flex: none; }
+
+/* The list too, where the browser allows it: elsewhere it is the one of the system. */
+@supports (appearance: base-select) {
+  select, ::picker(select) { appearance: base-select; }
+  select { align-items: center; padding-right: 9px; background-image: none; white-space: nowrap; }
+  select:open { border-color: var(--ink); }
+  select::picker-icon {
+    flex: none; width: 18px; height: 18px; margin-left: auto; background: var(--muted); content: ''; transition: rotate 0.15s;
+    clip-path: polygon(25% 39.2%, 30.8% 33.3%, 50% 52.5%, 69.2% 33.3%, 75% 39.2%, 50% 64.2%);
+  }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    max-width: min(360px, 100vw - 16px); max-height: min(320px, 60dvh); margin: 5px 0; padding: 6px; overflow-y: auto;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--float); scrollbar-width: thin; transition: translate 0.14s ease-out;
+  }
+  @starting-style { ::picker(select) { translate: 0 -6px; } }
+  select option { gap: 10px; min-height: 34px; padding: 6px 12px 6px 9px; border-radius: 7px; font-weight: 400; white-space: normal; overflow-wrap: anywhere; }
+  select option:is(:hover, :focus-visible) { background: var(--hover); }
+  select option:focus-visible { outline-offset: -3px; }
+  select option:checked { background: var(--picked); font-weight: 600; }
+  select option:checked:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--thread) 28%, transparent); }
+  select option::checkmark {
+    flex: none; width: 18px; height: 18px; background: var(--focus); content: '';
+    clip-path: polygon(39.6% 73.3%, 18.3% 52.1%, 24.2% 45.8%, 39.6% 61.3%, 75.8% 25%, 81.7% 31.3%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.menu, .filters, .calendar):popover-open { transition: none; }
+  @supports (appearance: base-select) { select::picker-icon, ::picker(select) { transition: none; } }
+}

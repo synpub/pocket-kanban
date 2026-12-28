@@ -124,7 +124,7 @@ function describeBoard({ op, names: { col, label, person, whiteboard }, old }: T
     case 'whiteboard.set': return { text: did.whiteboardRename(short(op.name), whiteboard) };
     case 'whiteboard.remove': return { text: did.whiteboardRemove(whiteboard) };
     case 'person.add': return { text: did.personAdd(nameNow(op.name)) };
-    case 'person.set': return { text: did.personRename(nameNow(op.name), person) };
+    case 'person.set': return { text: short(op.name) === person ? did.personNickname(person) : did.personRename(nameNow(op.name), person) };
     case 'person.merge': return { text: did.personMerge(person) };
     case 'person.remove': return { text: did.personRemove(person) };
     case 'person.erase': return { text: did.personErase };

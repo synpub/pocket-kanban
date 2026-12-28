@@ -16,3 +16,9 @@ export const archivedCards = (state: BoardState): readonly Card[] =>
 /** The content of the files on its cards, archived ones included. */
 export const filesOf = (state: BoardState): ReadonlySet<string> =>
   new Set(Object.values(state.cards).flatMap((card) => card.files.map((file) => file.sha)));
+
+/** Neither it nor its column is in the archive. */
+export function isOnBoard(state: BoardState, id: string): boolean {
+  const card = state.cards[id];
+  return card !== undefined && !card.archived && !state.cols[card.col]!.archived;
+}

@@ -290,6 +290,9 @@ export const it: Words = {
   },
 
   detail: {
+    visited: 'Schede già viste',
+    back: (title) => (title === undefined ? 'Indietro' : `Indietro: ${title}`),
+    forward: (title) => (title === undefined ? 'Avanti' : `Avanti: ${title}`),
     color: 'Colore',
     noColor: 'Nessun colore',
     title: 'Titolo',
@@ -594,6 +597,7 @@ export const it: Words = {
     labelRemove: (label) => `Eliminata ${label === undefined ? 'un’etichetta' : `l’etichetta ${q(label)}`}`,
     personAdd: (name) => `Persona aggiunta: ${name}`,
     personRename: (name, person) => (person === undefined ? `Nuovo nome di una persona: ${name}` : `${person} ora si chiama ${name}`),
+    personNickname: (person) => `Nickname di ${person} cambiato`,
     personMerge: (person = 'qualcuno') => `Unione di ${person} con un’altra persona`,
     personRemove: (person = 'qualcuno') => `Persona rimossa: ${person}`,
     personErase: 'Cancellato il nome di una persona che non c’è più',

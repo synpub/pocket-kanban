@@ -42,6 +42,7 @@ export class Board extends DurableObject<Env> {
       connections: () => state.getWebSockets().map(connectionOf),
       files: filesOn(env.FILES),
       copy: (board, copy) => orgOf(env).copyBoard(board, copy),
+      tellOrg: (board, news) => orgOf(env).hear(board, news),
       wakeAt: this.#alarm.at,
       wipe: () => storage.deleteAll(),
       tellSpace: (board, space) => orgOf(env).boardSpace(board, space),

@@ -9,11 +9,12 @@ import { remoteBoard } from '../sync/http-remote';
 import type { Remote } from '../sync/remote';
 import { SESSION_DELAYS, type SessionDelays } from '../sync/shared-session';
 import { visit } from '../sync/visit';
+import { clearAlert, heard, showBadge } from './unread';
 
 type Reachable = ConnectedServer & { readonly session: string };
 
 export interface RoundsOptions {
-  readonly api: (server: Reachable) => Pick<OrgApi, 'boards'>;
+  readonly api: (server: Reachable) => Pick<OrgApi, 'boards' | 'unread'>;
   readonly remote: (server: Reachable, board: string) => Remote;
   readonly delays: SessionDelays;
   readonly onError: (error: unknown) => void;
@@ -38,6 +39,20 @@ export class Rounds {
     this.#again = true;
     this.#running ??= this.#runAll().finally(() => { this.#running = null; });
     return this.#running;
+  }
+
+  /** Asks each server whether there is something new for the person (F2-283). */
+  async check(): Promise<void> {
+    await this.#attempt(async () => {
+      await Promise.all((await listServers()).map((known) => this.#attempt(async () => {
+        const server = await this.#reach(known);
+        if (!server) return;
+        const unread = await this.#options.api(server).unread().catch((error: unknown) => this.#failed(server, error));
+        await heard(server.id, unread, false);
+      })));
+      // A server may have been disconnected, or its session may be over.
+      await showBadge();
+    });
   }
 
   /** One board, also if it has never been here. Tells whether nothing of it is waiting any more. */
@@ -78,12 +93,14 @@ export class Rounds {
   }
 
   async #listOf(server: Reachable): Promise<readonly string[]> {
-    const boards = await this.#options.api(server).boards().catch(async (error: unknown) => {
-      if (error instanceof OrgError && error.code === 'signed-out') await this.#over(server);
-      throw error;
-    });
+    const boards = await this.#options.api(server).boards().catch((error: unknown) => this.#failed(server, error));
     await changeServer(server.id, { boards });
     return boards.map(({ id }) => id);
+  }
+
+  async #failed(server: Reachable, error: unknown): Promise<never> {
+    if (error instanceof OrgError && error.code === 'signed-out') await this.#over(server);
+    throw error;
   }
 
   /** Null if the session has ended, or the user has taken away the access to the address. */
@@ -92,7 +109,12 @@ export class Rounds {
     return { ...server, session: server.session };
   }
 
-  #over({ id, session }: Reachable): Promise<void> { return this.#attempt(() => endSession(id, session)); }
+  #over({ id, session }: Reachable): Promise<void> {
+    return this.#attempt(async () => {
+      await endSession(id, session);
+      await clearAlert(id);
+    });
+  }
 
   async #attempt(work: () => Promise<void>): Promise<void> {
     try {

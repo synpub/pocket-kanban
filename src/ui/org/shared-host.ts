@@ -22,6 +22,7 @@ import { saveAs } from '../save-as';
 import { AdminView, type AdminTab } from './admin-view';
 import { extensionHelp } from './extension-help';
 import type { Home } from './home';
+import { NoticeCenter } from './notice-center';
 import { showLost } from './lost-changes';
 import { ProfileView } from './profile-view';
 import { SharedMenu } from './shared-menu';
@@ -66,6 +67,7 @@ export class SharedHost implements BoardHost {
   readonly #home: Home;
   readonly #boards: SharedMenu;
   readonly #status: StatusButton;
+  readonly #notices: NoticeCenter;
   #me: Me;
   /** As far as it is known. */
   #known: readonly SharedBoardInfo[];
@@ -111,7 +113,8 @@ export class SharedHost implements BoardHost {
     };
     const person = toolButton('person', t.org.menu.you, () => void this.#attempt(() => this.#openPerson(person)));
     person.setAttribute('aria-haspopup', 'menu');
-    this.tools = [this.#status.element];
+    this.#notices = new NoticeCenter({ home, api, user: me.id, page, attempt: this.#attempt, comeBack: () => this.#comeBack(), boards: () => this.#known });
+    this.tools = [this.#status.element, this.#notices.button];
     this.lastTools = [person];
   }
 
@@ -137,11 +140,21 @@ export class SharedHost implements BoardHost {
     this.#started = true;
     this.#visitOthers();
     addEventListener('online', () => void this.#lookAtBoards());
+    this.#notices.start();
     await this.#home.started(this.#api, this.#page);
     if (this.#home.stale) await this.#attempt(() => this.#catchUp());
     await requestPersistence();
     await collectBlobs();
     if (this.#isAdmin) await this.#checkSpace();
+  }
+
+  arrived(): Promise<boolean> { return this.board.complete; }
+  onCard(card: { readonly board: string; readonly card: string } | null): void { this.#notices.onCard(card); }
+  showNotices(): void { this.#notices.open(); }
+
+  async people(): Promise<readonly string[]> {
+    const { state } = this.board;
+    return state ? this.#api.peopleOn(state.id) : [];
   }
 
   /** There may be boards now for who had none. */
@@ -198,6 +211,7 @@ export class SharedHost implements BoardHost {
       onRestored: () => show(t.org.said.restored),
       onOver: (why, { id, name }, lost) => {
         if (why === 'signed-out') return this.#comeBack();
+        this.#notices.look();
         const board = name ?? this.#nameOf(id) ?? t.org.said.aBoard;
         this.#known = this.#known.filter((known) => known.id !== id);
         // Whoever deletes a board has already been asked about all that is on it.
@@ -209,6 +223,7 @@ export class SharedHost implements BoardHost {
         showLost(lost, this.#page, true);
       },
       onGoneElsewhere: (id, lost) => {
+        this.#notices.look();
         this.#known = this.#known.filter((known) => known.id !== id);
         showLost(lost, this.#page);
       },
@@ -292,11 +307,11 @@ export class SharedHost implements BoardHost {
   async #openPerson(button: HTMLElement): Promise<void> {
     await this.#look();
     openMenu(button, `${this.#me.firstName} ${this.#me.lastName}`, [
-      { label: t.org.menu.profile, run: () => this.#showProfile() },
-      ...(this.#isAdmin ? [{ label: t.org.menu.admin, run: () => this.#showAdmin('org') }] : []),
-      ...(this.#home.recommends ? [{ label: t.org.extension.menu, run: () => this.#page.openOver(t.org.extension.title, { element: extensionHelp(this.#api), update: () => undefined }) }] : []),
+      { label: t.org.menu.profile, icon: 'person', run: () => this.#showProfile() },
+      ...(this.#isAdmin ? [{ label: t.org.menu.admin, icon: 'shield' as const, run: () => this.#showAdmin('org') }] : []),
+      ...(this.#home.recommends ? [{ label: t.org.extension.menu, icon: 'extension' as const, run: () => this.#page.openOver(t.org.extension.title, { element: extensionHelp(this.#api), update: () => undefined }) }] : []),
       'separator',
-      { label: this.#home.farewell.label, run: () => void this.#attempt(() => this.#signOut()) },
+      { label: this.#home.farewell.label, icon: 'exit', run: () => void this.#attempt(() => this.#signOut()) },
     ]);
   }
 
@@ -339,6 +354,7 @@ export class SharedHost implements BoardHost {
       this.#leaving = false;
       throw error;
     }
+    this.#notices.stop();
     await this.board.close();
     await this.#home.forget();
     this.#home.goodbye();

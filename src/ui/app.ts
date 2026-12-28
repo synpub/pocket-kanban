@@ -4,13 +4,14 @@ import { adoptRescued, forget, rescue, rescuedTabs, type Rescued } from '../boar
 import { countCards, countFilters, matcher, NO_FILTER, savedFilter, saveFilter, type Filter } from '../board/filter';
 import type { Mark, OpenBoard } from '../board/open-board';
 import { ClosedTabs, holdTab } from '../board/tabs';
+import { cardOfTrail, goOn, startTrail, type Trail } from '../board/trail';
 import { dayOf } from '../board/dates';
 import { nudgeNote, placeNote } from '../board/whiteboards';
 import { messageFor } from '../errors';
 import { cardOf } from '../history/names';
 import { LANGUAGE, languageFor, t } from '../i18n';
 import type { Op } from '../model/schema';
-import { cardsIn, columnsOf } from '../model/select';
+import { cardsIn, columnsOf, isOnBoard } from '../model/select';
 import type { BoardState, Card, Spot } from '../model/types';
 import { settings, watchSettings } from '../settings/settings';
 import { isReading, setReading } from './access';
@@ -21,6 +22,7 @@ import type { BoardCommands } from './commands';
 import { toolButton } from './parts';
 import { confirmArchive } from './dialogs';
 import { el, isTyping } from './dom';
+import { CardSteps } from './detail/card-steps';
 import { CardPanel } from './detail/panel';
 import { FilterBox } from './filter-box';
 import { HelpView } from './help-view';
@@ -29,9 +31,11 @@ import type { BoardEvents, BoardHost, MakeHost } from './host';
 import { icon } from './icons';
 import { leave, takeLeft, whenFree, working } from './language-change';
 import { SettingsView } from './settings-view';
+import { NOTICES_HASH, targetOf } from './places';
 import { Stage } from './stage';
 import { StepButtons } from './step-buttons';
 import { stepMessage } from './step-message';
+import { withMentions } from './mentions';
 import { Messages } from './messages';
 import { Views } from './views';
 import { spokenPlace } from './whiteboard-view';
@@ -72,8 +76,9 @@ export class App implements BoardCommands {
   /** While undoing: what disappears then is not the work of another tab. */
   #stepping = 0;
   #changingLanguage = false;
-  /** The card to open as soon as this one is closed. */
-  #next: string | null = null;
+  /** The card to open as soon as this one is closed, and which way the user is going through those already seen. */
+  #next: { readonly trail: Trail; readonly by?: -1 | 1 } | null = null;
+  #trail: Trail | null = null;
   /** For screen readers: what can be done with the keys. */
   readonly #cardHelp = el('p', { attrs: { id: 'card-help', hidden: true } });
   readonly #columnHelp = el('p', { attrs: { id: 'column-help', hidden: true } });
@@ -90,6 +95,7 @@ export class App implements BoardCommands {
       keep: (why, words, onClose, buttons) => this.#messages.keep(why, words, onClose, buttons),
       open: (id) => this.#open(id),
       openLatest: () => this.#openLatest(),
+      openCard: (board, card) => this.#goTo(board, card),
       openOver: (title, content) => this.#openOver(title, content),
       setAside: () => this.#setAside(),
       typing: () => this.#view?.texts.length ?? 0,
@@ -195,11 +201,12 @@ export class App implements BoardCommands {
     return saved;
   }
 
-  openCard(id: string): void {
+  openCard(id: string, trail = startTrail(id), by?: -1 | 1): void {
     const state = this.#board.state;
     if (this.#panel || !state) return;
     const drafts = new Drafts(state.id, id);
     const lost = takeLost(drafts, state.cards[id], true);
+    const steps = new CardSteps(trail, (to, way) => { this.#next = { trail: to, by: way }; panel.close(); });
     const panel = new CardPanel({
       id,
       drafts,
@@ -210,18 +217,28 @@ export class App implements BoardCommands {
       say: (text) => this.#messages.say(text),
       show: (text, action) => this.#messages.show(text, action),
       offerUndo: (text, before) => this.#offerUndo(text, before),
-      openOther: (other) => { this.#next = other; panel.close(); },
+      ...(this.#host.people ? { people: () => this.#host.people!() } : {}),
+      openOther: (other) => this.#openNext(other),
       keep: (why, words) => this.#keep(why, words),
-    }, {
+    }, steps, {
       onMove: (col) => this.moveCard(id, col, Infinity),
       onArchive: () => void this.#archiveCard(id, () => panel.close()),
       onClose: (gone) => this.#closed(drafts, gone),
     });
     if (lost.length) this.#keep(t.said.changedElsewhere, lost);
     this.#panel = panel;
+    this.#trail = trail;
+    this.#host.onCard?.({ board: state.id, card: id });
     panel.open(state);
     // Everything outside an open dialog is out of reach, messages included.
     panel.dialog.append(this.#messages.element);
+    if (by) steps.focus(by);
+  }
+
+  /** From the card that is open. */
+  #openNext(card: string): void {
+    this.#next = { trail: goOn(this.#trail!, card) };
+    this.#panel!.close();
   }
 
   renameCard(id: string, title: string): Promise<boolean> {
@@ -489,12 +506,13 @@ export class App implements BoardCommands {
 
   #closed(drafts: Drafts, gone: boolean): void {
     this.#panel = null;
+    this.#host.onCard?.(null);
     this.#root.append(this.#messages.element);
     const next = this.#next;
     this.#next = null;
     // Left for later, if this card was among them.
     void this.#try(() => this.#closedTabs.look());
-    if (!gone && next !== null && this.#board.state?.cards[next]) return this.openCard(next);
+    if (!gone && next && this.#board.state?.cards[cardOfTrail(next.trail)]) return this.openCard(cardOfTrail(next.trail), next.trail, next.by);
     if (!gone) return void this.#tellIfHidden(drafts.card);
     const card = this.#board.state?.cards[drafts.card];
     // Those of an archived card stay with it, too.
@@ -531,7 +549,7 @@ export class App implements BoardCommands {
       const words = this.#takeDrafts(this.#current);
       if (words.length) this.#keep(t.org.said.readOnlyUnsaved, words);
     } else {
-      this.#savePending();
+      void this.#try(() => this.#savePending());
     }
     void this.#try(async () => {
       const [mine, others] = await Promise.all([this.#host.list(), this.#host.elsewhere?.()]);
@@ -544,12 +562,18 @@ export class App implements BoardCommands {
   }
 
   /** What the page had no time to save the last time, for example because it was reloaded. */
-  #savePending(): void {
+  async #savePending(): Promise<void> {
+    const board = this.#current;
+    // What was kept here may not know yet everybody who can be mentioned.
+    if (!drafted().some((drafts) => drafts.board === board)) return;
+    await this.#host.arrived?.();
+    if (this.#board.state?.id !== board || this.#board.readOnly) return;
     let pending: ReturnType<typeof pendingOps> = [];
-    void this.#board.change((state) => {
+    const saved = await this.#board.change((state) => {
       pending = pendingOps(state);
-      return pending.map(({ op }) => op);
-    }).then((saved) => { if (saved) for (const { done } of pending) done(); });
+      return pending.map(({ op }) => (this.#host.people ? withMentions(op, state, this.#board.me) : op));
+    });
+    if (saved) for (const { done } of pending) done();
   }
 
   /** The page follows what the person can do on the board, also if it changes while they are using it. */
@@ -627,16 +651,41 @@ export class App implements BoardCommands {
     }
     // Another one may have been chosen while this was on its way.
     if (this.#current !== id) return;
-    // Not a new step in the history: Back leaves the board instead of going through all those opened.
-    history.replaceState(null, '', `#${id}`);
+    this.#showAddress(id);
     if (!this.#board.state) this.#empty(id, [el('p', { text: t.org.opening, attrs: { role: 'status' } })]);
   }
 
   async #openFromAddress(): Promise<void> {
-    const id = location.hash.slice(1);
-    if (id && id === this.#current) return;
-    if (id && (await this.#host.list()).some((board) => board.id === id)) await this.#open(id);
-    else await this.#openLatest();
+    const { hash } = location;
+    const target = targetOf(hash);
+    if (hash === NOTICES_HASH && this.#host.showNotices) {
+      if (this.#current === null) await this.#openLatest();
+      else this.#showAddress(this.#current);
+      return this.#host.showNotices();
+    }
+    if (target && target.board === this.#current && !target.card) return;
+    if (!target || !(await this.#host.list()).some((board) => board.id === target.board)) {
+      await this.#openLatest();
+      return target?.card ? this.#messages.show(t.org.notices.gone) : undefined;
+    }
+    await (target.card ? this.#goTo(target.board, target.card) : this.#open(target.board));
+  }
+
+  /** Not a new step in the history: Back leaves the board instead of going through all those opened. */
+  #showAddress(board: string): void { history.replaceState(null, '', `#${board}`); }
+
+  async #goTo(board: string, card: string): Promise<void> {
+    if (board === this.#current) {
+      this.#showAddress(board);
+      this.#over?.dialog.close();
+    } else await this.#open(board);
+    const isThere = (): boolean => this.#board.state?.id === board && isOnBoard(this.#board.state, card);
+    // It may be newer than what was already here. Without a connection nobody can know.
+    if (!isThere() && await this.#host.arrived?.() === false) return this.#current === board ? this.#messages.show(t.org.problems.offline) : undefined;
+    if (this.#current !== board || this.#panel?.drafts.card === card) return;
+    if (!isThere()) return this.#messages.show(t.org.notices.gone);
+    if (!this.#panel) return this.openCard(card);
+    this.#openNext(card);
   }
 
   async #openLatest(): Promise<void> {

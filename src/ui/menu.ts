@@ -1,5 +1,5 @@
 import { el } from './dom';
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 
 export type MenuItem =
   | 'separator'
@@ -8,6 +8,7 @@ export type MenuItem =
   | {
     readonly label: string;
     readonly run: () => void;
+    readonly icon?: IconName;
     readonly disabled?: boolean;
     /** Shows whether the item is on. */
     readonly checked?: boolean;
@@ -16,20 +17,20 @@ export type MenuItem =
     readonly danger?: boolean;
   };
 
+const marks = (name: IconName | undefined): readonly SVGSVGElement[] => (name ? [icon(name)] : []);
+
 function itemView(item: MenuItem, close: () => void): HTMLElement {
   if (item === 'separator') return el('hr', { attrs: { role: 'separator' } });
   if ('group' in item) {
     return el('div', { class: 'menu-group', attrs: { role: 'group', 'aria-label': item.group } }, el('p', { text: item.group, attrs: { 'aria-hidden': 'true' } }), ...item.items.map((one) => itemView(one, close)));
   }
-  const { label, run, disabled = false, checked, radio = false, danger = false } = item;
+  const { label, run, icon: name, disabled = false, checked, radio = false, danger = false } = item;
   const role = checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox';
-  const button = el('button', {
+  return el('button', {
     class: danger ? 'danger' : '',
     attrs: { type: 'button', role, disabled, tabindex: -1, ...(checked === undefined ? {} : { 'aria-checked': String(checked) }) },
     on: { click: () => { close(); run(); } },
-  }, el('span', { text: label }));
-  if (checked) button.append(icon('check'));
-  return button;
+  }, el('span', { class: 'menu-mark' }, ...marks(checked ? 'check' : name)), el('span', { class: 'menu-name', text: label }));
 }
 
 /** The last one opened by each button. */

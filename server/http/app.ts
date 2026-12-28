@@ -83,7 +83,10 @@ async function respond(options: AppOptions, found: Match, request: Request): Pro
     throw error;
   });
   // Also after a refusal, which may have ended a session. If a board does not answer, it will be told later.
-  if (request.method !== 'GET') await tellBoards(options);
+  if (request.method !== 'GET') {
+    options.lines.hangUp(options.db);
+    await tellBoards(options);
+  }
   if (!response.headers.getSetCookie().some(isForSession)) renewed.forEach((each) => response.headers.append('set-cookie', each));
   return response;
 }

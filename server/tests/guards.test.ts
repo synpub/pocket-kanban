@@ -4,7 +4,9 @@ import { newId } from '../../src/model/ids';
 import { WORK } from '../../src/sync/protocol';
 import { SERVER_LIMITS } from '../core/limits';
 import { COSTS, Pace, PACE } from '../core/pace';
+import { migrate, ORG_SCHEMA } from '../core/schema';
 import { newOrg, openBoard, ORIGIN, send, type Browser, type TestOrg } from './helpers';
+import { memoryDb } from './memory-db';
 import type { Socket } from './world';
 
 /** What a person, or a program, could do to the others on purpose or by accident. */
@@ -179,7 +181,7 @@ describe('access', () => {
   it('to a deleted board does not come back with news that were on their way', async () => {
     const { db, board } = org.server.world.home(org.alpha);
     await org.admin.ok('DELETE', `/api/boards/${org.alpha}`, { name: 'Alpha' });
-    board.tell(org.alpha, { version: 99, start: { by: org.adminId, name: 'Alpha', description: '', color: null }, people: [{ id: org.adminId, name: 'Anna Rossi', rights: 'admin' }], erased: [], ended: [] });
+    board.tell(org.alpha, { version: 99, start: { by: org.adminId, name: 'Alpha', description: '', color: null }, people: [{ id: org.adminId, name: 'Anna Rossi', nickname: 'anna', rights: 'admin' }], erased: [], ended: [] });
     expect(db.all("SELECT name FROM sqlite_master WHERE type = 'table'")).toEqual([]);
   });
 });
@@ -201,6 +203,16 @@ describe('a new name', () => {
     for (let n = 0; n < PACE.burst / COSTS.profile; n += 1) expect((await change(n)).status).toBe(200);
     expect((await change(100)).error?.code).toBe('too-many-attempts');
   });
+});
+
+it('the boards from before the nicknames have to be told them', () => {
+  const db = memoryDb();
+  migrate(db, ORG_SCHEMA.slice(0, 6));
+  db.all("INSERT INTO users (id, first_name, last_name, nickname, password, role, created_at) VALUES ('u', 'Anna', 'Rossi', 'anna', 'x', 'admin', 1)");
+  db.all("INSERT INTO boards (id, name, description, created_at, created_by, version, told) VALUES ('b', 'Home', '', 1, 'u', 3, 3)");
+  migrate(db, ORG_SCHEMA);
+  migrate(db, ORG_SCHEMA);
+  expect(db.all('SELECT version, told FROM boards')).toEqual([{ version: 4, told: 3 }]);
 });
 
 describe('a batch', () => {

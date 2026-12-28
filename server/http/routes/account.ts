@@ -51,7 +51,10 @@ export const ACCOUNT: readonly Route[] = [
     await changePassword(call.services, ownerIn(call), call.body);
     return call.services.db.transaction(() => new WithCookies(null, [knowDevice(call, call.user)]));
   }),
-  route('PUT /api/me/nickname', 'user', BODIES.nickname, (call) => changeNickname(call.services, ownerIn(call), call.body)),
+  route('PUT /api/me/nickname', 'user', BODIES.nickname, (call) => {
+    call.services.pace.take(call.user.id, COSTS.profile);
+    return changeNickname(call.services, ownerIn(call), call.body);
+  }),
   // While it is being written: only who is already in may ask, and not for all the nicknames there are.
   route('POST /api/me/nickname/look', 'user', BODIES.lookAtNickname, ({ services: { db, pace }, user, body }) => {
     pace.take(user.id, COSTS.nickname);

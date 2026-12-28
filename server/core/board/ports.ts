@@ -1,3 +1,4 @@
+import type { NoticeKind } from '../../../src/org/notices';
 import type { Color } from '../../../src/model/types';
 import type { HistoryPage } from '../../../src/sync/protocol';
 import type { Rights } from '../../../src/sync/ledger';
@@ -40,7 +41,30 @@ export interface BoardSpace {
 export interface BoardPerson {
   readonly id: string;
   readonly name: string;
+  readonly nickname: string;
   readonly rights: Rights;
+  /** What they want to be told about, if it is not the usual. */
+  readonly wishes?: readonly NoticeKind[];
+}
+
+/** Something that happened to a card, to be told to these people (F2-280). */
+export interface Notice {
+  /** Of the first op of the change. */
+  readonly seq: number;
+  readonly at: number;
+  readonly author: string;
+  readonly kind: NoticeKind;
+  readonly card: string;
+  readonly title: string;
+  /** How many other cards it happened to. */
+  readonly more: number;
+  readonly people: readonly string[];
+}
+
+/** What a board has to tell the Org: notices, and then cards deleted forever, of which nothing must be left. */
+export interface NewsForOrg {
+  readonly notices: readonly Notice[];
+  readonly gone: readonly string[];
 }
 
 /** All that the Org knows about a board, each time that something changes. */
@@ -96,6 +120,8 @@ export interface BoardServices {
   readonly copy: (board: string, copy: BoardCopy) => Promise<void>;
   /** Tells the Org how much room it takes. False if the whole server has no more. */
   readonly tellSpace: (board: string, space: BoardSpace) => Promise<boolean>;
+  /** It can be repeated. */
+  readonly tellOrg: (board: string, news: readonly NewsForOrg[]) => Promise<void>;
   /** Asks for `wake` to be called at that time, or before. */
   readonly wakeAt: (time: number) => void;
   /** Deletes everything. */

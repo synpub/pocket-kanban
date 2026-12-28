@@ -10,6 +10,7 @@ const card = pick('card1', 'card2', 'card3');
 const whiteboard = pick('wall1', 'wall2');
 const label = pick('label1', 'label2');
 const person = fc.oneof(pick('anna', 'luca'), fc.constant(USER));
+const nickname = fc.constantFrom('anna', 'luca.b');
 const item = pick('item1', 'item2');
 const list = pick('list1', 'list2');
 const pos = fc.constantFrom('a0', 'a1', 'a2', 'Zz');
@@ -42,8 +43,8 @@ export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
   'label.add': fc.record({ t: t('label.add'), id: label, name: text, color: fc.constantFrom('red', 'blue') }),
   'label.set': fc.record({ t: t('label.set'), id: label, name: text }),
   'label.remove': fc.record({ t: t('label.remove'), id: label }),
-  'person.add': fc.record({ t: t('person.add'), id: person, name: text }),
-  'person.set': fc.record({ t: t('person.set'), id: person, name: text }),
+  'person.add': fc.record({ t: t('person.add'), id: person, name: text, nickname }, { requiredKeys: ['t', 'id', 'name'] }),
+  'person.set': fc.record({ t: t('person.set'), id: person, name: text, nickname }, { requiredKeys: ['t', 'id', 'name'] }),
   'person.merge': fc.record({ t: t('person.merge'), from: person, to: person }),
   'person.erase': fc.record({ t: t('person.erase'), id: person }),
   'person.remove': fc.record({ t: t('person.remove'), id: person }),

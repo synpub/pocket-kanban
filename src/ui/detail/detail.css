@@ -8,10 +8,10 @@
 .panel-body { display: grid; align-content: start; gap: 22px; min-height: 100%; padding: 0 24px 32px; }
 .panel-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 8px; margin: 0 -24px; padding: 14px 18px 12px; border-bottom: 1.5px solid var(--thread); background: var(--hem); }
 .panel-head .icon-button { width: 34px; height: 34px; }
+.card-steps { display: flex; flex: none; gap: 2px; margin-left: -6px; }
 .panel .title { flex: 1; min-width: 0; border-color: transparent; background: none; font-size: 1.25rem; font-weight: 650; }
 .panel .title:hover, .panel .title:focus { background: var(--card); }
-.column-choice { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 7px 10px 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); font-weight: 600; }
-.column-choice:hover, .column-choice[aria-expanded='true'] { border-color: var(--ink); }
+.column-choice { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 6px 9px 6px 12px; font-weight: 600; }
 .column-choice > span:not(.column-choice-label) { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .column-choice-label { color: var(--muted); font-size: 0.86rem; font-weight: 450; }
 .column-choice > svg { color: var(--muted); transition: rotate 0.15s; }
@@ -21,7 +21,7 @@
 .part { display: grid; gap: 8px; min-width: 0; }
 .part-head { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .part-head h2 { flex: 1; font-size: 0.95rem; font-weight: 650; }
-:where(.panel) :where(textarea, select, input[type='text'], input[type='date']) { padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: inherit; font: inherit; }
+:where(.panel) :where(textarea, input[type='text'], input[type='date']) { padding: 7px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: inherit; font: inherit; }
 .panel textarea { width: 100%; resize: none; field-sizing: content; }
 .panel input[type='text'] { flex: 1; min-width: 0; }
 .panel input[type='checkbox'] { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--action); }
@@ -51,7 +51,8 @@
 .due-status[data-status='overdue'] { padding: 1px 8px; border-radius: 5px; background: #a3221c; color: #fff; }
 
 /* The visual editor */
-.rich { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+.rich { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+.mention { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--thread) 24%, transparent); font-weight: 600; }
 .rich:focus-within { border-color: var(--ink); }
 .rich-top { position: sticky; top: 60px; z-index: 1; border-bottom: 1px solid var(--line); border-radius: 9px 9px 0 0; background: var(--card); }
 .rich-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; }
@@ -76,7 +77,6 @@
 /* Labels and people */
 .chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .assignee { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-.panel select { max-width: 100%; }
 .editing { display: grid; gap: 6px; }
 .picker { display: grid; gap: 10px; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
 .picker form { display: grid; gap: 10px; }
@@ -173,7 +173,7 @@
 
 /* The calendar */
 .due-button { anchor-name: --due; }
-.calendar { position: fixed; inset: auto; margin: 6px 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: var(--lifted); position-anchor: --due; position-area: bottom span-right; position-try-fallbacks: flip-block; }
+.calendar { position: fixed; inset: auto; margin: 6px 0; padding: 10px; position-anchor: --due; position-area: bottom span-right; position-try-fallbacks: flip-block; }
 .calendar:popover-open { display: grid; gap: 6px; justify-items: center; }
 .calendar-head { display: flex; align-items: center; width: 100%; }
 .month { flex: 1; min-width: 130px; font-weight: 650; text-align: center; }

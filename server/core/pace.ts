@@ -6,7 +6,7 @@ import { Refused } from './refused';
  */
 export const PACE = { burst: 20_000, perSecond: 100 } as const;
 /** How much each thing costs. An op costs 1. */
-export const COSTS = { hello: 400, history: 100, nickname: 100, profile: 1_000 } as const;
+export const COSTS = { hello: 400, history: 100, nickname: 100, profile: 1_000, notices: 200, wishes: 1_000, line: 200, push: 1_000 } as const;
 const REMEMBERED = 1_000;
 
 /** Kept in memory: it only counts while somebody is in a hurry. */

@@ -137,10 +137,10 @@ it('whatever happens on the way, everybody ends up with the board of the server,
   let refused = 0;
   await fc.assert(fc.asyncProperty(fc.array(command, { minLength: 10, maxLength: 80, size: 'max' }), async (commands) => {
     const clock = { now: Date.UTC(2027, 0, 1) };
-    const world = new World(() => clock.now, { copy: () => {}, space: () => true, boardSpace: () => true });
+    const world = new World(() => clock.now, { copy: () => {}, space: () => true, boardSpace: () => true, hear: () => {} });
     world.home(BOARD).board.tell(BOARD, {
       version: 1, start: { by: PEOPLE[0], name: 'Shared', description: '', color: null }, erased: [], ended: [],
-      people: PEOPLE.map((id, n) => ({ id, name: `Person ${n}`, rights: n === 0 ? 'admin' : 'edit' })),
+      people: PEOPLE.map((id, n) => ({ id, name: `Person ${n}`, nickname: `person${n}`, rights: n === 0 ? 'admin' : 'edit' })),
     });
     const clients = PEOPLE.map((user) => new Client(user, world));
     await settle(clients);

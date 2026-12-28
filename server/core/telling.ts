@@ -3,6 +3,7 @@ import { cut } from '../../src/board/text';
 import { LIMITS } from '../../src/model/limits';
 import type { Color } from '../../src/model/types';
 import { dropOldCopies } from './copies';
+import { readKinds } from './notices';
 import type { Db, Services } from './ports';
 import { adminsOf } from './users';
 
@@ -15,13 +16,22 @@ const BOARD = 'SELECT id, version, told, name, description, color, created_by AS
 /** First and last name, as everybody on a board sees them. */
 export const fullName = ({ firstName, lastName }: { readonly firstName: string; readonly lastName: string }): string => cut(`${firstName} ${lastName}`, LIMITS.name);
 
-function newsFor(db: Db, { id, version, name, description, color, by }: BoardRow): BoardNews {
-  const people = db.all<{ id: string; firstName: string; lastName: string; rights: 'edit' | 'read' }>(
-    'SELECT id, first_name AS firstName, last_name AS lastName, rights FROM access JOIN users ON users.id = access.user WHERE board = ? ORDER BY created_at, id', id,
+/** Everybody who can see it. Admins come first. */
+export function peopleOn(db: Db, board: string): readonly BoardPerson[] {
+  const people = db.all<{ id: string; firstName: string; lastName: string; nickname: string; rights: 'edit' | 'read' }>(
+    'SELECT id, first_name AS firstName, last_name AS lastName, nickname, rights FROM access JOIN users ON users.id = access.user WHERE board = ? ORDER BY created_at, id', board,
   );
+  const wishes = new Map(db.all<{ user: string; kinds: string }>('SELECT user, kinds FROM wishes WHERE board = ?', board).map(({ user, kinds }) => [user, readKinds(kinds)]));
+  return [...adminsOf(db).map((admin) => ({ ...admin, rights: 'admin' as const })), ...people].map((person): BoardPerson => {
+    const wanted = wishes.get(person.id);
+    return { id: person.id, name: fullName(person), nickname: person.nickname, rights: person.rights, ...(wanted ? { wishes: wanted } : {}) };
+  });
+}
+
+function newsFor(db: Db, { id, version, name, description, color, by }: BoardRow): BoardNews {
   return {
     version, start: { by, name, description, color },
-    people: [...adminsOf(db).map((admin) => ({ ...admin, rights: 'admin' as const })), ...people].map((person): BoardPerson => ({ id: person.id, name: fullName(person), rights: person.rights })),
+    people: peopleOn(db, id),
     erased: db.all<{ id: string }>('SELECT id FROM users WHERE erased = 1').map((user) => user.id),
     ended: db.all<{ session: string }>('SELECT session FROM ended WHERE board = ?', id).map(({ session }) => session),
   };

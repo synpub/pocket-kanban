@@ -47,6 +47,41 @@ test('counts the cards that a card depends on, and those completed', async ({ pa
   await part(page, 'Timeline').getByText('No longer depends on “three”').waitFor();
 });
 
+test('goes back and forward through the cards opened one from another', async ({ page }) => {
+  await createBoard(page);
+  await addCards(page, 'To do', 'one', 'two', 'three');
+  await dependOn(page, 'two', 'three');
+  await dependOn(page, 'one', 'two');
+  await card(page, 'one').click();
+  const steps = page.getByRole('group', { name: 'Cards already seen' });
+  const [back, forward] = [steps.getByRole('button', { name: /^Back/ }), steps.getByRole('button', { name: /^Forward/ })];
+  await expect(steps).toBeHidden();
+  await needs(page).getByRole('button', { name: 'two', exact: true }).click();
+  await expect(panel(page)).toHaveAccessibleName('two');
+  await needs(page).getByRole('button', { name: 'three', exact: true }).click();
+  await expect(panel(page)).toHaveAccessibleName('three');
+  await expect(forward).toHaveAttribute('aria-disabled', 'true');
+  await back.click();
+  await expect(panel(page)).toHaveAccessibleName('two');
+  await expect(forward).toHaveAccessibleName('Forward: three');
+  // From the keyboard, the focus stays where it can go on.
+  await expect(back).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toHaveAccessibleName('one');
+  await expect(forward).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toHaveAccessibleName('two');
+  // What is archived from here is no longer on the way.
+  await forward.click();
+  await panel(page).getByRole('button', { name: 'Archive', exact: true }).click();
+  await answer(page, 'Archive');
+  await expect(panel(page)).toHaveCount(0);
+  // It starts again from the next card.
+  await card(page, 'two').click();
+  await expect(steps).toBeHidden();
+});
+
 test('still counts what is archived, and forgets what is deleted forever', async ({ page }) => {
   await createBoard(page);
   await addCards(page, 'To do', 'one');

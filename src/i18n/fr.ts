@@ -296,6 +296,9 @@ export const fr: Words = {
   },
 
   detail: {
+    visited: 'Cartes déjà vues',
+    back: (title) => (title === undefined ? 'Précédent' : `Précédent\u00a0: ${title}`),
+    forward: (title) => (title === undefined ? 'Suivant' : `Suivant\u00a0: ${title}`),
     color: 'Couleur',
     noColor: 'Aucune couleur',
     title: 'Titre',
@@ -596,6 +599,7 @@ export const fr: Words = {
     labelRemove: (label) => `Suppression ${of(label === undefined ? 'une étiquette' : theLabel(label))}`,
     personAdd: (name) => `Nouvelle personne : ${name}`,
     personRename: (name, person = 'Quelqu’un') => `${person} s’appelle maintenant ${name}`,
+    personNickname: (person) => `Nom d’utilisateur de ${person} modifié`,
     personMerge: (person = 'quelqu’un') => `Fusion de ${person} avec une autre personne`,
     personRemove: (person = 'quelqu’un') => `Personne retirée : ${person}`,
     personErase: 'Nom d’une personne partie effacé',

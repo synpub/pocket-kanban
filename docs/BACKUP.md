@@ -41,8 +41,9 @@ A program that restores a backup must check the whole file against `index.json` 
 | `users` | `id`, `firstName`, `lastName`, `nickname`, `password`, `role` (`admin` or `user`), `createdAt`, `removedAt`, `erased`. The password is its Argon2id hash in the usual `$argon2id$…` form. Who was removed has no nickname and no password |
 | `boards` | `id`, `name`, `description`, `color`, `createdAt`, `createdBy` |
 | `access` | Who can see what: `user`, `board`, `rights` (`edit` or `read`). Admins can see everything |
+| `wishes` | Optional. What a person wants to be told about, on the boards where it is not the usual: `user`, `board`, `kinds` (any of `mentioned`, `assigned`, `done`, `commented`, `created`) |
 
-Sessions, invitations, links and the keys of an external storage are not in the backup.
+Sessions, invitations, links, the keys of an external storage, the list of the notifications and the browsers that receive them are not in the backup.
 
 ### `board.jsonl`
 

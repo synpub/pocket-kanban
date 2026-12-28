@@ -1,4 +1,5 @@
 import { grammarOf } from '../grammar';
+import { notices } from '../notices/en';
 
 const { quote: q, number, count, stop } = grammarOf('en', '“', '”');
 const changes = (n: number): string => count(n, 'change', 'changes');
@@ -6,7 +7,8 @@ const changes = (n: number): string => count(n, 'change', 'changes');
 /** The texts of the shared boards: signing in, the profile, the administration. As in `../en.ts`. */
 export const org = {
   /** Instead of a name that was erased. */
-  formerMember: 'Former member',
+  formerMember: notices.formerMember,
+  notices,
   /** Somebody typed in by hand, on a shared board. */
   noAccount: (name: string): string => `${name} (no account)`,
   /** The author of what the server does by itself. */

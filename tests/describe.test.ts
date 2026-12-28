@@ -91,6 +91,10 @@ describe('the words of the history', () => {
     if (onCard) expect(words(op, before)[1]).toBe(onCard);
   });
   it('cover every op', () => expect([...told].toSorted()).toEqual([...OP_TYPES].toSorted()));
+  it('tell a new nickname from a new name', () => {
+    const { entries, state } = logged([{ t: 'person.add', id: 'u:eva000000000', name: 'Eva', nickname: 'eva' }, { t: 'person.set', id: 'u:eva000000000', name: 'Eva', nickname: 'eva2' }], start, ctx({ author: null, shared: true }));
+    expect(tell(entries[1]!, state).text).toBe('Changed the nickname of Eva');
+  });
   it('come with the two versions of a long text', () => {
     const { entries, state } = logged([{ t: 'card.set', id: CARD, desc: 'New' }, { t: 'comment.set', card: CARD, id: id('note'), text: 'Other' }]);
     expect(entries.map((entry) => tell(entry, state).versions)).toEqual([{ before: 'Steps', after: 'New' }, { before: 'See this, Luca', after: 'Other' }]);

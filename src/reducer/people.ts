@@ -1,6 +1,6 @@
 import { LIMITS } from '../model/limits';
 import { isUser } from '../model/schema';
-import type { BoardState, Card, Comment, OpContext } from '../model/types';
+import type { BoardState, Card, Comment, OpContext, Person } from '../model/types';
 import { mapCards, without, size, type Handlers } from './common';
 
 /** Written in place of a name that was erased, until each interface says it in its own language. */
@@ -14,6 +14,9 @@ export const currentPerson = (state: BoardState, id: string): string => state.me
 
 /** Only the server can touch those who have an account: nobody can take the place of somebody else. */
 const mayTouch = (id: string, { author, shared }: OpContext): boolean => !isUser(id) || (shared === true && author === null);
+
+/** A name typed in by hand cannot take the nickname of somebody. */
+const nicknamed = (id: string, nickname: string | undefined): Pick<Person, 'nickname'> => (nickname !== undefined && isUser(id) ? { nickname } : {});
 
 /** Replaces a person in a card, or removes them if `to` is null. */
 function replacePerson(card: Card, from: string, to: string | null): Card {
@@ -45,16 +48,17 @@ export const peopleHandlers: Handlers<
     return { ...state, labels: without(state.labels, (label) => label === id), cards };
   },
 
-  'person.add': (state, { id, name }, context) => {
+  'person.add': (state, { id, name, nickname }, context) => {
     if (!mayTouch(id, context)) return 'not-allowed';
     if (state.people[id] || state.merged[id]) return 'duplicate';
     if (!isUser(id) && Object.keys(state.people).filter((other) => !isUser(other)).length >= LIMITS.people) return 'limit';
-    return { ...state, people: { ...state.people, [id]: { id, name } } };
+    return { ...state, people: { ...state.people, [id]: { id, name, ...nicknamed(id, nickname) } } };
   },
-  'person.set': (state, { id, name }, context) => {
+  'person.set': (state, { id, name, nickname }, context) => {
     if (!mayTouch(id, context)) return 'not-allowed';
-    const person = state.people[id];
-    return person ? { ...state, people: { ...state.people, [id]: { ...person, name } } } : 'missing';
+    if (!state.people[id]) return 'missing';
+    const { nickname: _, ...person } = state.people[id];
+    return { ...state, people: { ...state.people, [id]: { ...person, name, ...nicknamed(id, nickname) } } };
   },
   'person.merge': (state, { from, to }) => {
     const target = currentPerson(state, to);

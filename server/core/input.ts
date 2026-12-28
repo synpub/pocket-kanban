@@ -1,5 +1,7 @@
 import * as v from 'valibot';
 import { FIELDS } from '../../src/model/schema';
+import { NOTICE_KINDS } from '../../src/org/notices';
+import { isPushService } from '../../src/org/push-services';
 import { NICKNAME } from '../../src/org/nicknames';
 import { SERVER_LIMITS } from './limits';
 import { Refused } from './refused';
@@ -54,6 +56,10 @@ export const BODIES = {
   rights: v.strictObject({ rights: v.nullable(rights) }),
   role: v.strictObject({ role: v.picklist(['admin', 'user']) }),
   removal: v.strictObject({ erase: may(v.boolean(), false) }),
+  /** The kinds of notices that they want from a board. */
+  wishes: v.strictObject({ kinds: v.pipe(v.array(v.picklist(NOTICE_KINDS)), v.maxLength(NOTICE_KINDS.length)) }),
+  readNotices: v.union([v.strictObject({ board, card: FIELDS.id }), v.strictObject({ until: v.pipe(v.number(), v.integer(), v.minValue(0)) })]),
+  push: v.strictObject({ endpoint: v.pipe(v.string(), v.maxLength(1_000), v.check(isPushService, 'not a push service')) }),
   invitation: v.variant('role', [
     v.strictObject({ ...invited, role: v.literal('admin') }),
     v.strictObject({ ...invited, role: v.literal('user'), boards: invitedTo }),

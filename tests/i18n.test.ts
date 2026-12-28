@@ -84,7 +84,7 @@ const samples = (say: Say, flag: boolean, n: number): readonly unknown[] => /^\(
 const facts = (text: string): readonly string[] => [...new Set(text.match(/\b(?:[A-Z]{3,}|2|7)\b/g)?.filter((word) => word !== 'ZIP'))].sort();
 
 /** Right in more than one language. */
-const SAME = /^(dateSeparator|fileSize\.units\.\d|colors\.orange|boards\.name|people\.name|editor\.(code|link|keys\.(Mod|Alt))|page\.messages|shortcuts\.keys\.\d\.0|column\.cards|card\.role|settings\.(cards|normal|dates|format|color|parts\.labels)|labels\.(title|color)|filter\.(labels|state)|popup\.(link|board)|checklists\.(title|initial)|detail\.(description|color)|archive\.cards|whiteboards\.backgrounds\.(business-model|value-proposition)|boards\.menu|org\.(form\.(password|description)|profile\.password|status\.offline|admin\.roles\.admin))$/;
+const SAME = /^(dateSeparator|fileSize\.units\.\d|colors\.orange|boards\.name|people\.name|editor\.(code|link|keys\.(Mod|Alt))|page\.messages|shortcuts\.keys\.\d\.0|column\.cards|card\.role|settings\.(cards|normal|dates|format|color|parts\.labels)|labels\.(title|color)|filter\.(labels|state)|popup\.(link|board)|checklists\.(title|initial)|detail\.(description|color)|archive\.cards|whiteboards\.backgrounds\.(business-model|value-proposition)|boards\.menu|org\.(form\.(password|description)|profile\.password|status\.offline|notices\.(board|title)|admin\.roles\.admin))$/;
 
 describe('the translations', () => {
   it.each(LANGUAGES.filter((language) => language !== 'en'))('leave nothing in English: %s', async (language) => {
@@ -126,7 +126,7 @@ describe('the translations', () => {
     expect(de.step.undone('Archiviert')).toBe('Rückgängig gemacht: Archiviert.');
   });
   it('do not let French punctuation go to a new line', () => {
-    const source = ['src/i18n/fr.ts', 'src/i18n/org/fr.ts'].map((file) => readFileSync(file, 'utf8')).join('\n');
+    const source = ['src/i18n/fr.ts', 'src/i18n/org/fr.ts', 'src/i18n/notices/fr.ts'].map((file) => readFileSync(file, 'utf8')).join('\n');
     const strings = [...source.matchAll(/'([^'\n]*)'/g)].map(([, text]) => text!);
     expect(strings.filter((text) => BREAKS.test(text))).toEqual([]);
   });

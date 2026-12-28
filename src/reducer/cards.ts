@@ -24,7 +24,7 @@ export const cardHandlers: Handlers<
     };
     return { ...state, cards: { ...state.cards, [id]: card } };
   },
-  'card.set': (state, { t: _, id, ...change }) => updateCard(state, id, (card) => ({ ...card, ...change })),
+  'card.set': (state, { t: _, id, mentions: __, ...change }) => updateCard(state, id, (card) => ({ ...card, ...change })),
   'card.move': (state, { id, col, pos }) =>
     updateCard(state, id, (card) => (state.cols[col] ? { ...card, col, pos } : 'missing')),
   'card.archive': (state, { id }) => updateCard(state, id, (card) => ({ ...card, archived: true })),

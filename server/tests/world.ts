@@ -1,5 +1,5 @@
 import { SharedBoard } from '../core/board/board';
-import type { Admitted, BoardCopy, Boards, BoardSpace, Connection, FilesOfBoards } from '../core/board/ports';
+import type { Admitted, BoardCopy, Boards, BoardSpace, Connection, FilesOfBoards, NewsForOrg } from '../core/board/ports';
 import { FileKeeper, type FileSpace } from '../core/files/keeper';
 import { ONLY_HERE, type Places } from '../core/files/place';
 import type { FileStore } from '../core/files/ports';
@@ -55,7 +55,7 @@ export class World {
   pause: (() => Promise<void>) | null = null;
   filesWakeAt: number | null = null;
 
-  constructor(private readonly now: () => number, private readonly org: { copy(board: string, copy: BoardCopy): void; space(object: string, space: FileSpace): boolean; boardSpace(board: string, space: BoardSpace): boolean }, private readonly places: Places = ONLY_HERE) {
+  constructor(private readonly now: () => number, private readonly org: { copy(board: string, copy: BoardCopy): void; space(object: string, space: FileSpace): boolean; boardSpace(board: string, space: BoardSpace): boolean; hear(board: string, news: readonly NewsForOrg[]): void }, private readonly places: Places = ONLY_HERE) {
     this.keeper = new FileKeeper({
       db: this.filesDb, now, wakeAt: (time) => { this.filesWakeAt = Math.min(this.filesWakeAt ?? time, time); },
       tellSpace: async (space) => { this.answer('org'); return org.space('files', space); },
@@ -96,6 +96,7 @@ export class World {
       db: home.db, now: this.now, connections: () => home.sockets.filter(({ isOpen }) => isOpen), files: this.files, space: this.space,
       tellSpace: async (board, space) => { this.answer('org'); return this.org.boardSpace(board, space); },
       copy: async (board, copy) => { this.answer('org'); this.org.copy(board, copy); },
+      tellOrg: async (board, news) => { this.answer('org'); this.org.hear(board, structuredClone(news)); },
       wakeAt: (time) => { home.wakeAt = Math.min(home.wakeAt ?? time, time); },
       wipe: async () => { for (const { name } of home.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'")) home.db.all(`DROP TABLE "${name}"`); },
     });

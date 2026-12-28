@@ -27,7 +27,8 @@ Your boards are only in your browser, so removing the extension deletes them. Ex
 Nothing is sent anywhere, and the content security policy of the extension makes Chrome block its requests to the network. See the [privacy policy](PRIVACY.md).
 
 - `storage` and `unlimitedStorage`: keep the boards and their attachments, without Chrome clearing them to make room
-- `alarms`: send later what you did on a shared board without a connection. Without a connected server, nothing is ever scheduled
+- `alarms`: send later what you did on a shared board without a connection, and ask every 5 minutes how many notifications you have. Without a connected server, nothing is ever scheduled
+- `notifications`: only if you turn on the system notifications of a server. Chrome asks you then
 - `activeTab`: read the title and address of the tab in front, only when you click the icon or use its shortcut
 
 ## Install from source

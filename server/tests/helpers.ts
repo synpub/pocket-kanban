@@ -1,5 +1,7 @@
 import { createApp } from '../http/app';
 import { guard } from '../http/guard';
+import { hear } from '../core/hearing';
+import { sendPushes } from '../core/push';
 import { tellBoards } from '../core/telling';
 import { Pace } from '../core/pace';
 import type { Db, Hasher } from '../core/ports';
@@ -11,6 +13,7 @@ import { serveCopy } from '../http/copies';
 import { serveFile } from '../http/files';
 import { serveOperator } from '../http/operator';
 import { backUpOrg, mustBeEmpty, restoreOrg } from '../core/backup/org';
+import { TestLines } from './lines';
 import { memoryDb } from './memory-db';
 import { World, type Socket } from './world';
 import { newId } from '../../src/model/ids';
@@ -57,6 +60,12 @@ export interface TestServer {
   readonly world: World;
   /** What was asked to happen later, for the Org. */
   readonly wake: () => Promise<void>;
+  /** The first time it asked for, or null. */
+  wakeAt: number | null;
+  readonly lines: TestLines;
+  /** What the push services receive, and what they answer. */
+  readonly pushed: { readonly endpoint: string; readonly headers: Readonly<Record<string, string>> }[];
+  pushStatus: number | null;
   now: number;
 }
 
@@ -67,13 +76,24 @@ export async function newServer({ files = DEFAULT_FILES, places }: { readonly fi
     copy: (board, copy) => copyBoard(db, board, copy),
     space: (object, space) => setFileSpace(db, files, object, space),
     boardSpace: (board, space) => setBoardSpace(db, board, space),
+    hear: (board, news) => hear(services, board, news),
   }, places);
   const server: TestServer = {
-    db, hasher, world, now: Date.UTC(2027, 0, 1),
+    db, hasher, world, now: Date.UTC(2027, 0, 1), wakeAt: null, lines: new TestLines(() => server.now), pushed: [], pushStatus: 201,
     serve: async (request) => guard(request) ?? await serveOperator(request, forOperator) ?? await serveFile(request, handle, world.store) ?? await serveCopy(request, handle, world.copies) ?? handle(request),
-    wake: () => tellBoards(services),
+    wake: async () => {
+      server.wakeAt = null;
+      await tellBoards(services);
+      await sendPushes(services);
+    },
   };
-  const services = { db, hasher, boards: world.boards, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => server.now), operatorKey: OPERATOR, version: '2.0.0', files };
+  const push = async (endpoint: string, headers: Readonly<Record<string, string>>): Promise<number> => {
+    server.pushed.push({ endpoint, headers });
+    if (server.pushStatus === null) throw new Error('It does not answer');
+    return server.pushStatus;
+  };
+  const wakeAt = (time: number): void => { server.wakeAt = Math.min(server.wakeAt ?? time, time); };
+  const services = { db, hasher, boards: world.boards, wakeAt, lines: server.lines, push, now: () => server.now, pace: new Pace(() => server.now), operatorKey: OPERATOR, version: '2.0.0', files };
   const forOperator = {
     ...world.operator, operatorKey: OPERATOR,
     org: {

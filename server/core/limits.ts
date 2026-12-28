@@ -34,6 +34,10 @@ export const SERVER_LIMITS = {
   historyPage: 50,
   /** How many contents of a copied board are asked for at a time: each is a call, and they are limited. */
   copiedFiles: 100,
+  /** How many messages to the push services at a time: on the free plan a request can make 50 calls (F2-285). */
+  pushes: 40,
+  /** How many times in a row a push service that does not answer is tried for the same news. */
+  pushTries: 5,
   /** In bytes, for the requests of this API. */
   body: 64 * 1024,
 } as const;
@@ -65,6 +69,12 @@ export const LASTS = {
   attempts: DAY,
   /** A board that has no room, because the whole server has none, asks again after this time. */
   noRoom: HOUR,
+  /** Several events close together make one system notification (F2-284). */
+  gathering: 10_000,
+  /** A push service that did not answer is tried again after this time. */
+  pushRetry: 5 * MINUTE,
+  /** How long a push service goes on trying, in seconds: then the news is old. */
+  pushed: 24 * 60 * 60,
   /** How often the old ones are deleted. */
   attemptsCleaning: HOUR,
 } as const;

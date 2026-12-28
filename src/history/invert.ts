@@ -53,7 +53,7 @@ function setBoardBack(state: BoardState, op: OpOf<'board.set'>): Ops {
 
 function invertInCard(card: Card, op: Op): Ops {
   switch (op.t) {
-    case 'card.set': { const { t: _, id: __, ...change } = op; return setBack(op, card, change); }
+    case 'card.set': { const { t: _, id: __, mentions: ___, ...change } = op; return setBack(op, card, change); }
     case 'card.move': return card.col === op.col && card.pos === op.pos ? [] : [{ t: 'card.move', id: op.id, col: card.col, pos: card.pos }];
     case 'card.place': {
       const now = card.places[op.whiteboard] ?? null;

@@ -173,7 +173,7 @@ export function erase(entry: LoggedOp, purged: ReadonlySet<string>): LoggedOp {
 const isAboutPerson = (op: Op, people: ReadonlySet<string>): boolean =>
   (op.t === 'card.assign' || op.t === 'card.order' ? people.has(op.person) : (op.t === 'person.add' || op.t === 'person.set' || op.t === 'person.erase') && people.has(op.id));
 const withoutName = (op: Op, people: ReadonlySet<string>): Op =>
-  ((op.t === 'person.add' || op.t === 'person.set') && people.has(op.id) ? { ...op, name: ERASED } : op);
+  ((op.t === 'person.add' || op.t === 'person.set') && people.has(op.id) ? { t: op.t, id: op.id, name: ERASED } : op);
 
 /** What is left of an entry when the names of some people are erased. The same one if it does not have them. */
 export function eraseNames(entry: LoggedOp, people: ReadonlySet<string>): LoggedOp {

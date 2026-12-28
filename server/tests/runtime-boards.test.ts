@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { createTestHarness } from 'wrangler';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { newId } from '../../src/model/ids';
 import { PROTOCOL, readFromServer, type FromClient, type FromServer } from '../../src/sync/protocol';
 import { Browser, OPERATOR, operator, PASSWORD, secretOf } from './helpers';
@@ -120,6 +120,43 @@ it('keeps a file of many parts, and gives it back only through a board', async (
   expect(response.headers.get('content-disposition')).toBe('attachment');
   expect(createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex')).toBe(sha);
   client.socket.close();
+});
+
+it('rings to who has something to know, whatever board they have open', async () => {
+  const { ticket } = await luca.ok('POST', '/api/me/line');
+  const line = new WebSocket(`${origin.replace('http', 'ws')}/api/me/connect?ticket=${ticket}`);
+  const heard: string[] = [];
+  let closed: number | null = null;
+  line.addEventListener('message', ({ data }) => heard.push(String(data)));
+  line.addEventListener('close', ({ code }) => { closed = code; });
+  await new Promise((resolve, reject) => { line.onopen = resolve; line.onerror = reject; });
+  line.send('ping');
+  await vi.waitFor(() => expect(heard).toEqual(['pong']));
+
+  const client = await Client.open(admin, board);
+  const [col, card] = [newId(), newId()];
+  client.send({ t: 'send', batches: [{ id: newId(), kind: 'do', ops: [
+    { t: 'col.add', id: col, name: 'To tell', pos: 'a2' }, { t: 'card.add', id: card, col, title: 'Call', pos: 'a0' }, { t: 'card.assign', id: card, person: lucaId, on: true },
+  ] }] });
+  await vi.waitFor(() => expect(heard).toEqual(['pong', 'news']), 5_000);
+  expect(await luca.ok('GET', '/api/me/notices/unread')).toMatchObject({ unread: 1, latest: [{ board, card, kind: 'assigned', title: 'Call', author: 'Anna Rossi' }] });
+  expect(await luca.ok('POST', '/api/me/notices/read', { board, card })).toEqual({ unread: 0, latest: [] });
+  await vi.waitFor(() => expect(heard).toHaveLength(3), 5_000);
+  client.socket.close();
+
+  expect((await luca.ok('GET', '/api/push')).key).toMatch(/^[\w-]{87}$/);
+  // The session of the line is over: so is the line.
+  const again = newBrowser();
+  await again.ok('POST', '/api/sign-in', { nickname: 'luca', password: PASSWORD });
+  const second = new WebSocket(`${origin.replace('http', 'ws')}/api/me/connect?ticket=${(await again.ok('POST', '/api/me/line')).ticket}`);
+  const over = new Promise<number>((resolve) => { second.addEventListener('close', ({ code }) => resolve(code)); });
+  await new Promise((resolve) => { second.onopen = resolve; });
+  await again.ok('POST', '/api/sign-out');
+  expect(await over).toBe(4001);
+  expect(closed).toBeNull();
+  // There is nothing to say on it.
+  line.send('hello');
+  await vi.waitFor(() => expect(closed).toBe(1008), 5_000);
 });
 
 it('refuses a connection without a good ticket', async () => {

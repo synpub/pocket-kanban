@@ -14,7 +14,7 @@ describe('the identity of the server', () => {
   it('stays the same when it starts again', async () => {
     const { createApp } = await import('../http/app');
     const before = await new Browser(server).ok('GET', '/api/server');
-    const again = await createApp({ db: server.db, hasher: server.hasher, boards: server.world.boards, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => 0), operatorKey: null, files: DEFAULT_FILES, version: '2.0.1', addressOf: () => '' });
+    const again = await createApp({ db: server.db, hasher: server.hasher, boards: server.world.boards, lines: server.lines, push: async () => 201, wakeAt: () => {}, now: () => server.now, pace: new Pace(() => 0), operatorKey: null, files: DEFAULT_FILES, version: '2.0.1', addressOf: () => '' });
     const after = await new Browser({ serve: again }).ok('GET', '/api/server');
     expect(after).toEqual({ ...before, version: '2.0.1' });
     expect(before).toMatchObject({ protocol: 1, ready: false });

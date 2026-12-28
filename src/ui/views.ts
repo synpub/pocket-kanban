@@ -74,12 +74,12 @@ export class Views {
     const current = whiteboard === null ? undefined : state.whiteboards[whiteboard];
     const all = whiteboardsOf(state);
     const items: MenuItem[] = [
-      { label: words.columns, radio: true, checked: !current, run: () => this.#choose({ whiteboard: null }) },
-      ...(all.length ? [{ group: words.title, items: all.map(({ id, name }) => ({ label: name, radio: true, checked: id === whiteboard, run: () => this.#choose({ whiteboard: id }) })) }] : []),
-      ...(isReading() ? [] : ['separator' as const, { label: words.new, run: () => void this.#create() }]),
+      { label: words.columns, icon: 'columns', radio: true, checked: !current, run: () => this.#choose({ whiteboard: null }) },
+      ...(all.length ? [{ group: words.title, items: all.map(({ id, name }) => ({ label: name, icon: 'note' as const, radio: true, checked: id === whiteboard, run: () => this.#choose({ whiteboard: id }) })) }] : []),
+      ...(isReading() ? [] : ['separator' as const, { label: words.new, icon: 'plus' as const, run: () => void this.#create() }]),
       ...(isReading() || !current ? [] : [
-        { label: words.rename, run: () => void this.#rename(current) },
-        { label: words.delete, danger: true, run: () => void this.#delete(current) },
+        { label: words.rename, icon: 'edit' as const, run: () => void this.#rename(current) },
+        { label: words.delete, icon: 'trash' as const, danger: true, run: () => void this.#delete(current) },
       ]),
     ];
     openMenu(this.button, words.view, items);

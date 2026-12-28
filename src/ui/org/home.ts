@@ -1,4 +1,4 @@
-import type { Me, SharedBoardInfo } from '../../org/answers';
+import type { Me, SharedBoardInfo, Unread } from '../../org/answers';
 import type { OrgApi } from '../../org/api';
 import type { MenuItem } from '../menu';
 import type { PageTools } from '../host';
@@ -17,6 +17,18 @@ export interface Farewell {
   readonly always: boolean;
 }
 
+export type AlertState = 'on' | 'off' | 'denied' | 'impossible';
+
+/** The notifications of the system, on this computer (F2-284). */
+export interface Alerts {
+  /** When they arrive. */
+  readonly text: string;
+  state(): Promise<AlertState>;
+  /** To be called directly in a click. */
+  turnOn(api: OrgApi): Promise<AlertState>;
+  turnOff(api: OrgApi): Promise<AlertState>;
+}
+
 /** Where the shared boards are used: in the web app of their server, or in the extension. */
 export interface Home {
   /** As in `Place`. */
@@ -30,6 +42,9 @@ export interface Home {
   readonly stale: boolean;
   /** Whether to tell about the extension. */
   readonly recommends: boolean;
+  readonly alerts: Alerts;
+  /** What the server has just said about the notices. `seen`: the person is looking at this page. */
+  heard(unread: Unread, seen: boolean): Promise<void>;
   /** The last board that was open. */
   last(): string | null;
   opened(board: string): void;

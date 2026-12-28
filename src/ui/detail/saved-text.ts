@@ -7,6 +7,8 @@ const SAVED_AFTER = 2000;
 export interface TextInput {
   value: string;
   readonly focused: boolean;
+  /** Something is being chosen, that will complete the text. */
+  readonly choosing?: boolean;
 }
 
 interface SavedTextOptions {
@@ -100,6 +102,7 @@ export class SavedText {
 
   #schedule(): void {
     clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => this.flush(), SAVED_AFTER);
+    // Half a nickname could be that of somebody else.
+    this.#timer = setTimeout(() => (this.#options.input.choosing ? this.#schedule() : this.flush()), SAVED_AFTER);
   }
 }

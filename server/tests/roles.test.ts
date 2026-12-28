@@ -35,6 +35,16 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
   'DELETE /api/me': [SIGNED_IN, () => ({ password: 'plum-Tractor-42' })],
   'GET /api/me/sessions': [SIGNED_IN],
   'DELETE /api/me/sessions/:session': [SIGNED_IN],
+  'GET /api/me/notices': [SIGNED_IN],
+  'GET /api/me/notices/unread': [SIGNED_IN],
+  'POST /api/me/notices/read': [SIGNED_IN, () => ({ until: 1 })],
+  'GET /api/me/wishes': [SIGNED_IN],
+  'PUT /api/boards/:board/wishes': [ON_ALPHA, () => ({ kinds: ['created'] })],
+  'GET /api/boards/:board/people': [ON_ALPHA],
+  'POST /api/me/line': [SIGNED_IN],
+  'GET /api/push': [SIGNED_IN],
+  'PUT /api/me/push': [SIGNED_IN, () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/x' })],
+  'DELETE /api/me/push': [SIGNED_IN],
   'GET /api/org': [SIGNED_IN],
   'PATCH /api/org': [ADMIN, () => ({ name: 'New' })],
   'GET /api/space': [ADMIN],
@@ -69,7 +79,7 @@ const ALLOWED: Readonly<Record<string, readonly [who: readonly Who[], body?: (or
 
 /** These requests answer that the secret, or the password, is wrong: it means that they were taken into consideration. */
 const PAST_THE_DOOR = new Set(['no-such-link', 'wrong-sign-in', 'last-admin', 'not-found', 'wrong-content']);
-const tables = ['org', 'users', 'boards', 'access', 'invitations', 'resets', 'setup_token', 'connections', 'connection_codes', 'file_space', 'deleted_boards', 'copies'];
+const tables = ['org', 'users', 'boards', 'access', 'invitations', 'resets', 'setup_token', 'connections', 'connection_codes', 'file_space', 'deleted_boards', 'copies', 'notices', 'wishes', 'pushes'];
 /** For who cannot see the board, it does not exist. */
 const hidden = (path: string, method: string, who: Who): boolean => who === 'other' && path.startsWith('/api/boards/:board') && (method === 'GET' || !ALLOWED[`${method} ${path}`]![0].every((each) => each === 'admin'));
 

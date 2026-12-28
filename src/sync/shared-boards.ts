@@ -46,6 +46,7 @@ export class SharedBoards implements OpenBoard {
   #files = new RecentFiles();
   #queue: Promise<void> = Promise.resolve();
   #arrived = Promise.withResolvers<boolean>();
+  #complete = Promise.withResolvers<boolean>();
 
   constructor(options: SharedBoardsOptions, events: SharedBoardsEvents) {
     this.#options = options;
@@ -67,6 +68,9 @@ export class SharedBoards implements OpenBoard {
   /** Whether the board has arrived: false if another one was opened, or it is no longer accessible. */
   get arrived(): Promise<boolean> { return this.#arrived.promise; }
 
+  /** Whether all that the server has has arrived. False if there is no way, for now. */
+  get complete(): Promise<boolean> { return this.#complete.promise; }
+
   /** What was already here is shown at once. The rest arrives when it can. */
   open(id: string): Promise<void> {
     const run = async (): Promise<void> => {
@@ -78,6 +82,8 @@ export class SharedBoards implements OpenBoard {
       const { server, user, remote, delays = SESSION_DELAYS } = this.#options;
       const arrived = Promise.withResolvers<boolean>();
       this.#arrived = arrived;
+      const complete = Promise.withResolvers<boolean>();
+      this.#complete = complete;
       // What a session says after another one has taken its place does not count.
       const now = <T extends readonly unknown[]>(tell: (...args: T) => void) => (...args: T): void => { if (this.#session === session) tell(...args); };
       const { onOver, onStatus, onChange, onConfirmed, onGoneElsewhere: _, ...events } = this.#events;
@@ -91,6 +97,12 @@ export class SharedBoards implements OpenBoard {
         }),
         onStatus: now((status) => {
           onStatus(status);
+          if (status.kind !== 'connecting') {
+            const isComplete = !TROUBLES.includes(status.kind) && status.kind !== 'outdated';
+            complete.resolve(isComplete);
+            // It was not when the board was opened.
+            if (isComplete) this.#complete = { ...complete, promise: Promise.resolve(true) };
+          }
           if (sending && status.kind === 'synced') onConfirmed();
           sending = 'pending' in status && status.pending > 0;
           // The server can be reached again: also for the others.
@@ -102,6 +114,7 @@ export class SharedBoards implements OpenBoard {
           this.#session = null;
           this.#current = null;
           arrived.resolve(false);
+          complete.resolve(false);
           onOver(why, { id, name }, lost);
         }),
       }, delays);
@@ -165,6 +178,7 @@ export class SharedBoards implements OpenBoard {
     this.#session = null;
     this.#current = null;
     this.#arrived.resolve(false);
+    this.#complete.resolve(false);
     await session?.close();
   }
 }

@@ -15,6 +15,8 @@ export interface CardContext extends HistorySource {
   change(make: (state: BoardState) => readonly Op[], files?: readonly PreparedFile[]): Promise<boolean>;
   /** The content of a file. Null if it is gone. */
   file(sha: string): Promise<Blob | null>;
+  /** The IDs of who can be mentioned. Only on a shared board. */
+  people?(): Promise<readonly string[]>;
   /** Closes this card, and opens another one. */
   openOther(id: string): void;
   /** Only for screen readers. */

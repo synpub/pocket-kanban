@@ -17,8 +17,9 @@ import { Attachments } from './attachments';
 import { contentsIn } from './contents';
 import { appendRow, findBatches, hasBatch, hideRow, lastSeq, readPage, rewriteLog, rowsAfter } from './log-store';
 import { META, readMeta, writeMeta } from './meta';
+import { emptyOutbox, noticesOf, putInOutbox } from './notices';
 import { peopleOps } from './people';
-import type { Admitted, BoardCopy, BoardNews, BoardPerson, BoardServices, BoardSpace, Connection, HistoryQuery, Viewer } from './ports';
+import type { Admitted, BoardCopy, BoardNews, BoardPerson, BoardServices, BoardSpace, Connection, HistoryQuery, Notice, Viewer } from './ports';
 import { BOARD_SCHEMA } from './schema';
 import { readStacks, saveStacks } from './stacks-store';
 import { readPieces, saveState, sizesOf, totalOf, type Sizes } from './state-store';
@@ -58,6 +59,7 @@ interface Change {
   readonly stacks?: readonly [user: string, stacks: Stacks];
   readonly erased?: ReadonlySet<string>;
   readonly news?: BoardNews;
+  readonly notices?: readonly Notice[];
 }
 
 const changesCopy = ({ entries }: LogRow): boolean => entries.some(({ op }) => op?.t === 'board.set');
@@ -75,6 +77,8 @@ export class SharedBoard {
   /** The messages of each session are handled in order, also when one has to wait for a file. */
   readonly #queues = new Map<string, Promise<void>>();
   #memory: Memory | null = null;
+  /** The Org is being told: one at a time, or something deleted could come back. */
+  #telling: Promise<void> | null = null;
   /** It has been deleted: whatever was still on its way must not bring it back. */
   #gone = false;
 
@@ -94,6 +98,8 @@ export class SharedBoard {
     const board = this.#meta(META.board);
     if (board === null) return null;
     const { db } = this.#services;
+    // It may have been made by an older version.
+    migrate(db, BOARD_SCHEMA);
     const people = JSON.parse(this.#meta(META.people)!) as readonly BoardPerson[];
     const pieces = readPieces(db);
     this.#memory = {
@@ -120,7 +126,7 @@ export class SharedBoard {
     const { db, wakeAt } = this.#services;
     const memory = this.#mustLoad();
     let written: Sizes = new Map();
-    const { state, rows, hidden = [], erased = new Set<string>(), news } = change;
+    const { state, rows, hidden = [], erased = new Set<string>(), news, notices = [] } = change;
     const purged = purgedSince(memory.state, state);
     try {
       db.transaction(() => {
@@ -130,6 +136,7 @@ export class SharedBoard {
         written = saveState(db, memory.state, state);
         if (change.stacks) saveStacks(db, ...change.stacks);
         if (purged.size || rows.some((row) => contentsIn(row).length)) this.#attachments.follow(state, purged.size ? log : undefined);
+        if (notices.length || purged.size) putInOutbox(db, { notices, gone: [...purged] });
         if (rows.some(changesCopy)) this.#setMeta(META.uncopied, '1');
         if (news) {
           this.#setMeta(META.version, String(news.version));
@@ -148,6 +155,8 @@ export class SharedBoard {
       stacks: new Map([...stacks].map(([user, each]) => [user, forgetNames(forget(each, purged), erased)])),
       ...(news ? { version: news.version, people: new Map(news.people.map((person) => [person.id, person])) } : {}),
     };
+    // If everything stops before the Org has heard.
+    if (notices.length || purged.size) wakeAt(this.#services.now() + RETRY);
     const next = rows.some((row) => contentsIn(row).length) || purged.size ? this.#attachments.next() : null;
     if (next !== null) wakeAt(next);
   }
@@ -337,8 +346,14 @@ export class SharedBoard {
     } finally {
       letGo();
     }
+    await this.#afterwards();
+  }
+
+  /** What the Org has to know. */
+  async #afterwards(): Promise<void> {
     await this.#giveCopy();
     await this.#tellSpace();
+    await this.#tellOrg();
   }
 
   #apply(batches: readonly Batch[], author: string, rights: Rights): { readonly rows: readonly NewsRow[]; readonly answers: readonly Nothing[] } {
@@ -353,6 +368,7 @@ export class SharedBoard {
     let ledger = { state, seq, stacks };
     const [rows, news, hidden, answers]: [LogRow[], NewsRow[], number[], Nothing[]] = [[], [], [], []];
     const done: string[] = [];
+    const notices: Notice[] = [];
     for (const batch of batches) {
       if (done.includes(batch.id) || hasBatch(db, batch.id)) {
         answers.push({ t: 'nothing', batch: batch.id });
@@ -377,12 +393,37 @@ export class SharedBoard {
       done.push(batch.id);
       const target = batch.kind === 'do' ? undefined : batch.target;
       rows.push(rowOf(joined ? [joined.entry] : entries, target, refused));
-      news.push(newsOf(rowOf(entries, target, refused))!);
+      const row = rowOf(entries, target, refused);
+      news.push(newsOf(row)!);
+      if (batch.kind === 'do') notices.push(...this.#noticesOf(ledger.state, { ...row, author }));
       if (joined) hidden.push(joined.hidden.seq);
     }
-    if (rows.length || ledger.stacks !== stacks) this.#save({ state: ledger.state, rows, hidden, stacks: [author, ledger.stacks] });
+    if (rows.length || ledger.stacks !== stacks) this.#save({ state: ledger.state, rows, hidden, stacks: [author, ledger.stacks], notices });
     else this.#memory = { ...this.#mustLoad(), stacks: new Map([...this.#mustLoad().stacks, [author, stacks]]) };
     return { rows: news, answers };
+  }
+
+  /** Only as many as one person may cause: each of them is a row for each person. */
+  #noticesOf(state: BoardState, by: LogRow & { readonly author: string }): readonly Notice[] {
+    const notices = noticesOf({ state, people: this.#mustLoad().people.values(), by });
+    const cost = notices.reduce((sum, { people }) => sum + people.length, 0);
+    return cost && this.#pace.allows(by.author, cost) ? notices : [];
+  }
+
+  /** Who has to be told about what happened here (F2-280). */
+  #tellOrg(): Promise<void> {
+    const { db, tellOrg, wakeAt, now } = this.#services;
+    if (!this.#load()) return Promise.resolve();
+    const { id } = this.#mustLoad().state;
+    // What has been added while it was being told is taken by the one after.
+    return (this.#telling = (this.#telling ?? Promise.resolve()).then(async () => {
+      if (this.#gone) return;
+      try {
+        await emptyOutbox(db, (news) => tellOrg(id, news), () => this.#gone);
+      } catch {
+        if (!this.#gone) wakeAt(now() + RETRY);
+      }
+    }));
   }
 
   get #copy(): BoardCopy {
@@ -454,8 +495,7 @@ export class SharedBoard {
     if (!id) return;
     // If it fails, it is tried again a little later.
     await this.#attachments.release(id).catch(() => undefined);
-    await this.#giveCopy();
-    await this.#tellSpace();
+    await this.#afterwards();
     if (!this.#load()) return;
     const next = this.#attachments.next();
     if (next !== null) this.#services.wakeAt(next);

@@ -5,11 +5,11 @@ import { el, type Listeners } from './dom';
 import { icon, type IconName } from './icons';
 import { personName } from './names';
 
-const initials = (person: Person): string =>
-  personName(person).trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]!.toUpperCase()).join('');
+export const initials = (name: string): string =>
+  name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]!.toUpperCase()).join('');
 
 export const personBadge = (person: Person): HTMLElement =>
-  el('span', { class: 'person', text: initials(person), attrs: { title: personName(person) } });
+  el('span', { class: 'person', text: initials(personName(person)), attrs: { title: personName(person) } });
 
 export function labelChip({ name, color }: Pick<Label, 'name' | 'color'>): HTMLElement {
   const chip = el('span', { class: 'label', text: name });

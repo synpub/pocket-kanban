@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { FIELDS } from '../model/schema';
+import { NOTICE_KINDS, NOTICE_LIMITS } from './notices';
 
 /** What the server says about the Org. What comes from outside is checked, also when it comes from our server (F2-291). */
 const id = v.string();
@@ -43,6 +44,16 @@ export const Space = v.object({
   server: room, files: room, boards: v.array(v.object({ id, name: v.string(), bytes: room, characters: room })),
 });
 
+const kinds = v.picklist(NOTICE_KINDS);
+/** Null as the author if their name was erased. */
+export const Notice = v.object({
+  board: FIELDS.board, boardName: v.string(), card: FIELDS.id, title: v.string(), kind: kinds, more: v.number(), author: v.nullable(v.string()), at: time, seq: v.number(), read: v.boolean(),
+});
+export const Notices = v.pipe(v.array(Notice), v.maxLength(NOTICE_LIMITS.kept));
+export const Unread = v.object({ unread: v.pipe(v.number(), v.integer(), v.minValue(0)), latest: v.pipe(v.array(Notice), v.maxLength(NOTICE_LIMITS.latest)) });
+export const Wishes = v.array(v.object({ board: FIELDS.board, kinds: v.array(kinds) }));
+export const PushKey = v.object({ key: v.pipe(v.string(), v.regex(/^[\w-]{87}$/)) });
+
 export type Me = v.InferOutput<typeof Me>;
 export type Connected = v.InferOutput<typeof Connected>;
 export type Copied = v.InferOutput<typeof Copied>;
@@ -56,6 +67,9 @@ export type InvitationInfo = v.InferOutput<typeof InvitationInfo>;
 export type SetupInfo = v.InferOutput<typeof SetupInfo>;
 export type ResetInfo = v.InferOutput<typeof ResetInfo>;
 export type Space = v.InferOutput<typeof Space>;
+export type Notice = v.InferOutput<typeof Notice>;
+export type Unread = v.InferOutput<typeof Unread>;
+export type Wishes = v.InferOutput<typeof Wishes>;
 export type Room = Space['server'];
 export type Role = Me['role'];
 export type Rights = SharedBoardInfo['rights'];

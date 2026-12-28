@@ -1,11 +1,13 @@
 import type { Words } from '../en';
 import { grammarOf } from '../grammar';
+import { notices } from '../notices/fr';
 
 /** With the spaces that do not break the line, as in `../fr.ts`. */
 const { quote: q, number, count, stop } = grammarOf('fr', '« ', ' »');
 
 export const org: Words['org'] = {
-  formerMember: 'Ancien membre',
+  formerMember: notices.formerMember,
+  notices,
   noAccount: (name) => `${name} (sans compte)`,
   automatic: 'Automatique',
   noDescription: 'Aucune description.',

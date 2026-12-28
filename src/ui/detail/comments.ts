@@ -1,5 +1,6 @@
 import { formatMoment } from '../../board/dates';
 import { FIELD, type Drafts } from '../../board/drafts';
+import type { Mentionable } from '../../board/mentions';
 import { t } from '../../i18n';
 import { newId } from '../../model/ids';
 import { LIMITS } from '../../model/limits';
@@ -9,6 +10,7 @@ import { EDITS, isReading } from '../access';
 import { el, mayFocus } from '../dom';
 import { KeyedList, type ItemView } from '../keyed';
 import { markdown } from '../markdown';
+import { markMentions, mentionedIn, peopleToMention } from '../mentions';
 import { authorName } from '../names';
 import { textButton } from '../parts';
 import { RichText } from '../rich/rich-text';
@@ -23,13 +25,14 @@ interface WriterOptions {
   /** What it starts from, if there is no draft. */
   readonly value?: string;
   /** Tells whether the text was saved: only then the field is emptied. */
-  readonly send: (text: string, base: string) => Promise<boolean>;
+  readonly send: (text: string, base: string, plain: string) => Promise<boolean>;
+  readonly people?: (() => Promise<readonly Mentionable[]>) | undefined;
   readonly onCancel?: () => void;
   readonly show: CardContext['show'];
 }
 
 /** An editor for a comment, saved only when the user says so. */
-function writer({ label, action, drafts, field, value = '', send, onCancel, show }: WriterOptions): { element: HTMLElement; editor: RichText } {
+function writer({ label, action, drafts, field, value = '', send, people, onCancel, show }: WriterOptions): { element: HTMLElement; editor: RichText } {
   const draft = drafts.get(field);
   const base = draft?.base ?? value;
   let busy = false;
@@ -39,13 +42,13 @@ function writer({ label, action, drafts, field, value = '', send, onCancel, show
     if (!text || busy) return;
     busy = true;
     const typed = editor.value;
-    if (await send(text, base)) {
+    if (await send(text, base, editor.plain)) {
       if (editor.value === typed) editor.value = '';
       keep();
     }
     busy = false;
   };
-  const editor = new RichText({ label, placeholder: label, maxLength: LIMITS.comment, onInput: keep, onTooLong: () => show(t.tooLong(LIMITS.comment)) });
+  const editor = new RichText({ label, placeholder: label, maxLength: LIMITS.comment, onInput: keep, onTooLong: () => show(t.tooLong(LIMITS.comment)), ...(people ? { people } : {}) });
   const onKey = (event: KeyboardEvent): void => {
     // The address of a link is in a form of its own.
     if (event.isComposing || (event.target as Element).closest('.rich-link')) return;
@@ -77,12 +80,20 @@ export class Comments implements Section {
     this.#card = card;
     const { element, editor } = writer({
       show: card.show, label: t.comments.write, action: t.comments.send, drafts: card.drafts, field: FIELD.comment,
-      send: (text) => card.change(() => [{ t: 'comment.add', card: card.id, id: newId(), text }]),
+      people: this.#people,
+      send: (text, _, plain) => card.change((state) => [{ t: 'comment.add', card: card.id, id: newId(), text, ...this.#mentions(state, plain) }]),
     });
     this.#list = new KeyedList(el('ol', { class: 'comment-list' }), (comment) => this.#commentView(comment), () => editor);
     this.#editors.add(editor);
     element.dataset.edits = EDITS['data-edits'];
     this.element = sectionBox(t.comments.title, [], this.#list.element, this.#none, element);
+  }
+
+  get #people(): WriterOptions['people'] { return peopleToMention(this.#card, () => this.#state!); }
+
+  #mentions(state: BoardState, plain: string): { mentions?: string[] } {
+    const { people, me } = this.#card;
+    return people ? { mentions: [...mentionedIn(plain, state, me)] } : {};
   }
 
   update(state: BoardState, card: Card): void {
@@ -125,12 +136,13 @@ export class Comments implements Section {
         show: card.show,
         label: t.comments.editing, action: t.buttons.save, onCancel: () => { card.drafts.set(field, null); close(); },
         drafts: card.drafts, field, value: comment!.text,
-        send: async (changed, base) => {
+        people: this.#people,
+        send: async (changed, base, plain) => {
           const now = comment!.text;
           // Not touched here: nothing to save, whatever happened to it in another tab.
           const same = changed === base || changed === now;
           if (!same && now !== base && !await confirmAction(t.comments.replace, t.comments.replaceText(now), t.buttons.replace)) return false;
-          const saved = same || await card.change(() => [{ t: 'comment.set', card: card.id, id, text: changed }]);
+          const saved = same || await card.change((state) => [{ t: 'comment.set', card: card.id, id, text: changed, ...this.#mentions(state, plain) }]);
           if (saved && element.isConnected) close();
           return saved;
         },
@@ -156,7 +168,7 @@ export class Comments implements Section {
         // The same elements for the same text: there may be a selection, or the focus, in it.
         if (next === comment) return;
         const opening = !comment;
-        if (next.text !== comment?.text) text.replaceChildren(markdown(next.text));
+        if (next.text !== comment?.text) text.replaceChildren(card.me === null ? markdown(next.text) : markMentions(markdown(next.text), this.#state!));
         comment = next;
         // Being edited when the card was closed.
         if (opening && !isReading() && card.drafts.get(field)) open();

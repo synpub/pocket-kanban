@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { NICKNAME } from '../org/nicknames';
 import { BACKGROUNDS, COLORS, LIMITS, WHITEBOARD } from './limits';
 import { isPosition } from './positions';
 
@@ -20,6 +21,7 @@ export const FIELDS = {
   id: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{12}$/)),
   board: v.pipe(v.string(), v.regex(/^[A-Za-z0-9]{16}$/)),
   person: v.pipe(v.string(), v.regex(/^(?:u:)?[A-Za-z0-9]{12}$/)),
+  nickname: v.pipe(v.string(), v.regex(NICKNAME)),
   name: text(LIMITS.name),
   title: text(LIMITS.title),
   desc: v.pipe(v.string(), v.maxLength(LIMITS.description), wellFormed),
@@ -52,7 +54,8 @@ const OPS = [
   op('col.restore', { id }),
   op('col.purge', { id }),
   op('card.add', { id, col: id, pos, title, desc: may(desc), due: may(due) }),
-  op('card.set', { id, title: may(title), desc: may(desc), due: may(due), color: may(v.nullable(color)) }),
+  // `mentions` are those that the description did not have before: only to tell them.
+  op('card.set', { id, title: may(title), desc: may(desc), due: may(due), color: may(v.nullable(color)), mentions: may(mentions) }),
   op('card.move', { id, col: id, pos }),
   op('card.archive', { id }),
   op('card.restore', { id }),
@@ -65,8 +68,8 @@ const OPS = [
   op('label.add', { id, name, color }),
   op('label.set', { id, name: may(name), color: may(color) }),
   op('label.remove', { id }),
-  op('person.add', { id: person, name }),
-  op('person.set', { id: person, name }),
+  op('person.add', { id: person, name, nickname: may(FIELDS.nickname) }),
+  op('person.set', { id: person, name, nickname: may(FIELDS.nickname) }),
   op('person.merge', { from: person, to: person }),
   op('person.remove', { id: person }),
   op('person.erase', { id: person }),

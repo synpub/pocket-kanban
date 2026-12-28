@@ -34,6 +34,8 @@ export default defineConfig({
       _execute_action: { suggested_key: { default: 'Ctrl+Shift+K', mac: 'Command+Shift+K' } },
     },
     permissions: ['storage', 'unlimitedStorage', 'activeTab', 'alarms'],
+    // Only when the user turns on the system notifications (F2-294).
+    optional_permissions: ['notifications'],
     // Nothing until the user connects a server: then Chrome asks for its address only (F2-241). Without https, only this computer.
     optional_host_permissions: ['https://*/*', ...LOCAL.map((host) => `http://${host}/*`)],
     content_security_policy: {

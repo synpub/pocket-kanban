@@ -1,4 +1,5 @@
 import type { Boards } from './board/ports';
+import type { Lines } from './lines';
 import type { FileSettings } from './files/settings';
 import type { Pace } from './pace';
 
@@ -30,6 +31,9 @@ export interface Services {
   readonly now: () => number;
   readonly pace: Pace;
   readonly files: Pick<FileSettings, 'place' | 'limit'>;
+  readonly lines: Lines;
+  /** Sends a request to a push service. The answer is only its status. */
+  readonly push: (endpoint: string, headers: Readonly<Record<string, string>>) => Promise<number>;
   /** Null if the server has none: then nobody is the operator. */
   readonly operatorKey: string | null;
   readonly version: string;

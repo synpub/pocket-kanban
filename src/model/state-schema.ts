@@ -45,7 +45,7 @@ const BoardSchema = v.strictObject({
   cards: byId(id, card, LIMITS.cards),
   labels: byId(id, v.strictObject({ id, name, color: FIELDS.color }), LIMITS.labels),
   people: v.pipe(
-    byId(person, v.strictObject({ id: person, name, erased: v.exactOptional(v.literal(true)) }), Infinity),
+    byId(person, v.strictObject({ id: person, name, nickname: v.exactOptional(FIELDS.nickname), erased: v.exactOptional(v.literal(true)) }), Infinity),
     v.check((people) => Object.keys(people).filter((one) => !isUser(one)).length <= LIMITS.people, 'too many'),
   ),
   whiteboards: v.optional(byId(id, v.strictObject({ id, name, background: FIELDS.background }), LIMITS.whiteboards), {}),

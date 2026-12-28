@@ -5,10 +5,11 @@ import type { CopyInProgress } from './server-record';
 import { bearerOf, waysOf } from './credentials';
 import { PERSON_HEADER } from '../sync/protocol';
 import {
-  Connected, ConnectionCode, Copied, Invitation, InvitationInfo, Me, Member, Missing, NewCopy, NewLink, NicknameInfo, Nothing, Org, Proof, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, type BoardRights, type Rights, type Role,
+  Connected, ConnectionCode, Copied, Invitation, InvitationInfo, Me, Member, Missing, NewCopy, NewLink, NicknameInfo, Nothing, Notices, Org, Proof, PushKey, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, Unread, Wishes, type BoardRights, type Rights, type Role,
 } from './answers';
 import { REFUSALS, type RefusedCode } from './codes';
 import { OrgError } from './error';
+import type { NoticeKind } from './notices';
 export { OrgError } from './error';
 
 const Refusal = v.object({ error: v.object({ code: v.string(), field: v.optional(v.string()), retryAfter: v.optional(v.number()) }) });
@@ -117,6 +118,20 @@ export function orgApi({ origin = '', user, session, fetch: request = (...args) 
     deleteBoard: (id: string, name: string) => call(Nothing, `DELETE /boards/${id}`, { name }),
     /** Null takes the board away from them. */
     giveBoard: (board: string, user: string, rights: Rights | null) => call(Nothing, `PUT /boards/${board}/people/${user}`, { rights }),
+
+    /** What the person was told, from the last one. */
+    notices: () => call(Notices, 'GET /me/notices'),
+    unread: () => call(Unread, 'GET /me/notices/unread'),
+    /** Those of a card, or all until a moment. */
+    markRead: (what: { readonly board: string; readonly card: string } | { readonly until: number }) => call(Unread, 'POST /me/notices/read', what),
+    /** What they want to be told about, only for the boards where it is not the usual. */
+    wishes: () => call(Wishes, 'GET /me/wishes'),
+    setWishes: (board: string, kinds: readonly NoticeKind[]) => call(Nothing, `PUT /boards/${board}/wishes`, { kinds }),
+    /** Who can see a board now. */
+    peopleOn: (board: string) => call(v.array(v.string()), `GET /boards/${board}/people`),
+    pushKey: async () => (await call(PushKey, 'GET /push')).key,
+    setPush: (endpoint: string) => call(Nothing, 'PUT /me/push', { endpoint }),
+    dropPush: () => call(Nothing, 'DELETE /me/push'),
 
     beginCopy: () => call(NewCopy, 'POST /copies'),
     copyProgress: (id: string) => call(Copied, `GET /copies/${id}`),

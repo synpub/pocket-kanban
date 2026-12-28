@@ -30,6 +30,7 @@ const MONTH = formatter({ month: 'long', year: 'numeric', timeZone: 'UTC' });
 const WEEKDAY = formatter({ weekday: 'short', timeZone: 'UTC' });
 const WEEKDAY_NAME = formatter({ weekday: 'long', timeZone: 'UTC' });
 const MOMENT = formatter({ dateStyle: 'medium', timeStyle: 'short' });
+const TIME = formatter({ timeStyle: 'short' });
 const TIME_12 = formatter({ hour: 'numeric', minute: '2-digit' });
 const TIME_24 = formatter({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -55,7 +56,19 @@ export function formatDue(due: string, today: string, format = settings().dates)
 /** Date and time where the user is. */
 export function formatMoment(at: number, format = settings().dates): string {
   if (format === 'language') return MOMENT.format(at);
-  return `${numeric(dayOf(new Date(at)), format, true)}, ${(format === 'month-first' ? TIME_12 : TIME_24).format(at)}`;
+  return `${numeric(dayOf(new Date(at)), format, true)}, ${formatTime(at, format)}`;
+}
+
+export const formatTime = (at: number, format = settings().dates): string => (format === 'language' ? TIME : format === 'month-first' ? TIME_12 : TIME_24).format(at);
+
+const NEAR = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'auto' });
+
+/** As a title: today and yesterday have a name. */
+export function dayTitle(day: string, today: string): string {
+  const ago = [today, dayAfter(today, -1)].indexOf(day);
+  if (ago < 0) return formatDay(day);
+  const name = NEAR.format(-ago, 'day');
+  return name.charAt(0).toLocaleUpperCase(LOCALE) + name.slice(1);
 }
 
 export const spokenDay = (day: string): string => SPOKEN.format(asDate(day));

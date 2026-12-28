@@ -14,7 +14,7 @@
 .org-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .form-field { display: grid; gap: 4px; }
 .form-field > label { font-weight: 550; }
-.form-field :is(input:not([type='checkbox']), textarea, select) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
+.form-field :is(input:not([type='checkbox']), textarea) { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
 .form-field textarea { resize: none; field-sizing: content; }
 .form-field [aria-invalid] { border-color: var(--danger); }
 .form-field ::placeholder { color: var(--muted); opacity: 1; }
@@ -73,8 +73,65 @@
 .status:is([data-status='full'], [data-status='offline'], [data-status='server'], [data-status='outdated'], [data-status='daily-limit']) { color: #eda24e; }
 @media (max-width: 700px) { .status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
 
+/* The notices */
+.bell { position: relative; }
+.bell .on { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #eda24e; color: #14213a; font-size: 0.8rem; font-weight: 700; text-align: center; }
+@media (max-width: 700px) { .bell .on { position: absolute; top: -1px; right: -2px; min-width: 16px; padding: 0 4px; font-size: 0.68rem; line-height: 16px; } }
+.news-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.news-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.news-count { font-weight: 650; }
+.news-days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.news-day { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; }
+.news-day h3 { color: var(--muted); font-size: 0.86rem; font-weight: 650; }
+.news { overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: 12px; background: var(--card); }
+.news li + li { border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.news button { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 10px; align-items: center; gap: 1px 8px; width: 100%; padding: 11px 14px; border: 0; background: none; text-align: start; overflow-wrap: anywhere; }
+.news button:hover { background: var(--hover); }
+.news button:focus-visible { border-radius: 11px; outline-offset: -3px; }
+.news-face { position: relative; grid-row: 1 / 3; align-self: start; padding: 0 9px 6px 0; }
+.news-face .person { min-width: 36px; height: 36px; border-radius: 18px; font-size: 0.82rem; }
+.news-face .person svg { width: 20px; height: 20px; }
+.news-kind { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 21px; height: 21px; border: 2px solid var(--card); border-radius: 50%; background: var(--pocket); color: var(--ink); }
+.news-kind svg { width: 12px; height: 12px; }
+.news-kind[data-kind='done'] { background: var(--good); color: var(--card); }
+.news-kind:is([data-kind='mentioned'], [data-kind='assigned']) { background: light-dark(#eda24e, #e9eff8); color: #14213a; }
+.news :is(.news-text, .when) { grid-column: 2; }
+.news-text { color: var(--muted); }
+.news-text b { color: var(--ink); font-weight: 600; }
+.news .when { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.news .when svg { width: 14px; height: 14px; }
+.news .unread { background: color-mix(in srgb, light-dark(#c06a13, #a9c8ff) 11%, transparent); }
+.news .unread:hover { background: color-mix(in srgb, light-dark(#c06a13, #a9c8ff) 19%, transparent); }
+.news .unread .news-text { color: var(--ink); }
+.news .unread .when { color: color-mix(in srgb, var(--ink) 65%, var(--muted)); }
+.news .unread .news-text b { font-weight: 700; }
+.news .unread::after { grid-row: 1 / 3; grid-column: 3; width: 10px; height: 10px; border-radius: 50%; background: var(--thread); content: ''; }
+.news-none { display: grid; justify-items: center; gap: 6px; padding: 56px 16px; text-align: center; }
+.news-none > svg { box-sizing: content-box; width: 30px; height: 30px; margin-bottom: 8px; padding: 17px; border-radius: 50%; background: var(--pocket); color: var(--ink); }
+.news-none p:first-of-type { font-size: 1.05rem; font-weight: 650; }
+.news-none p:last-of-type { max-width: 38ch; color: var(--muted); }
+
+/* What to be told about: a line for each thing, with its switch at the end. */
+.news-settings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 26px; }
+.wishes { overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); border-radius: 12px; background: var(--card); }
+.wishes > * + * { border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent); }
+.wishes .field { padding: 11px 14px; }
+.wishes .field > span { flex: 0 0 auto; font-weight: 600; }
+.wish { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 8px 14px; cursor: pointer; }
+.wish:hover { background: var(--hover); }
+.wish > svg { color: var(--muted); }
+.wish > span { flex: 1; min-width: 0; }
+.wish:has(:disabled) { opacity: 0.6; cursor: default; }
+.panel .wish input[type='checkbox'] { position: relative; width: 38px; height: 22px; border: 1px solid color-mix(in srgb, var(--muted) 70%, var(--card)); border-radius: 11px; background: color-mix(in srgb, var(--muted) 45%, var(--card)); appearance: none; cursor: inherit; transition: background 0.15s; }
+.wish input[type='checkbox']::before { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: var(--shadow); content: ''; transition: translate 0.15s; }
+.panel .wish input[type='checkbox']:checked { border-color: transparent; background: var(--action); }
+.wish input[type='checkbox']:checked::before { background: var(--on-action); translate: 16px 0; }
+.news-settings .problem { padding: 10px 13px; border-radius: 9px; background: color-mix(in srgb, var(--danger) 11%, transparent); }
+@media (prefers-reduced-motion: reduce) { .wish input[type='checkbox'], .wish input[type='checkbox']::before { transition: none; } }
+@media (forced-colors: active) { .panel .wish input[type='checkbox'] { width: 17px; height: 17px; appearance: auto; } .wish input[type='checkbox']::before { display: none; } }
+
 /* The administration */
-.admin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.tabbed { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px var(--line); }
 .tab { flex: none; padding: 8px 12px; border: 0; border-bottom: 3px solid transparent; border-radius: 8px 8px 0 0; background: none; font-weight: 550; }
 .tab:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
@@ -95,4 +152,3 @@
 .space.ending .space-name span { color: var(--danger); font-weight: 650; }
 .entry progress { width: 100%; height: 8px; accent-color: var(--action); }
 .entry h1:focus { outline: none; }
-.entry .file-list select { flex: none; max-width: 50%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }

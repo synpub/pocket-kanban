@@ -111,10 +111,10 @@ describe('the log', () => {
   });
   it('forgets the name of a person who left, wherever it is', () => {
     const server = ctx({ shared: true });
-    const people = logOps(sample(), [{ t: 'person.add', id: USER, name: 'Eva Verdi' }, { t: 'person.set', id: USER, name: 'Eva Neri' }], info(), server);
+    const people = logOps(sample(), [{ t: 'person.add', id: USER, name: 'Eva Verdi' }, { t: 'person.set', id: USER, name: 'Eva Neri', nickname: 'Eva'.toLowerCase() }], info(), server);
     const { entries } = act(people.state, [{ t: 'card.assign', id: CARD, person: USER, on: true }, { t: 'card.assign', id: CARD, person: id('luca'), on: true }]);
     const left = [...people.entries, ...entries].map((entry) => eraseNames(entry, new Set([USER])));
-    expect(JSON.stringify(left)).not.toMatch(/Eva/);
+    expect(JSON.stringify(left)).not.toMatch(/Eva/i);
     expect(left[3]).toBe(entries[1]);
   });
   it('tells a checklist that comes back once, not each of its items', () => {
