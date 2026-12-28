@@ -36,7 +36,7 @@ const versions = (before: unknown, after: string): Pick<Line, 'versions'> => (ty
 const goesUp = (old: unknown, pos: string): boolean | null => (typeof old !== 'string' ? null : old > pos);
 
 function describeCard(told: Told): Line | null {
-  const { op, names: { card, col, from, label, person }, old, here } = told;
+  const { op, names: { card, col, from, label, person, other, whiteboard }, old, here } = told;
   switch (op.t) {
     case 'card.add': return { text: here ? t.didHere.cardAdd(col) : t.did.cardAdd(card, col) };
     case 'card.move': {
@@ -51,7 +51,13 @@ function describeCard(told: Told): Line | null {
     case 'card.restore': return { text: here ? t.didHere.cardRestore : t.did.cardRestore(card) };
     case 'card.purge': return { text: t.did.cardPurge };
     case 'card.label': return { text: here ? t.didHere.cardLabel(op.on, label) : t.did.cardLabel(op.on, label, card) };
+    case 'card.order': return { text: here ? t.didHere.cardOrder(op.at + 1, person) : t.did.cardOrder(op.at + 1, person, card) };
     case 'card.assign': return { text: here ? t.didHere.cardAssign(op.on, person) : t.did.cardAssign(op.on, person, card) };
+    case 'card.need': return { text: here ? t.didHere.cardNeed(op.on, other) : t.did.cardNeed(op.on, card, other) };
+    case 'card.place': {
+      const how = op.at === null ? 'took' : old.at === null ? 'put' : 'moved';
+      return { text: here ? t.didHere.cardPlace(how, whiteboard) : t.did.cardPlace(how, card, whiteboard) };
+    }
     case 'card.set': return describeFields(told, op);
     default: return null;
   }
@@ -62,6 +68,10 @@ function describeFields({ names: { card }, old, here }: Told, op: Extract<Op, { 
   if (op.desc !== undefined) {
     const how = old.desc === '' ? 'wrote' : op.desc === '' ? 'removed' : 'changed';
     return { text: here ? t.didHere.cardDesc[how] : t.did.cardDesc(how, card), ...versions(old.desc, op.desc) };
+  }
+  if (op.color !== undefined) {
+    const color = op.color && t.colors[op.color];
+    return { text: here ? t.didHere.cardColor(color) : t.did.cardColor(color, card) };
   }
   const day = op.due ? formatDue(op.due, dayOf(new Date())) : null;
   return { text: here ? t.didHere.cardDue(day) : t.did.cardDue(day, card) };
@@ -91,7 +101,7 @@ function describeInside(told: Told): Line | null {
   }
 }
 
-function describeBoard({ op, names: { col, label, person }, old }: Told): Line {
+function describeBoard({ op, names: { col, label, person, whiteboard }, old }: Told): Line {
   const { did } = t;
   switch (op.t) {
     case 'board.set': {
@@ -110,6 +120,9 @@ function describeBoard({ op, names: { col, label, person }, old }: Told): Line {
     case 'label.add': return { text: did.labelAdd(short(op.name)) };
     case 'label.set': return { text: op.name === undefined || short(op.name) === label ? did.labelColor(label) : did.labelRename(short(op.name), label) };
     case 'label.remove': return { text: did.labelRemove(label) };
+    case 'whiteboard.add': return { text: did.whiteboardAdd(short(op.name)) };
+    case 'whiteboard.set': return { text: did.whiteboardRename(short(op.name), whiteboard) };
+    case 'whiteboard.remove': return { text: did.whiteboardRemove(whiteboard) };
     case 'person.add': return { text: did.personAdd(nameNow(op.name)) };
     case 'person.set': return { text: did.personRename(nameNow(op.name), person) };
     case 'person.merge': return { text: did.personMerge(person) };

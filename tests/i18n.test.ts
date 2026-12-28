@@ -79,12 +79,12 @@ const functions = (tree: Tree, path = ''): readonly (readonly [string, Say])[] =
 });
 /** What to call a function with, from the names of what it wants. */
 const samples = (say: Say, flag: boolean, n: number): readonly unknown[] => /^\(?([^)=]*(?:=(?!>)[^)=]*)*)\)?\s*=>/.exec(say.toString())![1]!.split(',').map((part) => part.trim().split(/\W/)[0]!).filter(Boolean)
-  .map((name) => (/^(n|shown|done|place|limit)$/.test(name) ? n : name === 'total' ? 7 : /^(archived|inOtherTab|unsaved|overdue)$/.test(name) ? flag : name.toUpperCase()));
+  .map((name) => (/^(n|shown|done|place|limit|x|y)$/.test(name) ? n : name === 'total' ? 7 : /^(archived|inOtherTab|unsaved|overdue)$/.test(name) ? flag : name.toUpperCase()));
 /** The names and the numbers in a text. */
 const facts = (text: string): readonly string[] => [...new Set(text.match(/\b(?:[A-Z]{3,}|2|7)\b/g)?.filter((word) => word !== 'ZIP'))].sort();
 
 /** Right in more than one language. */
-const SAME = /^(dateSeparator|fileSize\.units\.\d|colors\.orange|boards\.name|people\.name|editor\.(code|link|keys\.(Mod|Alt))|page\.messages|shortcuts\.keys\.\d\.0|column\.cards|card\.role|settings\.(cards|normal|dates|format|color|parts\.labels)|labels\.(title|color)|filter\.(labels|state)|popup\.(link|board)|checklists\.(title|initial)|detail\.description|archive\.cards|boards\.menu|org\.(form\.(password|description)|profile\.password|status\.offline|admin\.roles\.admin))$/;
+const SAME = /^(dateSeparator|fileSize\.units\.\d|colors\.orange|boards\.name|people\.name|editor\.(code|link|keys\.(Mod|Alt))|page\.messages|shortcuts\.keys\.\d\.0|column\.cards|card\.role|settings\.(cards|normal|dates|format|color|parts\.labels)|labels\.(title|color)|filter\.(labels|state)|popup\.(link|board)|checklists\.(title|initial)|detail\.(description|color)|archive\.cards|whiteboards\.backgrounds\.(business-model|value-proposition)|boards\.menu|org\.(form\.(password|description)|profile\.password|status\.offline|admin\.roles\.admin))$/;
 
 describe('the translations', () => {
   it.each(LANGUAGES.filter((language) => language !== 'en'))('leave nothing in English: %s', async (language) => {
@@ -132,7 +132,7 @@ describe('the translations', () => {
   });
 });
 
-const NAMES: Names = { card: 'CARD', col: 'COL', from: 'FROM', label: 'LABEL', person: 'PERSON', list: 'LIST', item: 'ITEM', file: 'FILE' };
+const NAMES: Names = { card: 'CARD', col: 'COL', from: 'FROM', label: 'LABEL', person: 'PERSON', list: 'LIST', item: 'ITEM', file: 'FILE', other: 'OTHER', whiteboard: 'WALL' };
 const PLACE = { card: 'c', id: 'x' };
 /** With the names that each sentence must have. */
 const OPS: readonly (readonly [Op, string, Partial<Op>?])[] = [
@@ -142,7 +142,13 @@ const OPS: readonly (readonly [Op, string, Partial<Op>?])[] = [
   [{ t: 'card.archive', id: 'c' }, 'CARD'], [{ t: 'card.restore', id: 'c' }, 'CARD'], [{ t: 'card.purge', id: 'c' }, ''],
   [{ t: 'card.label', id: 'c', label: 'l', on: true }, 'LABEL CARD'], [{ t: 'card.label', id: 'c', label: 'l', on: false }, 'LABEL CARD'],
   [{ t: 'card.assign', id: 'c', person: 'p', on: true }, 'CARD PERSON'], [{ t: 'card.assign', id: 'c', person: 'p', on: false }, 'CARD PERSON'],
+  [{ t: 'card.order', id: 'c', person: 'p', at: 0 }, 'CARD PERSON'],
+  [{ t: 'card.need', id: 'c', other: 'o', on: true }, 'CARD OTHER'], [{ t: 'card.need', id: 'c', other: 'o', on: false }, 'CARD OTHER'],
+  [{ t: 'card.place', id: 'c', whiteboard: 'w', at: { x: 1, y: 1 } }, 'CARD WALL', { at: null }], [{ t: 'card.place', id: 'c', whiteboard: 'w', at: { x: 1, y: 1 } }, 'CARD WALL', { at: { x: 2, y: 2 } }],
+  [{ t: 'card.place', id: 'c', whiteboard: 'w', at: null }, 'CARD WALL', { at: { x: 2, y: 2 } }],
+  [{ t: 'whiteboard.add', id: 'w', name: 'NEW', background: 'blank' }, 'NEW'], [{ t: 'whiteboard.set', id: 'w', name: 'NEW' }, 'NEW WALL'], [{ t: 'whiteboard.remove', id: 'w' }, 'WALL'],
   [{ t: 'card.set', id: 'c', title: 'NEW' }, 'CARD NEW'], [{ t: 'card.set', id: 'c', due: '2027-01-02' }, 'CARD'], [{ t: 'card.set', id: 'c', due: null }, 'CARD'],
+  [{ t: 'card.set', id: 'c', color: 'red' }, 'CARD'], [{ t: 'card.set', id: 'c', color: null }, 'CARD'],
   [{ t: 'card.set', id: 'c', desc: 'a' }, 'CARD', { desc: '' }], [{ t: 'card.set', id: 'c', desc: '' }, 'CARD', { desc: 'a' }], [{ t: 'card.set', id: 'c', desc: 'b' }, 'CARD', { desc: 'a' }],
   [{ t: 'list.add', ...PLACE, name: 'NEW', pos: 'a0' }, 'NEW CARD'], [{ t: 'list.set', ...PLACE, name: 'NEW' }, 'LIST NEW CARD'], [{ t: 'list.set', ...PLACE, pos: 'a0' }, 'LIST CARD'], [{ t: 'list.remove', ...PLACE }, 'LIST CARD'],
   [{ t: 'check.add', ...PLACE, list: 'l', text: 'NEW', pos: 'a0' }, 'NEW LIST CARD'], [{ t: 'check.remove', ...PLACE }, 'ITEM LIST CARD'], [{ t: 'check.set', ...PLACE, text: 'NEW' }, 'ITEM NEW CARD'],

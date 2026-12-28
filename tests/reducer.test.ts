@@ -52,7 +52,7 @@ describe('cards', () => {
     const state = run(sample(), [{ t: 'card.add', id: id('new'), col: id('done'), pos: 'a1', title: 'New' }], ctx({ author: USER, at: 42 }));
     expect(cardOf(state, 'new')).toEqual({
       id: id('new'), col: id('done'), pos: 'a1', title: 'New', desc: '', due: null, labels: [], people: [],
-      checklists: [], checks: [], comments: [], deletedComments: [], files: [], archived: false, createdAt: 42, createdBy: USER,
+      checklists: [], checks: [], comments: [], deletedComments: [], files: [], needs: [], places: {}, color: null, archived: false, createdAt: 42, createdBy: USER,
     });
   });
   it('keep changes made to different fields', () => {

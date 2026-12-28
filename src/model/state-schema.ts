@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { LIMITS } from './limits';
+import { hasCircle } from './needs';
 import { FIELDS, isUser } from './schema';
 import type { BoardState, Card } from './types';
 
@@ -30,6 +31,8 @@ const card = v.strictObject({
   comments: items(comment, LIMITS.comments),
   deletedComments: items(comment, LIMITS.deletedComments),
   files: items(v.strictObject({ id, name: FIELDS.fileName, mime: FIELDS.mime, size: FIELDS.fileSize, sha: FIELDS.sha }), LIMITS.files),
+  // The boards saved before these existed do not have them.
+  needs: v.optional(ids(id, LIMITS.needs), []), places: v.optional(v.record(id, FIELDS.spot), {}), color: v.optional(v.nullable(FIELDS.color), null),
   archived: flag, createdAt: moment, createdBy: author,
 });
 
@@ -45,18 +48,21 @@ const BoardSchema = v.strictObject({
     byId(person, v.strictObject({ id: person, name, erased: v.exactOptional(v.literal(true)) }), Infinity),
     v.check((people) => Object.keys(people).filter((one) => !isUser(one)).length <= LIMITS.people, 'too many'),
   ),
+  whiteboards: v.optional(byId(id, v.strictObject({ id, name, background: FIELDS.background }), LIMITS.whiteboards), {}),
   purged: ids(id),
   merged: v.record(person, person),
 });
 
 /** Whether everything that a card speaks of is there. */
-function holdsTogether(state: BoardState, { col, labels, people, checklists, checks, comments, deletedComments }: Card): boolean {
+function holdsTogether(state: BoardState, { col, labels, people, checklists, checks, comments, deletedComments, needs, places }: Card): boolean {
   const lists = new Map(checklists.map((list) => [list.id, 0]));
   for (const { list } of checks) lists.set(list, (lists.get(list) ?? Infinity) + 1);
   const all = [...comments, ...deletedComments];
   return state.cols[col] !== undefined
     && labels.every((label) => state.labels[label])
     && [...people, ...all.flatMap(({ mentions }) => mentions)].every((other) => state.people[other])
+    && needs.every((other) => state.cards[other])
+    && Object.keys(places).every((whiteboard) => state.whiteboards[whiteboard])
     && [...lists.values()].every((count) => count <= LIMITS.checks)
     && isUnique(all.map((other) => other.id));
 }
@@ -67,6 +73,7 @@ export function parseState(input: unknown): BoardState | null {
   if (!result.success) return null;
   const state: BoardState = result.output;
   const together = Object.values(state.cards).every((one) => holdsTogether(state, one))
+    && !hasCircle(state.cards)
     && state.purged.every((gone) => !state.cards[gone] && !state.cols[gone])
     && Object.keys(state.merged).every((old) => !state.people[old]);
   return together ? state : null;

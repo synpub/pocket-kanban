@@ -15,6 +15,8 @@ export interface CardContext extends HistorySource {
   change(make: (state: BoardState) => readonly Op[], files?: readonly PreparedFile[]): Promise<boolean>;
   /** The content of a file. Null if it is gone. */
   file(sha: string): Promise<Blob | null>;
+  /** Closes this card, and opens another one. */
+  openOther(id: string): void;
   /** Only for screen readers. */
   say(text: string): void;
   show(text: string, action?: ToastAction): void;

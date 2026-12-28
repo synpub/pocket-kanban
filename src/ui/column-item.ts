@@ -34,10 +34,12 @@ export class ColumnItem {
     this.composer = new Composer({
       open: t.column.addCard, label: t.card.title, add: t.column.addCardButton, maxLength: LIMITS.title,
       onAdd: (title) => commands.addCard(this.#col.id, title),
+      onLost: (title) => commands.showLostTexts([title]),
     });
     this.header = el('header', { class: 'column-header' }, this.#heading, this.#count, menuButton);
     this.element = el('section', { class: 'column' }, this.header, this.list, this.composer.element);
     this.element.dataset.column = col.id;
+    this.list.dataset.clip = 'list';
     this.name.dataset.columnName = col.id;
   }
 

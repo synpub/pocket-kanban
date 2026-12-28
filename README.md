@@ -7,7 +7,9 @@ A kanban board that lives in Chrome. No account, no server: everything stays on 
 ## What it does
 
 - **Boards**: as many as you like, each with its columns and, if you want, its color. Drag cards and columns, or move them with the keyboard. The number on a card is its priority in the column.
-- **Cards**: due date, colored labels, people, formatted description, several checklists, attachments up to 20 MB each, comments, and a timeline of everything that happened to the card.
+- **Cards**: a color, due date, colored labels, people in order of responsibility, formatted description, several checklists, attachments up to 20 MB each, comments, and a timeline of everything that happened to the card.
+- **Dependencies**: a card can depend on others. It shows how many of them are completed, and a button draws the lines between them.
+- **Whiteboards**: the same cards as notes, to put wherever you like, on a blank background, on a Business Model Canvas or on a Value Proposition Canvas.
 - **Undo**: what you do on a board can be undone and redone, even after closing Chrome, and the history shows it all. Only deleting forever is forever.
 - **Filters**: overdue, due soon, by label, by person, completed or not, and by text.
 - **From any page**: the icon in the toolbar, or `Ctrl+Shift+K` (`⌘⇧K` on a Mac), adds a card with the title and address of the page you are on.
@@ -70,5 +72,7 @@ Then open `chrome://extensions`, turn on **Developer mode**, choose **Load unpac
 ## License
 
 Free for any noncommercial use, under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use needs written permission from Synapsis Publishing: [open an issue](https://github.com/synpub/pocket-kanban/issues) to ask for it.
+
+The backgrounds of the whiteboards are drawn for this project after the canvases of [Strategyzer](https://www.strategyzer.com). The Business Model Canvas is under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so is our drawing of it.
 
 The libraries and the font included in the extension keep their own licenses, listed in the `THIRD-PARTY-NOTICES.txt` file of each build.

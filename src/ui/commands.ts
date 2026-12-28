@@ -1,3 +1,5 @@
+import type { Spot } from '../model/types';
+
 /** What the user can do to the board. The views only ask: they change when the board does. */
 export interface BoardCommands {
   /** These tell whether the text was saved: if not, it goes back where it was typed. */
@@ -15,6 +17,9 @@ export interface BoardCommands {
   moveColumn(id: string, index: number): void;
   nudgeColumn(id: string, dx: number): void;
   archiveColumn(id: string): void;
-  /** Its column is gone while it was being typed. */
-  showLostTexts(texts: readonly string[]): void;
+  /** On a whiteboard. Null puts it back in the dock. */
+  placeNote(card: string, whiteboard: string, at: Spot | null): void;
+  nudgeNote(card: string, whiteboard: string, dx: number, dy: number): void;
+  /** They were being typed, and cannot be added: their column or whiteboard is `gone`, or the user has left it. */
+  showLostTexts(texts: readonly string[], gone?: 'column' | 'whiteboard'): void;
 }

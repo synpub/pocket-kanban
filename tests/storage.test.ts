@@ -230,7 +230,7 @@ describe('database', () => {
     old.close();
     const upgraded = await openDatabase('checklists', () => undefined);
     expect((await upgraded.get('states', 'one'))!.state.cards[card]).toEqual({
-      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [],
+      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [], needs: [], places: {}, color: null,
     });
     expect((await upgraded.get('states', 'one'))!.state).toMatchObject({ description: '' });
     expect(await upgraded.get('states', 'one')).toMatchObject({ undo: null, redo: null });
@@ -249,9 +249,35 @@ describe('database', () => {
     await old.put('ops', { board: 'one', seq: 1, op: { t: 'board.set', name: 'X', notify: { created: true } }, undo: [{ t: 'board.set', notify: {} }], cards: [] } as never);
     old.close();
     const upgraded = await openDatabase('withdrawn', () => undefined);
-    expect((await upgraded.get('states', 'one'))!.state).toEqual({ ...state, description: '', cards: { c: { id: 'c', files: [file] } } });
+    expect((await upgraded.get('states', 'one'))!.state).toEqual({ ...state, description: '', cards: { c: { id: 'c', files: [file], needs: [], places: {}, color: null } } });
     expect(await upgraded.get('ops', ['one', 1])).toMatchObject({ op: { t: 'board.set', name: 'X' }, undo: [{ t: 'board.set' }] });
     expect(JSON.stringify(await upgraded.getAll('ops'))).not.toContain('notify');
+    upgraded.close();
+  });
+  it('gives dependencies and whiteboards to the boards that did not have them, shared ones too', async () => {
+    const old = await openDatabase('needs', () => undefined, MIGRATIONS.slice(0, 6));
+    const { whiteboards: _, ...state } = emptyState('one');
+    const saved = { id: 'one', state: { ...state, name: 'Kept', cards: { c: { id: 'c', title: 'Kept' } } } };
+    await old.put('states', { ...saved, seq: 3, undo: 2, redo: null } as never);
+    await old.put('shared', { ...saved, server: 's', user: 'u', board: 'two', seq: 9 } as never);
+    old.close();
+    const upgraded = await openDatabase('needs', () => undefined);
+    const wanted = { state: { name: 'Kept', whiteboards: {}, cards: { c: { title: 'Kept', needs: [], places: {} } } } };
+    expect(await upgraded.get('states', 'one')).toMatchObject({ ...wanted, seq: 3, undo: 2 });
+    expect(await upgraded.get('shared', ['s', 'u', 'two'])).toMatchObject({ ...wanted, seq: 9 });
+    upgraded.close();
+  });
+  it('gives a color to the cards that did not have one, those of shared boards too', async () => {
+    const old = await openDatabase('colors', () => undefined, MIGRATIONS.slice(0, 7));
+    const card = { id: 'c', title: 'Kept', needs: ['d'], places: { w: { x: 1, y: 2 } } };
+    const saved = { id: 'one', state: { ...emptyState('one'), cards: { c: card, d: { id: 'd', color: 'red' } } } };
+    await old.put('states', { ...saved, seq: 3, undo: 2, redo: null } as never);
+    await old.put('shared', { ...saved, server: 's', user: 'u', board: 'two', seq: 9 } as never);
+    old.close();
+    const upgraded = await openDatabase('colors', () => undefined);
+    const cards = { c: { ...card, color: null }, d: { id: 'd', color: 'red' } };
+    expect(await upgraded.get('states', 'one')).toMatchObject({ state: { cards }, seq: 3, undo: 2 });
+    expect(await upgraded.get('shared', ['s', 'u', 'two'])).toMatchObject({ state: { cards }, seq: 9 });
     upgraded.close();
   });
   it('leaves everything as it was if a migration fails', async () => {

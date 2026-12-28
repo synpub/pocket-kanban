@@ -74,3 +74,15 @@ export function addPerson(state: BoardState, card: string, name: string): Ops {
   const id = known?.id ?? newId();
   return [...(known ? [] : [{ t: 'person.add', id, name } as const]), { t: 'card.assign', id: card, person: id, on: true }];
 }
+
+/** `index` is the place of a person among those assigned to the card: the first is the most responsible. */
+export function moveAssignee(state: BoardState, id: string, person: string, index: number): Ops {
+  const people = state.cards[id]?.people ?? [];
+  const from = people.indexOf(person);
+  const at = Math.min(Math.max(0, index), people.length - 1);
+  return from < 0 || at === from ? [] : [{ t: 'card.order', id, person, at }];
+}
+
+/** From where it is by then, so that quick key presses add up. */
+export const nudgeAssignee = (state: BoardState, id: string, person: string, step: 1 | -1): Ops =>
+  moveAssignee(state, id, person, (state.cards[id]?.people.indexOf(person) ?? 0) + step);

@@ -1,6 +1,7 @@
 import { dueStatus, formatDue } from '../board/dates';
 import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
+import type { Progress } from '../model/needs';
 import type { BoardState, Card } from '../model/types';
 import type { CardPart, Settings } from '../settings/settings';
 import { EDITS, isReading } from './access';
@@ -17,18 +18,22 @@ interface Face {
   readonly labels: BoardState['labels'];
   readonly people: BoardState['people'];
   readonly done: boolean;
+  /** Of the cards that it depends on. */
+  readonly needs: Progress;
   readonly today: string;
   readonly settings: Settings;
 }
 
 const same = (a: Face, b: Face): boolean =>
-  a.card === b.card && a.labels === b.labels && a.people === b.people && a.done === b.done && a.today === b.today && a.settings === b.settings;
+  a.card === b.card && a.labels === b.labels && a.people === b.people && a.done === b.done && a.needs.done === b.needs.done && a.needs.total === b.needs.total && a.today === b.today && a.settings === b.settings;
+
+const NO_NEEDS: Progress = { done: 0, total: 0 };
 
 /** Without what the user does not want to see on the cards. */
 function visible(face: Face): Face {
   const { card, settings: { hidden } } = face;
   const only = <T>(part: CardPart, items: readonly T[]): readonly T[] => (hidden.includes(part) ? [] : items);
-  return { ...face, card: {
+  return { ...face, needs: hidden.includes('needs') ? NO_NEEDS : face.needs, card: {
     ...card, due: hidden.includes('due') ? null : card.due, labels: only('labels', card.labels), people: only('people', card.people),
     checks: only('checks', card.checks), comments: only('comments', card.comments), files: only('files', card.files),
   } };
@@ -37,7 +42,7 @@ function visible(face: Face): Face {
 const badge = (kind: string, name: IconName, text: string, label: string): HTMLElement =>
   el('span', { class: `badge ${kind}`, attrs: { title: label } }, icon(name), el('span', { text }));
 
-function badges({ card, done, today }: Face): readonly HTMLElement[] {
+function badges({ card, done, today, needs }: Face): readonly HTMLElement[] {
   const list: HTMLElement[] = [];
   if (card.due) {
     const status = done ? 'met' : dueStatus(card.due, today);
@@ -48,6 +53,7 @@ function badges({ card, done, today }: Face): readonly HTMLElement[] {
     const ticked = card.checks.filter((item) => item.done).length;
     list.push(badge('checks', 'check', `${ticked}/${card.checks.length}`, t.card.checks(ticked, card.checks.length)));
   }
+  if (needs.total) list.push(badge('needs', 'needs', `${needs.done}/${needs.total}`, t.card.needs(needs.done, needs.total)));
   if (card.comments.length) list.push(badge('comments', 'comment', String(card.comments.length), t.card.comments(card.comments.length)));
   if (card.files.length) list.push(badge('files', 'file', String(card.files.length), t.card.files(card.files.length)));
   return list;
@@ -62,6 +68,7 @@ function spokenFace(face: Face): string {
     ...(card.due ? [t.card.spokenDue(formatDue(card.due, today), !done && dueStatus(card.due, today) === 'overdue')] : []),
     ...(card.people.length ? [t.card.spokenPeople(t.list(card.people.map((id) => personName(people[id]!))))] : []),
     ...badges({ ...face, card: { ...card, due: null } }).map((item) => item.title),
+    ...(card.color ? [t.card.spokenColor(t.colors[card.color])] : []),
   ].join(', ');
 }
 
@@ -136,6 +143,8 @@ export class CardItem {
     const info = badges(visible(face));
     const faces = card.people.map((id) => personBadge(people[id]!));
     this.box.classList.toggle('done', done);
+    if (card.color) this.box.dataset.color = card.color;
+    else delete this.box.dataset.color;
     this.#describe(face);
     this.box.replaceChildren(
       ...(card.labels.length ? [el('div', { class: 'labels' }, ...card.labels.map((id) => labelChip(labels[id]!)))] : []),

@@ -1,5 +1,6 @@
 @import '@fontsource-variable/instrument-sans';
 @import './detail/detail.css';
+@import './whiteboard.css';
 
 /* Columns are jeans pockets: denim, and a seam in orange thread. The other colors are denim too, dyed: the hue turns, the light stays. */
 :root {
@@ -85,8 +86,8 @@ svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
 .top .row[hidden] + .app-tools { margin-left: auto; }
 .tool { display: flex; align-items: center; gap: 6px; padding: 7px 10px; }
 .top h1 { flex: 0 1 auto; }
-@media (max-width: 1100px) {
-  .tool-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1320px) {
+  .tool:not(.view-button) .tool-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .top { gap: 4px; padding: 8px; }
   .top .row { gap: 2px; }
   .tool { padding: 8px; }
@@ -191,8 +192,21 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
 /* While cards move: those on their way are not cut, and no scrollbar comes and goes. */
 .cards.roomy { overflow: visible; }
 
+/* What the user can give a color to */
+:is(.label, .swatch, .note, .card, .ghost)[data-color='red'] { --tone: #f6aba3; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='orange'] { --tone: #fabf85; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='yellow'] { --tone: #f3dc74; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='green'] { --tone: #a6dba0; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='teal'] { --tone: #8edcd2; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='blue'] { --tone: #a3cbfa; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='purple'] { --tone: #cbb8f7; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='pink'] { --tone: #f7b0d6; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='brown'] { --tone: #d9bfa4; }
+:is(.label, .swatch, .note, .card, .ghost)[data-color='gray'] { --tone: #cfd6e0; }
+
 /* Cards */
 :is(.card, .ghost) { padding: 9px 11px; border-radius: 8px; background: var(--card); box-shadow: var(--shadow); }
+:is(.card, .ghost)[data-color] { padding-left: 16px; background-image: linear-gradient(to right, var(--tone) 6px, transparent 6px); }
 .card { position: relative; cursor: grab; }
 .ghost { position: fixed; z-index: 4; outline: 2px solid var(--thread); box-shadow: var(--lifted); pointer-events: none; }
 .card:focus-visible { outline-offset: -1px; }
@@ -203,17 +217,8 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
 .card-buttons { position: absolute; top: 4px; right: 4px; display: flex; border-radius: 7px; background: var(--card); opacity: 0; }
 .card:hover .card-buttons, .card-buttons:focus-within { opacity: 1; }
 .labels { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
-.label, .swatch { background: #cfd6e0; }
+.label, .swatch, .note { background: var(--tone); }
 .label { max-width: 100%; padding: 1px 8px; overflow: hidden; border-radius: 5px; color: #14213a; font-size: 0.78rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-:is(.label, .swatch)[data-color='red'] { background: #f6aba3; }
-:is(.label, .swatch)[data-color='orange'] { background: #fabf85; }
-:is(.label, .swatch)[data-color='yellow'] { background: #f3dc74; }
-:is(.label, .swatch)[data-color='green'] { background: #a6dba0; }
-:is(.label, .swatch)[data-color='teal'] { background: #8edcd2; }
-:is(.label, .swatch)[data-color='blue'] { background: #a3cbfa; }
-:is(.label, .swatch)[data-color='purple'] { background: #cbb8f7; }
-:is(.label, .swatch)[data-color='pink'] { background: #f7b0d6; }
-:is(.label, .swatch)[data-color='brown'] { background: #d9bfa4; }
 .card-info { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 7px; color: var(--muted); font-size: 0.82rem; }
 .badge { display: flex; align-items: center; gap: 3px; font-variant-numeric: tabular-nums; }
 .badge svg { width: 14px; height: 14px; }
@@ -223,6 +228,7 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
   .cards { padding-top: 8px; }
   .cards > li { padding-bottom: 5px; }
   :is(.card, .ghost) { padding: 5px 8px; font-size: 0.9rem; }
+  :is(.card, .ghost)[data-color] { padding-left: 13px; }
   .number { min-width: 14px; height: 13px; padding: 0 3px; font-size: 0.6rem; }
   .labels { gap: 3px; margin-bottom: 3px; }
   .label { font-size: 0.7rem; line-height: 1.3; }

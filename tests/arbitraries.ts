@@ -5,8 +5,9 @@ import { id, SHA, USER, USER2 } from './helpers';
 
 // Few IDs, so that ops often meet: same card, purged column, merged person.
 const pick = (...names: string[]) => fc.constantFrom(...names.map(id));
-const col = pick('col1', 'col2');
-const card = pick('card1', 'card2');
+const col = pick('col1', 'col2', 'col3');
+const card = pick('card1', 'card2', 'card3');
+const whiteboard = pick('wall1', 'wall2');
 const label = pick('label1', 'label2');
 const person = fc.oneof(pick('anna', 'luca'), fc.constant(USER));
 const item = pick('item1', 'item2');
@@ -25,13 +26,19 @@ export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
   'col.restore': fc.record({ t: t('col.restore'), id: col }),
   'col.purge': fc.record({ t: t('col.purge'), id: col }),
   'card.add': fc.record({ t: t('card.add'), id: card, col, pos, title: text }),
-  'card.set': fc.record({ t: t('card.set'), id: card, title: text, desc: text, due: fc.constantFrom(null, '2026-12-24') }, opt),
+  'card.set': fc.record({ t: t('card.set'), id: card, title: text, desc: text, due: fc.constantFrom(null, '2026-12-24'), color: fc.constantFrom(null, 'red' as const, 'blue' as const) }, opt),
   'card.move': fc.record({ t: t('card.move'), id: card, col, pos }),
   'card.archive': fc.record({ t: t('card.archive'), id: card }),
   'card.restore': fc.record({ t: t('card.restore'), id: card }),
   'card.purge': fc.record({ t: t('card.purge'), id: card }),
   'card.label': fc.record({ t: t('card.label'), id: card, label, on }),
-  'card.assign': fc.record({ t: t('card.assign'), id: card, person, on }),
+  'card.assign': fc.record({ t: t('card.assign'), id: card, person, on, at: fc.nat(2) }, { requiredKeys: ['t', 'id', 'person', 'on'] }),
+  'card.order': fc.record({ t: t('card.order'), id: card, person, at: fc.nat(2) }),
+  'card.need': fc.record({ t: t('card.need'), id: card, other: card, on }),
+  'card.place': fc.record({ t: t('card.place'), id: card, whiteboard, at: fc.option(fc.record({ x: fc.nat(3), y: fc.nat(3) })) }),
+  'whiteboard.add': fc.record({ t: t('whiteboard.add'), id: whiteboard, name: text, background: fc.constantFrom('blank', 'business-model') }),
+  'whiteboard.set': fc.record({ t: t('whiteboard.set'), id: whiteboard, name: text }),
+  'whiteboard.remove': fc.record({ t: t('whiteboard.remove'), id: whiteboard }),
   'label.add': fc.record({ t: t('label.add'), id: label, name: text, color: fc.constantFrom('red', 'blue') }),
   'label.set': fc.record({ t: t('label.set'), id: label, name: text }),
   'label.remove': fc.record({ t: t('label.remove'), id: label }),
@@ -64,12 +71,16 @@ export type Step = readonly [unknown, OpContext];
 /** Most random ops need something to exist: without this start, few would be valid. */
 export const START: readonly Step[] = [
   { t: 'col.add', id: id('col1'), name: 'One', pos: 'a0' }, { t: 'col.add', id: id('col2'), name: 'Two', pos: 'a1' },
-  { t: 'card.add', id: id('card1'), col: id('col1'), pos: 'a0', title: 'One' },
+  { t: 'card.add', id: id('card1'), col: id('col1'), pos: 'a0', title: 'One' }, { t: 'card.add', id: id('card3'), col: id('col2'), pos: 'a0', title: 'Three' },
+  { t: 'card.need', id: id('card1'), other: id('card3'), on: true },
+  { t: 'whiteboard.add', id: id('wall1'), name: 'one', background: 'blank' }, { t: 'card.place', id: id('card1'), whiteboard: id('wall1'), at: { x: 1, y: 1 } },
   { t: 'label.add', id: id('label1'), name: 'L', color: 'red' }, { t: 'person.add', id: id('anna'), name: 'Anna' },
   { t: 'card.label', id: id('card1'), label: id('label1'), on: true }, { t: 'card.assign', id: id('card1'), person: id('anna'), on: true },
+  { t: 'person.add', id: id('luca'), name: 'Luca' }, { t: 'card.assign', id: id('card1'), person: id('luca'), on: true },
   { t: 'list.add', card: id('card1'), id: id('list1'), name: 'one', pos: 'a0' },
   { t: 'check.add', card: id('card1'), list: id('list1'), id: id('item1'), text: 'one', pos: 'a0' },
   { t: 'comment.add', card: id('card1'), id: id('item1'), text: 'one', mentions: [id('anna')] },
+  { t: 'comment.add', card: id('card1'), id: id('item2'), text: 'two', mentions: [] }, { t: 'comment.remove', card: id('card1'), id: id('item2') },
   { t: 'file.add', card: id('card1'), id: id('item1'), name: 'one', mime: 'text/plain', size: 1, sha: SHA },
 ].map((op) => [op, { author: null, at: 0 }]);
 export const history = fc.array(step, { maxLength: 120, size: 'max' }).map((steps): readonly Step[] => [...START, ...steps]);

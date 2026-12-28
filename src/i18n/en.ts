@@ -88,6 +88,7 @@ export const en = {
     cardDeletedUnsaved: 'The card was deleted before this was saved:',
     partRemoved: (inOtherTab: boolean): string => `What this belonged to was removed${inOtherTab ? ' in another tab' : ''}:`,
     changedElsewhere: 'Not saved, because it was changed in the meantime:',
+    notAdded: 'Not added:',
     noColumn: 'Not added, because its column is no longer here:',
     fromClosedTab: 'This was being written in another tab, now closed:',
     columnAdded: (col: string): string => `Column ${q(col)} added`,
@@ -152,7 +153,7 @@ export const en = {
       cards: {
         title: 'Inside a card',
         text: [
-          'Click a card to open it: due date, labels, people, description, checklists, files and comments. What you write saves itself; a comment needs its button.',
+          'Click a card to open it: due date, labels, people, description, checklists, files and comments. What you write saves itself; a comment needs its button. The color is a stripe on the card, and fills its note on the whiteboards.',
           'Descriptions and comments have buttons for bold, lists, links and more. Markdown works too.',
           'Each file can be up to 20 MB. You can also drop files on the open card, or paste them.',
           'At the bottom, Timeline tells everything that happened to the card.',
@@ -164,6 +165,22 @@ export const en = {
           'Drag a card within its column or to another one. Drag a column by its name.',
           'The number on a card is its place in the column: 1, at the top, comes first.',
         ] as [string, string],
+      },
+      needs: {
+        title: 'Dependencies and responsibility',
+        text: [
+          'In a card, Depends on lists the cards that it needs. The card then shows how many of them are completed, as in 1/3.',
+          'The button with the arrow, next to the funnel, draws a line from each card to those it depends on.',
+          'A card can be assigned to more than one person: the first is the most responsible. Drag the names to change their order.',
+        ] as [string, string, string],
+      },
+      whiteboards: {
+        title: 'Whiteboards',
+        text: [
+          'A whiteboard shows the same cards as notes, that you can put where you like. The first button at the top goes from the columns to a whiteboard, and creates new ones.',
+          'It can have a background with areas, like the Business Model Canvas. It is chosen when the whiteboard is created, and cannot be changed later. Pinch on the touchpad, or turn the wheel while holding Ctrl or ⌘, to make it larger or smaller.',
+          'The cards that you have not placed yet are on the left. Dragging a note back there takes it off the whiteboard, not off the board. A new note is also a new card, in the first column.',
+        ] as [string, string, string],
       },
       filter: {
         title: 'Finding cards',
@@ -223,7 +240,7 @@ export const en = {
       ['Enter', 'Open the card, or rename the column'],
       ['F2', 'Edit the title of the card'],
       ['N', 'Add a card to this column'],
-      ['Delete', 'Archive the card'],
+      ['Delete', 'Archive the card; on a whiteboard, take the note off it'],
       ['F', 'Search and filter the cards'],
       ['Ctrl + Z, ⌘Z', 'Undo the last action'],
       ['Ctrl + Shift + Z, ⌘⇧Z', 'Redo what was undone'],
@@ -261,7 +278,9 @@ export const en = {
     dueToday: 'Due today',
     checks: (done: number, total: number): string => `${number(done)} of ${count(total, 'item', 'items')} done`,
     comments: (n: number): string => count(n, 'comment', 'comments'),
+    needs: (done: number, total: number): string => `${number(done)} of ${count(total, 'dependency', 'dependencies')} completed`,
     files,
+    spokenColor: (color: string): string => `color ${color}`,
     spokenLabel: (label: string): string => `label ${label}`,
     spokenDue: (day: string, overdue: boolean): string => `${overdue ? 'overdue' : 'due'} ${day}`,
     spokenPeople: (people: string): string => `assigned to ${people}`,
@@ -287,6 +306,8 @@ export const en = {
 
   /** A card, open. */
   detail: {
+    color: 'Color',
+    noColor: 'No color',
     title: 'Title',
     column: 'Column:',
     move: 'Move to a column',
@@ -310,6 +331,8 @@ export const en = {
   },
   people: {
     title: 'Assigned to', edit: 'Edit assigned to', done: 'Done with assigned to', name: 'Name', new: 'New person', none: 'None',
+    main: 'Main responsible',
+    moved: (person: string, place: number, total: number): string => `${person}: place ${number(place)} of ${number(total)}`,
   },
   picker: {
     edit: (name: string): string => `Edit ${name}`,
@@ -317,6 +340,62 @@ export const en = {
     onCards: (n: number): string => `It will be taken off ${cards(n)}.`,
     onNoCard: 'It is not on any card.',
     deleted: (name: string): string => `${q(name)} deleted`,
+  },
+
+  /** The cards that a card depends on. */
+  needs: {
+    title: 'Depends on',
+    edit: 'Edit the dependencies',
+    finish: 'Done with the dependencies',
+    none: 'Nothing',
+    search: 'Search the cards of this board',
+    notFound: 'No card that can be added has these words.',
+    progress: (done: number, total: number): string => `${number(done)}/${number(total)} completed`,
+    completed: 'Completed',
+    archived: 'Archived',
+    open: (card: string): string => `Open ${card}`,
+    remove: (card: string): string => `Remove the dependency on ${card}`,
+    lines: 'Dependencies',
+    linesHint: 'Show the dependencies between the cards',
+    noLines: 'No card shown here depends on another one.',
+  },
+
+  whiteboards: {
+    view: 'View',
+    title: 'Whiteboards',
+    columns: 'Columns',
+    new: 'New whiteboard…',
+    newTitle: 'New whiteboard',
+    create: 'Create whiteboard',
+    background: 'Background',
+    backgroundHint: 'It cannot be changed later.',
+    backgrounds: { 'blank': 'Blank', 'business-model': 'Business Model Canvas', 'value-proposition': 'Value Proposition Canvas' },
+    rename: 'Rename whiteboard…',
+    renameTitle: 'Rename whiteboard',
+    delete: 'Delete whiteboard…',
+    deleteQuestion: (name: string): string => `Delete the whiteboard ${q(name)}?`,
+    deleteText: 'The cards stay on the board. Only their places here are lost.',
+    deleted: (name: string): string => `Whiteboard ${q(name)} deleted`,
+    dock: 'To be placed',
+    addNote: 'Add a note',
+    notAdded: 'Not added, because its whiteboard is no longer here:',
+    noColumns: 'Add a column first: every card is in one.',
+    dockEmpty: 'Every card is on the whiteboard.',
+    dockFiltered: 'The filters hide the others.',
+    note: 'note',
+    noteHelp: 'Press Enter to open, Shift and an arrow to move, Delete to take it off the whiteboard.',
+    dockHelp: 'Press Enter to open, Shift and the right arrow to put it on the whiteboard.',
+    placed: (card: string): string => `${q(card)} put on the whiteboard`,
+    docked: (card: string): string => `${q(card)} taken off the whiteboard`,
+    moved: (card: string, x: number, y: number): string => `${q(card)} moved: ${number(x)}% from the left, ${number(y)}% from the top`,
+    credit: 'Based on a canvas by Strategyzer',
+    smaller: 'Smaller', larger: 'Larger', fit: 'As wide as the window',
+    areas: {
+      partners: 'Key partners', activities: 'Key activities', resources: 'Key resources', value: 'Value propositions', relationships: 'Customer relationships',
+      channels: 'Channels', segments: 'Customer segments', costs: 'Cost structure', revenues: 'Revenue streams',
+      valueMap: 'Value map', products: 'Products and services', gainCreators: 'Gain creators', painRelievers: 'Pain relievers',
+      profile: 'Customer profile', gains: 'Gains', pains: 'Pains', jobs: 'Customer jobs',
+    },
   },
 
   checklists: {
@@ -414,7 +493,7 @@ export const en = {
     columns: 'Columns', narrow: 'Narrow', normal: 'Normal', wide: 'Wide',
     show: 'On the cards, show',
     parts: {
-      number: 'Number', labels: 'Labels', due: 'Due date', people: 'People', checks: 'Checklist items done', comments: 'Number of comments', files: 'Number of files',
+      number: 'Number', labels: 'Labels', due: 'Due date', people: 'People', checks: 'Checklist items done', needs: 'Dependencies completed', comments: 'Number of comments', files: 'Number of files',
     },
     showHint: 'Opening a card always shows everything.',
     dates: 'Dates',
@@ -509,9 +588,18 @@ export const en = {
     cardRename: (title: string, card?: string): string => `Renamed ${or(card, 'a card')} to ${q(title)}`,
     cardDesc: (how: 'wrote' | 'changed' | 'removed', card?: string): string =>
       `${{ wrote: 'Wrote', changed: 'Changed', removed: 'Removed' }[how]} the description of ${or(card, 'a card')}`,
+    cardColor: (color: string | null, card?: string): string =>
+      (color === null ? `Removed the color of ${or(card, 'a card')}` : `Set the color of ${or(card, 'a card')} to ${color}`),
     cardDue: (day: string | null, card?: string): string =>
       (day === null ? `Removed the due date of ${or(card, 'a card')}` : `Set the due date of ${or(card, 'a card')} to ${day}`),
 
+    cardOrder: (place: number, person = 'somebody', card?: string): string => `Put ${person} in place ${number(place)} among those assigned to ${or(card, 'a card')}`,
+    cardNeed: (on: boolean, card?: string, other?: string): string => `${or(card, 'A card')} ${on ? 'now' : 'no longer'} depends on ${or(other, 'a deleted card')}`,
+    cardPlace: (how: 'put' | 'moved' | 'took', card?: string, whiteboard?: string): string =>
+      `${{ put: 'Put', moved: 'Moved', took: 'Took' }[how]} ${or(card, 'a card')} ${how === 'took' ? 'off' : 'on'} the whiteboard ${or(whiteboard, 'since deleted')}`,
+    whiteboardAdd: (name: string): string => `Created the whiteboard ${q(name)}`,
+    whiteboardRename: (name: string, whiteboard?: string): string => `Renamed the whiteboard ${or(whiteboard, 'since deleted')} to ${q(name)}`,
+    whiteboardRemove: (whiteboard?: string): string => `Deleted the whiteboard ${or(whiteboard, 'with no name')}`,
     boardDescription: 'Changed the description of the board',
     boardColor: 'Changed the color of the board',
     boardNoColor: 'Removed the color of the board',
@@ -546,7 +634,12 @@ export const en = {
     cardRestore: 'Taken out of the archive',
     cardLabel: (on: boolean, label?: string): string => `${on ? 'Added' : 'Took off'} the label ${or(label, 'a deleted label')}`,
     cardAssign: (on: boolean, person = 'somebody'): string => `${on ? 'Assigned to' : 'No longer assigned to'} ${person}`,
+    cardOrder: (place: number, person = 'somebody'): string => `Put ${person} in place ${number(place)} among those it is assigned to`,
+    cardNeed: (on: boolean, other?: string): string => `${on ? 'Now' : 'No longer'} depends on ${or(other, 'a deleted card')}`,
+    cardPlace: (how: 'put' | 'moved' | 'took', whiteboard?: string): string =>
+      `${{ put: 'Put on', moved: 'Moved on', took: 'Taken off' }[how]} the whiteboard ${or(whiteboard, 'since deleted')}`,
     cardDesc: { wrote: 'Wrote the description', changed: 'Changed the description', removed: 'Removed the description' },
+    cardColor: (color: string | null): string => (color === null ? 'Removed the color' : `Set the color to ${color}`),
     cardDue: (day: string | null): string => (day === null ? 'Removed the due date' : `Set the due date to ${day}`),
   },
 

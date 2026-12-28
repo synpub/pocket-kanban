@@ -1,6 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
 import { KanbanError } from '../errors';
 import type { LoggedOp } from '../history/entry';
+import { completeState } from '../model/state';
 import type { BoardState } from '../model/types';
 import type { ConnectedServer } from '../org/server-record';
 import type { Lost, Queued, SharedCopy } from '../sync/copies';
@@ -43,6 +44,16 @@ export interface Schema extends DBSchema {
 
 type Migration = (database: IDBPDatabase<Schema>, tx: IDBPTransaction<Schema, StoreNames<Schema>[], 'versionchange'>) => void | Promise<void>;
 
+/** Gives the saved boards what those made before did not have. */
+async function completeStates(tx: Parameters<Migration>[1]): Promise<void> {
+  for (const name of ['states', 'shared'] as const) {
+    for (let cursor = await tx.objectStore(name).openCursor(); cursor; cursor = await cursor.continue()) {
+      const saved = cursor.value;
+      await cursor.update({ ...saved, state: completeState(saved.state) } as typeof saved);
+    }
+  }
+}
+
 /** Each one takes the database to the next version. Never change one already published: add another. */
 export const MIGRATIONS: readonly Migration[] = [
   (database) => {
@@ -81,6 +92,10 @@ export const MIGRATIONS: readonly Migration[] = [
     for (let cursor = await tx.objectStore('ops').openCursor(); cursor; cursor = await cursor.continue()) await cursor.update(opsReadyToShare(cursor.value));
   },
   (database) => { database.createObjectStore('servers', { keyPath: 'id' }); },
+  // Dependencies and whiteboards.
+  (_, tx) => completeStates(tx),
+  // The color of the cards.
+  (_, tx) => completeStates(tx),
 ];
 
 /** `onClosed` is called when the connection can no longer be used. */

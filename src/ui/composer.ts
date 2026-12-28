@@ -12,6 +12,8 @@ interface ComposerOptions {
   readonly maxLength: number;
   /** Tells whether the text was saved. */
   readonly onAdd: (text: string) => Promise<boolean>;
+  /** It was not saved, and there is no field any more to put it back in, or something else is being typed there. */
+  readonly onLost: (text: string) => void;
 }
 
 /** A button that becomes a field to add items one after the other. */
@@ -23,13 +25,13 @@ export class Composer {
   /** Where the focus was before opening it. */
   #from: HTMLElement | null = null;
 
-  constructor({ open, label, add, maxLength, onAdd }: ComposerOptions) {
+  constructor({ open, label, add, maxLength, onAdd, onLost }: ComposerOptions) {
     const submit = (event: Event): void => {
       event.preventDefault();
       const text = cleanLine(this.#area.value);
       this.#area.value = '';
       this.#area.focus();
-      if (text) void onAdd(text).then((saved) => { if (!saved) this.#putBack(text); });
+      if (text) void onAdd(text).then((saved) => { if (!saved && !this.#putBack(text)) onLost(text); });
     };
     this.#opener = el('button', { class: 'composer-open', attrs: { type: 'button' }, on: { click: () => this.open() } }, icon('plus'), open);
     this.#area = el('textarea', {
@@ -82,10 +84,11 @@ export class Composer {
   }
 
   /** Unless something else is being typed by now. */
-  #putBack(text: string): void {
-    if (this.draft || !this.element.isConnected) return;
+  #putBack(text: string): boolean {
+    if (this.draft || !this.element.isConnected) return false;
     if (this.#form.hidden) this.open();
     this.#area.value = text;
+    return true;
   }
 
   #close(giveBackFocus = true): void {

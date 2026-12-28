@@ -151,7 +151,8 @@ export function joinTexts(before: readonly LoggedOp[], action: readonly LoggedOp
   };
 }
 
-const isAbout = (op: Op, ids: ReadonlySet<string>): boolean => ids.has(cardOf(op) ?? (op.t.startsWith('col.') && 'id' in op ? op.id : ''));
+const isAbout = (op: Op, ids: ReadonlySet<string>): boolean =>
+  ids.has(cardOf(op) ?? (op.t.startsWith('col.') && 'id' in op ? op.id : '')) || (op.t === 'card.need' && ids.has(op.other));
 const goesTo = (op: Op | undefined, ids: ReadonlySet<string>): boolean => (op?.t === 'card.move' || op?.t === 'card.add') && ids.has(op.col);
 
 /** What is left of an entry when some cards and columns are deleted forever. The same one if it says nothing about them. */
@@ -170,7 +171,7 @@ export function erase(entry: LoggedOp, purged: ReadonlySet<string>): LoggedOp {
 
 /** The ops where a name is written that were about these people. */
 const isAboutPerson = (op: Op, people: ReadonlySet<string>): boolean =>
-  (op.t === 'card.assign' ? people.has(op.person) : (op.t === 'person.add' || op.t === 'person.set' || op.t === 'person.erase') && people.has(op.id));
+  (op.t === 'card.assign' || op.t === 'card.order' ? people.has(op.person) : (op.t === 'person.add' || op.t === 'person.set' || op.t === 'person.erase') && people.has(op.id));
 const withoutName = (op: Op, people: ReadonlySet<string>): Op =>
   ((op.t === 'person.add' || op.t === 'person.set') && people.has(op.id) ? { ...op, name: ERASED } : op);
 

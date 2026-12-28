@@ -1,5 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { hasCircle } from '../src/model/needs';
+import { parseState } from '../src/model/state-schema';
 import { OP_TYPES, type Op } from '../src/model/schema';
 import { emptyState } from '../src/model/state';
 import type { BoardState } from '../src/model/types';
@@ -17,11 +19,16 @@ function expectConsistent(state: BoardState): void {
     expect(c.labels.every((l) => state.labels[l])).toBe(true);
     expect(c.people.every((p) => people.has(p))).toBe(true);
     expect([...c.comments, ...c.deletedComments].flatMap((m) => m.mentions).every((p) => people.has(p))).toBe(true);
+    expect(c.needs.every((need) => state.cards[need])).toBe(true);
+    expect(Object.keys(c.places).every((place) => state.whiteboards[place])).toBe(true);
     expect(c.checks.every((check) => c.checklists.some((l) => l.id === check.list))).toBe(true);
-    for (const list of [c.labels, c.people, c.files.map((f) => f.id), [...c.comments, ...c.deletedComments].map((m) => m.id), c.checklists.map((l) => l.id), c.checks.map((i) => i.id)]) {
+    for (const list of [c.labels, c.people, c.needs, c.files.map((f) => f.id), [...c.comments, ...c.deletedComments].map((m) => m.id), c.checklists.map((l) => l.id), c.checks.map((i) => i.id)]) {
       expect(new Set(list).size).toBe(list.length);
     }
   }
+  expect(hasCircle(state.cards)).toBe(false);
+  // It can be saved, exported and read again.
+  expect(parseState(JSON.parse(JSON.stringify({ ...state, name: 'x' })))).not.toBeNull();
   for (const gone of state.purged) expect(state.cards[gone] ?? state.cols[gone]).toBeUndefined();
   for (const [from, to] of Object.entries(state.merged)) {
     expect(state.people[from]).toBeUndefined();

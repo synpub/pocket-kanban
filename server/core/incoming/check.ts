@@ -11,7 +11,7 @@ import type { LogRow, RowEntry } from '../../../src/sync/rows';
 const mayBeAuthor = (author: string | null, owner: string): boolean => author === owner || (author !== null && !isUser(author));
 
 function peopleIn(op: Op): readonly string[] {
-  if (op.t === 'card.assign') return [op.person];
+  if (op.t === 'card.assign' || op.t === 'card.order') return [op.person];
   if (op.t === 'person.merge') return [op.from, op.to];
   if (op.t === 'person.add' || op.t === 'person.set' || op.t === 'person.remove' || op.t === 'person.erase') return [op.id];
   return (op.t === 'comment.add' || op.t === 'comment.set') && op.mentions ? op.mentions : [];

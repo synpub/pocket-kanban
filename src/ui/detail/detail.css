@@ -85,7 +85,29 @@
 .choices label { display: flex; flex: 1; align-items: center; gap: 9px; min-width: 0; padding: 5px 4px; overflow-wrap: anywhere; cursor: pointer; }
 .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
 .swatch { width: 26px; height: 26px; margin: 0; border: 1px solid var(--line); border-radius: 7px; appearance: none; cursor: pointer; }
+.swatch.none { background: linear-gradient(to top right, transparent 46%, var(--ink) 46% 54%, transparent 54%) var(--card); }
 .swatch:checked { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+
+.assignees { position: relative; margin: 0; padding: 0; list-style: none; }
+.assignees .assignee { padding: 3px 9px 3px 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+.assignees .face { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.assignees .icon-button { width: 22px; height: 26px; color: var(--muted); cursor: grab; }
+.assignees .main { color: var(--muted); font-size: 0.78rem; }
+.assignees .assignee:first-child { border-color: var(--ink); }
+.assignees .assignee:not(:first-child) .main, .assignees.alone :is(.main, .icon-button) { display: none; }
+.assignees.alone .assignee { padding-left: 6px; border-color: var(--line); }
+.assignees .dragging { opacity: 0.4; }
+
+/* What it depends on */
+.needs { display: grid; gap: 6px; }
+.needs li { display: flex; align-items: center; gap: 9px; padding: 5px 6px 5px 11px; border-radius: 8px; background: var(--card); }
+.needs li > svg { color: var(--muted); }
+.needs .completed > svg { color: var(--good); }
+.needs .need-title { flex: 1; min-width: 0; padding: 3px 0; border: 0; background: none; overflow-wrap: anywhere; text-align: start; }
+.needs button.need-title:hover { text-decoration: underline; }
+.needs .hint { flex: 0 1 auto; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker .candidate { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 6px 8px; border: 0; border-radius: 6px; background: none; overflow-wrap: anywhere; text-align: start; }
+.candidate:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 
 /* Checklists */
 .checklists { display: grid; gap: 14px; }

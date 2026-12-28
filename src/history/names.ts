@@ -12,6 +12,9 @@ export interface Names {
   readonly list?: string;
   readonly item?: string;
   readonly file?: string;
+  /** The card that it depends on. */
+  readonly other?: string;
+  readonly whiteboard?: string;
 }
 
 export const cardOf = (op: Op): string | null => ('card' in op ? op.card : op.t.startsWith('card.') && 'id' in op ? op.id : null);
@@ -33,7 +36,7 @@ function inside(before: BoardState, after: BoardState, op: Op): Names {
 export function namesOf(before: BoardState, after: BoardState, op: Op): Names {
   if (op.t === 'card.purge' || op.t === 'col.purge') return {};
   const card = cardOf(op);
-  const nameIn = (kind: 'cols' | 'labels' | 'people', id: string): string | undefined => (before[kind][id] ?? after[kind][id])?.name;
+  const nameIn = (kind: 'cols' | 'labels' | 'people' | 'whiteboards', id: string): string | undefined => (before[kind][id] ?? after[kind][id])?.name;
   const names: Names = {
     card: card === null ? undefined : (before.cards[card] ?? after.cards[card])?.title,
     ...(op.t.startsWith('col.') && 'id' in op ? { col: nameIn('cols', op.id) } : {}),
@@ -41,9 +44,12 @@ export function namesOf(before: BoardState, after: BoardState, op: Op): Names {
     ...(op.t === 'card.move' ? { from: before.cols[before.cards[op.id]?.col ?? '']?.name } : {}),
     ...(op.t === 'card.label' ? { label: nameIn('labels', op.label) } : {}),
     ...(op.t.startsWith('label.') && 'id' in op ? { label: nameIn('labels', op.id) } : {}),
-    ...(op.t === 'card.assign' ? { person: nameIn('people', after.merged[op.person] ?? op.person) } : {}),
+    ...(op.t === 'card.assign' || op.t === 'card.order' ? { person: nameIn('people', after.merged[op.person] ?? op.person) } : {}),
     ...(op.t.startsWith('person.') && 'id' in op ? { person: nameIn('people', op.id) } : {}),
     ...(op.t === 'person.merge' ? { person: nameIn('people', op.from) } : {}),
+    ...(op.t === 'card.need' ? { other: (before.cards[op.other] ?? after.cards[op.other])?.title } : {}),
+    ...(op.t === 'card.place' ? { whiteboard: nameIn('whiteboards', op.whiteboard) } : {}),
+    ...(op.t.startsWith('whiteboard.') && 'id' in op ? { whiteboard: nameIn('whiteboards', op.id) } : {}),
     ...inside(before, after, op),
   };
   return Object.fromEntries(Object.entries(names).filter(([, name]) => name !== undefined));

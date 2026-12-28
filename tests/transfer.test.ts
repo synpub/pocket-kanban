@@ -164,6 +164,15 @@ describe('a file that cannot be trusted', () => {
     expect(without(await logOf(copy), copy)).toEqual(without(await logOf(board), board));
     await refused(await changed(board, (data) => ({ ...data, format: 1, state: null })), 'damaged-file');
   });
+  it('can still be read if it is from before dependencies and whiteboards', async () => {
+    const { board } = await sampleBoard();
+    const old = await changed(board, ({ state, ...data }) => {
+      const { whiteboards: _, ...rest } = state;
+      return { ...data, format: 2, state: { ...rest, cards: Object.fromEntries(Object.entries(state.cards).map(([key, { needs: __, places: ___, ...card }]) => [key, card])) } };
+    });
+    const { id: copy } = await importBoard(old);
+    expect(without((await loadBoard(copy)).state, copy)).toEqual(without((await loadBoard(board)).state, board));
+  });
   it('is refused if it has people with an account: there are none on this computer', async () => {
     const { board } = await sampleBoard();
     await refused(await changed(board, (data) => ({ ...data, state: { ...data.state, people: { 'u:user00000001': { id: 'u:user00000001', name: 'X' } } } })), 'damaged-file');
@@ -174,7 +183,7 @@ describe('a file that cannot be trusted', () => {
     await refused(new Blob(['hello']), 'not-a-board');
     await refused(zipped({ 'readme.txt': strToU8('hello') }), 'not-a-board');
     await refused(await changed(board, (data) => ({ ...data, app: 'other' })), 'not-a-board');
-    await refused(await changed(board, (data) => ({ ...data, format: 3 })), 'newer-file');
+    await refused(await changed(board, (data) => ({ ...data, format: 4 })), 'newer-file');
   });
   it('is refused if it is cut or broken', async () => {
     const { board, kept } = await sampleBoard();

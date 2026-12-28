@@ -9,7 +9,7 @@ import type { SavedState } from '../storage/db';
 import { opsReadyToShare, readyToShare } from '../storage/upgrade';
 
 /** To raise whenever a board, or its history, is saved in a different way. Older files must still be read. */
-export const FORMAT = 2;
+export const FORMAT = 3;
 export const BOARD_FILE = 'board.json';
 export const fileFor = (sha: string): string => `files/${sha}`;
 
@@ -33,14 +33,14 @@ const EntrySchema = v.strictObject({
   at: moment,
   op: v.nullable(v.unknown()),
   undo: v.array(v.unknown()),
-  names: v.strictObject({ card: name, col: name, from: name, label: name, person: name, list: name, item: name, file: name }),
+  names: v.strictObject({ card: name, col: name, from: name, label: name, person: name, list: name, item: name, file: name, other: name, whiteboard: name }),
   kind: v.picklist(['do', 'undo', 'redo']),
   prev: step,
   quiet: FIELDS.flag,
   cards: v.array(FIELDS.id),
 });
 const FileSchema = v.strictObject({
-  app: v.literal('pocket-kanban'), format: v.picklist([1, FORMAT]), exportedAt: moment, createdAt: moment,
+  app: v.literal('pocket-kanban'), format: v.picklist([1, 2, FORMAT]), exportedAt: moment, createdAt: moment,
   seq, undo: step, redo: step, state: v.unknown(), log: v.array(v.unknown()),
 });
 

@@ -28,12 +28,16 @@ test('two people work on the same board, from the setup link on', async ({ anna,
 test('who can only read sees everything and changes nothing', async ({ anna, newBrowser }) => {
   await createBoard(anna.page, 'Work');
   await addCards(anna.page, 'To do', 'one');
+  await card(anna.page, 'one').click();
+  await anna.page.getByRole('radio', { name: 'teal' }).check();
+  await anna.page.keyboard.press('Escape');
   const { page } = await luca(anna, newBrowser, { Work: 'Can read' });
   await expectCards(page, 'To do', 'one');
   await expect(status(page, 'Read-only')).toBeVisible();
   for (const name of ['Add a card', 'Add a column', 'Undo', 'Edit title: one']) await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   await card(page, 'one').click();
   await expect(panel(page)).toContainText('No description.');
+  await expect(panel(page).getByRole('region', { name: 'Color' })).toHaveText(/teal$/);
   await expect(panel(page).locator('input:visible:not([readonly]), textarea:visible:not([readonly]), [contenteditable=true]:visible')).toHaveCount(0);
   await page.keyboard.press('Escape');
 

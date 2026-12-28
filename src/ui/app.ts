@@ -5,18 +5,18 @@ import { countCards, countFilters, matcher, NO_FILTER, savedFilter, saveFilter, 
 import type { Mark, OpenBoard } from '../board/open-board';
 import { ClosedTabs, holdTab } from '../board/tabs';
 import { dayOf } from '../board/dates';
+import { nudgeNote, placeNote } from '../board/whiteboards';
 import { messageFor } from '../errors';
 import { cardOf } from '../history/names';
 import { LANGUAGE, languageFor, t } from '../i18n';
 import type { Op } from '../model/schema';
 import { cardsIn, columnsOf } from '../model/select';
-import type { BoardState, Card } from '../model/types';
+import type { BoardState, Card, Spot } from '../model/types';
 import { settings, watchSettings } from '../settings/settings';
 import { isReading, setReading } from './access';
 import { applyAppearance } from './appearance';
 import { ArchiveList } from './archive-list';
 import { BoardDialog, type BoardDialogContent } from './board-dialog';
-import { BoardView } from './board-view';
 import type { BoardCommands } from './commands';
 import { toolButton } from './parts';
 import { confirmArchive } from './dialogs';
@@ -29,9 +29,12 @@ import type { BoardEvents, BoardHost, MakeHost } from './host';
 import { icon } from './icons';
 import { leave, takeLeft, whenFree, working } from './language-change';
 import { SettingsView } from './settings-view';
+import { Stage } from './stage';
 import { StepButtons } from './step-buttons';
 import { stepMessage } from './step-message';
 import { Messages } from './messages';
+import { Views } from './views';
+import { spokenPlace } from './whiteboard-view';
 
 type Change = (state: BoardState) => readonly Op[];
 
@@ -43,7 +46,7 @@ export class App implements BoardCommands {
   readonly #board: OpenBoard;
   /** The board shown, or on its way here. */
   #current: string | null = null;
-  #view: BoardView | null = null;
+  #view: Stage | null = null;
   #panel: CardPanel | null = null;
   readonly #closedTabs = new ClosedTabs(() => [...new Set([...draftTabs(), ...rescuedTabs()])], (tab) => this.#takeOver(tab));
   /** The history, the archive or the settings, when open. */
@@ -54,11 +57,23 @@ export class App implements BoardCommands {
   readonly #steps = new StepButtons((kind) => void this.#step(kind));
   #filter = NO_FILTER;
   readonly #filters = new FilterBox((filter) => this.#setFilter(filter));
-  readonly #tools = el('div', { class: 'row', attrs: { hidden: true } }, this.#filters.element, ...this.#steps.elements,
+  readonly #views = new Views({
+    change: (make) => this.#change(make),
+    offerUndo: (text) => this.#offerUndo(text),
+    onChoice: () => {
+      const { state } = this.#board;
+      if (!state) return;
+      this.#show(state);
+      if (this.#views.choice.lines && !this.#view!.linked) this.#messages.show(t.needs.noLines);
+    },
+  });
+  readonly #tools = el('div', { class: 'row', attrs: { hidden: true } }, this.#views.button, this.#filters.element, this.#views.linesButton, ...this.#steps.elements,
     toolButton('history', t.page.history, () => this.#openHistory()), toolButton('archive', t.page.archive, () => this.#openArchive()));
   /** While undoing: what disappears then is not the work of another tab. */
   #stepping = 0;
   #changingLanguage = false;
+  /** The card to open as soon as this one is closed. */
+  #next: string | null = null;
   /** For screen readers: what can be done with the keys. */
   readonly #cardHelp = el('p', { attrs: { id: 'card-help', hidden: true } });
   readonly #columnHelp = el('p', { attrs: { id: 'column-help', hidden: true } });
@@ -176,7 +191,7 @@ export class App implements BoardCommands {
       id = added.id;
       return added.ops;
     }, (state) => t.said.cardAdded(title, state.cols[col]!.name));
-    if (saved && !this.#tellIfHidden(id)) this.#content.querySelector(`[data-card="${id}"]`)?.closest('li')?.scrollIntoView({ block: 'nearest' });
+    if (saved && !this.#tellIfHidden(id)) this.#view?.reveal(id);
     return saved;
   }
 
@@ -195,6 +210,7 @@ export class App implements BoardCommands {
       say: (text) => this.#messages.say(text),
       show: (text, action) => this.#messages.show(text, action),
       offerUndo: (text, before) => this.#offerUndo(text, before),
+      openOther: (other) => { this.#next = other; panel.close(); },
       keep: (why, words) => this.#keep(why, words),
     }, {
       onMove: (col) => this.moveCard(id, col, Infinity),
@@ -218,6 +234,14 @@ export class App implements BoardCommands {
 
   nudgeCard(id: string, dx: number, dy: number): void {
     void this.#moveCard(id, (state) => nudgeCard(state, id, dx, dy, this.#matcher(state)));
+  }
+
+  placeNote(id: string, whiteboard: string, at: Spot | null): void {
+    void this.#moveNote(id, whiteboard, (state) => placeNote(state, id, whiteboard, at));
+  }
+
+  nudgeNote(id: string, whiteboard: string, dx: number, dy: number): void {
+    void this.#moveNote(id, whiteboard, (state) => nudgeNote(state, id, whiteboard, dx, dy));
   }
 
   archiveCard(id: string): void {
@@ -378,8 +402,8 @@ export class App implements BoardCommands {
     return true;
   }
 
-  showLostTexts(texts: readonly string[]): void {
-    this.#keep(t.said.noColumn, texts);
+  showLostTexts(texts: readonly string[], gone?: 'column' | 'whiteboard'): void {
+    this.#keep(gone === undefined ? t.said.notAdded : gone === 'column' ? t.said.noColumn : t.whiteboards.notAdded, texts);
   }
 
   /** `say` describes the board after the change, for screen readers. */
@@ -428,6 +452,14 @@ export class App implements BoardCommands {
     if (moved && !this.#panel) this.#tellIfHidden(id);
   }
 
+  async #moveNote(id: string, whiteboard: string, make: Change): Promise<void> {
+    let fromDock = false;
+    await this.#move((state) => {
+      fromDock = !state.cards[id]?.places[whiteboard];
+      return make(state);
+    }, (state) => spokenPlace(state.cards[id]!, whiteboard, fromDock));
+  }
+
   async #moveColumn(id: string, make: Change): Promise<void> {
     await this.#move(make, (state) => {
       const columns = columnsOf(state);
@@ -458,8 +490,11 @@ export class App implements BoardCommands {
   #closed(drafts: Drafts, gone: boolean): void {
     this.#panel = null;
     this.#root.append(this.#messages.element);
+    const next = this.#next;
+    this.#next = null;
     // Left for later, if this card was among them.
     void this.#try(() => this.#closedTabs.look());
+    if (!gone && next !== null && this.#board.state?.cards[next]) return this.openCard(next);
     if (!gone) return void this.#tellIfHidden(drafts.card);
     const card = this.#board.state?.cards[drafts.card];
     // Those of an archived card stay with it, too.
@@ -553,11 +588,12 @@ export class App implements BoardCommands {
       this.#filters.close();
       this.#tidyDrafts();
       this.#view?.destroy();
-      this.#view = new BoardView(state.id, this);
+      this.#view = new Stage(state.id, this);
       this.#content.replaceChildren(this.#view.element);
     }
     this.#filters.update(state, this.#filter);
-    this.#view.render(state, this.#matcher(state));
+    this.#views.update(state);
+    this.#view.render(state, this.#matcher(state), this.#views.choice);
     if (!this.#panel) return;
     this.#panel.update(state);
     const { drafts } = this.#panel;

@@ -8,7 +8,7 @@ import { isUser, type Op } from '../src/model/schema';
 import { emptyState } from '../src/model/state';
 import type { BoardState, Card } from '../src/model/types';
 import { apply, tryApply } from '../src/reducer';
-import { anyOp, context, history } from './arbitraries';
+import { anyOp, byType, context, history } from './arbitraries';
 import { BOARD, ctx, deepFreeze, id, run, sample, SHA, USER } from './helpers';
 
 /** There is always room, except in the test about it. */
@@ -37,13 +37,16 @@ const withoutNew = (state: BoardState, before: BoardState): BoardState => ({
   cols: Object.fromEntries(Object.entries(state.cols).filter(([key, col]) => before.cols[key] || !col.archived)),
 });
 
+/** What cannot be undone. */
+const FOREVER: readonly string[] = ['card.purge', 'col.purge', 'person.merge', 'person.erase'];
+
 describe('the inverse of an op', () => {
   it('brings back the board, and its own inverse the change, whatever happened before', async () => {
     const undone = new Set<string>();
     await fc.assert(fc.property(history, anyOp, context, (steps, op, at) => {
       const before = steps.reduce((state, [step, when]) => apply(state, step, when), emptyState(BOARD));
       const result = tryApply(before, op, at);
-      if (!result.ok || ['card.purge', 'col.purge', 'person.merge', 'person.erase'].includes(result.op.t)) return;
+      if (!result.ok || FOREVER.includes(result.op.t)) return;
       // Those with an account are up to the server, which takes nothing back.
       if ('id' in result.op && isUser(result.op.id)) return;
       // Without a name there is no going back.
@@ -60,7 +63,7 @@ describe('the inverse of an op', () => {
       expect(redo).not.toBeNull();
       expect(essence(logOps(undo.state, redo!, info({ kind: 'redo' }), at).state)).toEqual(essence(result.state));
     }), { numRuns: 3000, seed: 7 });
-    expect(undone.size).toBe(29);
+    expect(Object.keys(byType).filter((type) => !FOREVER.includes(type) && !undone.has(type))).toEqual([]);
   });
   it('is none for a change that changes nothing', () => {
     const state = sample();

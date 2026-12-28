@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { addCards, card, column, createBoard, expectCards, panel, part } from '../fixtures';
+import { addCards, answer, card, chooseInMenu, column, createBoard, expectCards, panel, part } from '../fixtures';
 import { connected, test, type Extension } from './extension-fixtures';
 import { expect, expectAccessible, expectToFit, luca, status } from './fixtures';
 
@@ -7,7 +7,7 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { level:
 const boardButton = (page: Page, name: string) => page.getByRole('heading', { level: 1 }).getByRole('button', { name });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
-/** A local board with a card, a person typed in by hand, a file, and a deleted comment. */
+/** A local board with a card on a whiteboard, another one that it depends on, a person typed in by hand, a file, and a deleted comment. */
 async function localBoard(extension: Extension): Promise<Page> {
   const page = await extension.open('/board.html');
   await createBoard(page, 'Mine');
@@ -23,6 +23,19 @@ async function localBoard(extension: Extension): Promise<Page> {
   await page.keyboard.press('Escape');
   if (await panel(page).count()) await page.keyboard.press('Escape');
   await expect(panel(page)).toHaveCount(0);
+  await addCards(page, 'Done', 'two');
+  await card(page, 'one').click();
+  await part(page, 'Depends on').getByRole('button', { name: 'Edit the dependencies' }).click();
+  await part(page, 'Depends on').getByRole('button', { name: /^two/ }).click();
+  await expect(part(page, 'Depends on')).toContainText('1/1 completed');
+  await page.keyboard.press('Escape');
+  await chooseInMenu(page, 'View: ', 'New whiteboard…');
+  await page.locator('.modal').getByRole('textbox').fill('Plan');
+  await answer(page, 'Create whiteboard');
+  await page.locator('.note').filter({ has: page.locator('.note-title', { hasText: 'one' }) }).focus();
+  await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.locator('.wall .note')).toHaveText(/one/);
+  await chooseInMenu(page, 'View: ', 'Columns');
   return page;
 }
 
@@ -65,6 +78,10 @@ test('copies a local board to a server, matches its people, and deletes it here'
   await reader.page.reload();
   await boardButton(reader.page, 'Work').click();
   await reader.page.getByRole('menuitemradio', { name: 'Mine' }).click();
+  await expect(card(reader.page, 'one').locator('.badge.needs')).toHaveText('1/1');
+  await chooseInMenu(reader.page, 'View: ', 'Plan');
+  await expect(reader.page.locator('.wall .note')).toHaveText(/one/);
+  await chooseInMenu(reader.page, 'View: ', 'Columns');
   await card(reader.page, 'one').click();
   await expect(part(reader.page, 'Assigned to')).toContainText('Luca Bianchi');
   const [download] = await Promise.all([reader.page.waitForEvent('download'), part(reader.page, 'Files').getByRole('button', { name: /note\.txt/ }).first().click()]);

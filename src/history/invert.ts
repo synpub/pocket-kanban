@@ -23,6 +23,22 @@ const restoreCheck = (card: string, { id, list, text, pos, done }: Check): Ops =
   { t: 'check.add', card, list, id, text, pos }, ...(done ? [{ t: 'check.set', card, id, done } as const] : []),
 ];
 
+/** On a card, or no longer on it: at the place that they had, unless it was the last. */
+function setPersonBack(card: Card, id: string, person: string): Op {
+  const at = card.people.indexOf(person);
+  return { t: 'card.assign', id, person, on: true, ...(at === card.people.length - 1 ? {} : { at }) };
+}
+
+function setAssignedBack(card: Card, { id, person, on }: OpOf<'card.assign'>): Ops {
+  if (card.people.includes(person) === on) return [];
+  return [on ? { t: 'card.assign', id, person, on: false } : setPersonBack(card, id, person)];
+}
+
+function setOrderBack({ people }: Card, op: OpOf<'card.order'>): Ops {
+  const from = people.indexOf(op.person);
+  return Math.min(op.at, people.length - 1) === from ? [] : [{ ...op, at: from }];
+}
+
 /** Always in the same order, wherever the board was read from. */
 const cardsWith = (state: BoardState, has: (card: Card) => boolean): readonly Card[] => Object.values(state.cards).filter(has).sort((a, b) => (a.id < b.id ? -1 : 1));
 
@@ -39,6 +55,10 @@ function invertInCard(card: Card, op: Op): Ops {
   switch (op.t) {
     case 'card.set': { const { t: _, id: __, ...change } = op; return setBack(op, card, change); }
     case 'card.move': return card.col === op.col && card.pos === op.pos ? [] : [{ t: 'card.move', id: op.id, col: card.col, pos: card.pos }];
+    case 'card.place': {
+      const now = card.places[op.whiteboard] ?? null;
+      return now?.x === op.at?.x && now?.y === op.at?.y ? [] : [{ ...op, at: now }];
+    }
     case 'card.archive': return card.archived ? [] : [{ t: 'card.restore', id: op.id }];
     case 'card.restore': return card.archived ? [{ t: 'card.archive', id: op.id }] : [];
     case 'list.add': return [{ t: 'list.remove', card: op.card, id: op.id }];
@@ -74,10 +94,13 @@ export function invert(state: BoardState, op: Op): Ops {
     case 'col.archive': return state.cols[op.id]?.archived ? [] : [{ t: 'col.restore', id: op.id }];
     case 'col.restore': return state.cols[op.id]?.archived ? [{ t: 'col.archive', id: op.id }] : [];
     case 'card.label': return state.cards[op.id]!.labels.includes(op.label) === op.on ? [] : [{ ...op, on: !op.on }];
-    case 'card.assign': {
-      const person = state.merged[op.person] ?? op.person;
-      return state.cards[op.id]!.people.includes(person) === op.on ? [] : [{ ...op, person, on: !op.on }];
-    }
+    case 'card.assign': return setAssignedBack(state.cards[op.id]!, { ...op, person: state.merged[op.person] ?? op.person });
+    case 'card.order': return setOrderBack(state.cards[op.id]!, { ...op, person: state.merged[op.person] ?? op.person });
+    case 'card.need': return state.cards[op.id]!.needs.includes(op.other) === op.on ? [] : [{ ...op, on: !op.on }];
+    case 'whiteboard.add': return [{ t: 'whiteboard.remove', id: op.id }];
+    case 'whiteboard.set': return setBack(op, state.whiteboards[op.id], { name: op.name });
+    case 'whiteboard.remove': return [{ t: 'whiteboard.add', ...state.whiteboards[op.id]! },
+      ...cardsWith(state, (card) => card.places[op.id] !== undefined).map(({ id, places }): Op => ({ t: 'card.place', id, whiteboard: op.id, at: places[op.id]! }))];
     case 'label.add': return [{ t: 'label.remove', id: op.id }];
     case 'label.set': { const { t: _, id, ...change } = op; return setBack(op, state.labels[id], change); }
     case 'label.remove': return [{ t: 'label.add', ...state.labels[op.id]! },
@@ -86,7 +109,7 @@ export function invert(state: BoardState, op: Op): Ops {
     case 'person.add': return isUser(op.id) ? [] : [{ t: 'person.remove', id: op.id }];
     case 'person.set': return isUser(op.id) ? [] : setBack(op, state.people[op.id], { name: op.name });
     case 'person.remove': return [{ t: 'person.add', ...state.people[op.id]! },
-      ...cardsWith(state, (card) => card.people.includes(op.id)).map(({ id }): Op => ({ t: 'card.assign', id, person: op.id, on: true }))];
+      ...cardsWith(state, (card) => card.people.includes(op.id)).map((card) => setPersonBack(card, card.id, op.id))];
     default: {
       const card = state.cards['card' in op ? op.card : 'id' in op ? op.id : ''];
       return card ? invertInCard(card, op) : [];

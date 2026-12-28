@@ -51,6 +51,12 @@ export function removeItem<T extends Item>(items: readonly T[], id: string): rea
   return items.some((i) => i.id === id) ? items.filter((i) => i.id !== id) : 'missing';
 }
 
+/** Puts an ID in a list, at a place or at the end. Nothing changes if it is already there. */
+export function putAt(ids: readonly string[], id: string, at: number | undefined, limit: number): readonly string[] | Rejection {
+  if (ids.includes(id)) return ids;
+  return ids.length >= limit ? 'limit' : ids.toSpliced(at ?? ids.length, 0, id);
+}
+
 /** Adds an ID to a list, or takes it away. The same list if there is nothing to change. */
 export function toggle(ids: readonly string[], id: string, on: boolean, limit: number): readonly string[] | Rejection {
   if (ids.includes(id) === on) return ids;

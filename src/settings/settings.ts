@@ -12,7 +12,7 @@ export const DATE_FORMATS = ['language', 'day-first', 'month-first', 'year-first
 export const WEEK_STARTS = ['language', 'monday', 'sunday'] as const;
 export const PLACES = ['top', 'bottom'] as const;
 /** What a card shows on the board. Opening it always shows everything. */
-export const CARD_PARTS = ['number', 'labels', 'due', 'people', 'checks', 'comments', 'files'] as const;
+export const CARD_PARTS = ['number', 'labels', 'due', 'people', 'checks', 'needs', 'comments', 'files'] as const;
 export const MAX_NEW_COLUMNS = 10;
 
 export type DateFormat = (typeof DATE_FORMATS)[number];

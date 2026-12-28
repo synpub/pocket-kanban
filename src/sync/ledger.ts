@@ -10,10 +10,11 @@ export type Batch =
   | { readonly id: string; readonly kind: 'do'; /** Null for what is not an op at all. */ readonly ops: readonly (Op | null)[] }
   | { readonly id: string; readonly kind: 'undo' | 'redo'; /** The batch to undo, or to redo. */ readonly target: string };
 
-const FREEING: ReadonlySet<string> = new Set(['card.archive', 'col.archive', 'card.purge', 'col.purge']);
+const FREEING: ReadonlySet<string> = new Set(['card.archive', 'col.archive', 'card.purge', 'col.purge', 'whiteboard.remove']);
+const frees = (op: Op): boolean => FREEING.has(op.t) || (op.t === 'card.need' && !op.on) || (op.t === 'card.place' && op.at === null);
 
 /** Whether it only deletes forever, or archives what will then be deleted: it can be done also when there is no space left. */
-export const makesSpace = (batch: Batch): boolean => batch.kind === 'do' && batch.ops.every((op) => op !== null && FREEING.has(op.t));
+export const makesSpace = (batch: Batch): boolean => batch.kind === 'do' && batch.ops.every((op) => op !== null && frees(op));
 
 export type Rights = 'admin' | 'edit' | 'read';
 

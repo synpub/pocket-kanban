@@ -1,0 +1,73 @@
+/* What is around the board: its view, and the lines over it */
+.stage { position: relative; height: 100%; overflow: hidden; }
+.view-button > svg { width: 15px; height: 15px; }
+.view-button .tool-text { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 1320px) { .view-button .tool-text { max-width: 130px; } }
+@media (max-width: 700px) { .view-button .tool-text { display: none; } }
+.view-sign { display: grid; }
+.tool[aria-pressed='true'] { background: rgb(255 255 255 / 0.18); box-shadow: inset 0 -2px #eda24e; }
+
+.need-lines { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.need-lines g { --stroke: var(--ink); }
+.need-lines g.done { --stroke: var(--good); }
+.need-lines path { fill: none; }
+/* So that they can be seen over anything. */
+.need-lines .halo { stroke: var(--card); stroke-width: 4.5; stroke-opacity: 0.85; }
+.need-lines .curve { stroke: var(--stroke); stroke-width: 1.8; }
+.need-lines .arrow { fill: var(--stroke); stroke: var(--card); stroke-width: 1; }
+.need-lines .done .curve { stroke-dasharray: 5 4; }
+.need-lines .strong .curve { stroke-width: 3; }
+.need-lines.some-strong g:not(.strong) { opacity: 0.35; }
+
+/* Whiteboard */
+.whiteboard { --note: 96px; display: grid; grid-template-columns: auto minmax(0, 1fr); height: 100%; }
+.dock { display: flex; flex-direction: column; width: 232px; min-height: 0; border-right: 1.5px solid var(--thread); background: var(--pocket); }
+.dock.over { background: var(--hem); box-shadow: inset 0 0 0 3px var(--thread); }
+.dock-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 12px 14px 8px; }
+.dock-head h2 { font-size: 1rem; }
+.dock .hint { padding: 0 14px; }
+.dock .composer-slot { padding: 0 12px 8px; }
+.dock .composer-open { border: 1.5px solid var(--line); border-radius: 8px; }
+.dock .composer-buttons { flex-wrap: wrap; }
+.dock-notes { position: relative; display: grid; flex: 1; grid-template-columns: repeat(auto-fill, var(--note)); gap: 10px; align-content: start; min-height: 0; padding: 6px 12px 14px 14px; overflow-y: auto; scrollbar-width: thin; }
+.wall-frame { position: relative; min-width: 0; min-height: 0; }
+.wall-scroller { height: 100%; overflow: auto; scrollbar-gutter: stable; }
+.wall { --z: 1; position: relative; isolation: isolate; width: calc(1600px * var(--z)); height: calc(1000px * var(--z)); background: var(--card); box-shadow: var(--shadow); }
+.wall .note, .landing { position: absolute; left: calc(var(--x) * var(--z) * 1px); top: calc(var(--y) * var(--z) * 1px); width: calc(140px * var(--z)); height: calc(140px * var(--z)); }
+.wall.gliding .note { transition: left 0.22s, top 0.22s; }
+@media (prefers-reduced-motion: reduce) { .wall.gliding .note { transition: none; } }
+.wall .note { z-index: var(--level, 0); }
+.landing { z-index: 1000001; border: 2px dashed var(--focus); border-radius: 4px; pointer-events: none; }
+
+.note { display: flex; flex-direction: column; gap: 3px; height: var(--note); padding: 7px 8px; overflow: hidden; border-radius: 2px 2px 10px 2px; color: #14213a; box-shadow: 0 1px 2px rgb(10 20 40 / 0.35), 0 4px 8px rgb(10 20 40 / 0.16); font-size: 0.76rem; line-height: 1.25; cursor: grab; }
+.wall .note { padding: calc(10px * var(--z)); font-size: max(10px, calc(17px * var(--z))); }
+.wall .note:is(:hover, :focus-visible) { z-index: 1000000; }
+.note:focus-visible { outline-color: #14213a; outline-offset: -3px; box-shadow: 0 0 0 3px var(--focus), var(--lifted); }
+.note.dragging { opacity: 0.4; }
+.note-title { flex: 1; min-height: 0; container-type: size; overflow-wrap: anywhere; font-weight: 550; }
+/* No line is cut in half. */
+.note-title > span { display: block; max-height: round(down, 100cqh, 1lh); overflow: hidden; }
+.note.done .note-title { text-decoration: line-through; }
+.note-column { display: inline-flex; align-items: center; gap: 2px; min-width: 0; margin-right: auto; padding: 0 0.45em; border-radius: 4px; background: rgb(20 33 58 / 0.13); font-weight: 550; }
+.note-column > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-info .badge { flex: none; }
+.note-info { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-size: 0.92em; font-weight: 650; }
+.note-info svg { width: 1.2em; height: 1.2em; }
+
+.background { display: block; width: 100%; height: 100%; }
+.background .area { fill: color-mix(in srgb, var(--cloth) 45%, var(--card)); stroke: var(--line); stroke-width: 2.5; }
+.background .edges { fill: none; stroke: var(--line); stroke-width: 2.5; }
+.background .area-name { fill: var(--ink); font-size: 20px; font-weight: 650; }
+.background .large { font-size: 26px; }
+.background .credit { fill: var(--muted); font-size: 13px; }
+.zoom { position: absolute; right: 18px; bottom: 16px; z-index: 4; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); box-shadow: var(--shadow); }
+@media (max-width: 700px) { .whiteboard { --note: 84px; } .dock { width: 116px; } .dock-head { padding: 10px 8px 6px; } .dock-notes { padding: 6px 8px 14px 14px; } }
+
+.background-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; min-width: 0; margin: 14px 0 8px; padding: 0; border: 0; }
+.background-choices legend { margin-bottom: 5px; padding: 0; }
+.modal .background-choice { display: grid; gap: 6px; align-content: start; margin: 0; padding: 7px; border: 1px solid var(--line); border-radius: 9px; font-size: 0.86rem; cursor: pointer; }
+.background-choice > span { display: flex; align-items: flex-start; gap: 6px; }
+.background-choice .background { height: auto; aspect-ratio: 1.6; border: 1px solid var(--line); border-radius: 4px; }
+.background-choice:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.background-choice:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.modal:has(.background-choices) { width: min(600px, calc(100vw - 32px)); }

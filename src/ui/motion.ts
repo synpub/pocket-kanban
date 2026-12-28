@@ -16,7 +16,7 @@ const lessMotion = matchMedia('(prefers-reduced-motion: reduce)');
 /** A copy of the card, above everything: a column cuts what goes out of it. */
 function ghostOf(box: HTMLElement): HTMLElement {
   const ghost = box.cloneNode(true) as HTMLElement;
-  for (const name of ghost.getAttributeNames()) if (name !== 'class') ghost.removeAttribute(name);
+  for (const name of ghost.getAttributeNames()) if (name !== 'class' && name !== 'data-color') ghost.removeAttribute(name);
   ghost.classList.replace('card', 'ghost');
   ghost.inert = true;
   ghost.ariaHidden = 'true';

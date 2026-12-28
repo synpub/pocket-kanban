@@ -24,12 +24,23 @@ export const LIMITS = {
   /** In each card, those that can still come back. */
   deletedComments: 500,
   files: 50,
+  /** The cards that a card depends on. */
+  needs: 50,
+  whiteboards: 20,
+  /** On each whiteboard. */
+  notes: 500,
   mentions: 20,
   /** On a shared board, as JSON and without the content of its files. */
   sharedCard: 2_000_000,
 } as const;
 
 export const COLORS = ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink', 'brown', 'gray'] as const;
+
+/** What a whiteboard can have behind its notes: chosen when it is created, for good (C-18). */
+export const BACKGROUNDS = ['blank', 'business-model', 'value-proposition'] as const;
+
+/** The size of every whiteboard, and the side of a note. */
+export const WHITEBOARD = { width: 1_600, height: 1_000, note: 140 } as const;
 
 /** How long the content of a file is kept after it was removed, so that it can come back (C-38). */
 export const KEPT_FOR = 30 * 24 * 60 * 60_000;

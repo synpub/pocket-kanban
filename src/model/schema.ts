@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { COLORS, LIMITS } from './limits';
+import { BACKGROUNDS, COLORS, LIMITS, WHITEBOARD } from './limits';
 import { isPosition } from './positions';
 
 function isCalendarDay(text: string): boolean {
@@ -13,6 +13,7 @@ const wellFormed = v.check<string, string>((s) => s.isWellFormed(), 'broken text
 const text = (max: number) => v.pipe(v.string(), v.maxLength(max), v.regex(/\S/), wellFormed);
 
 const flag = v.boolean();
+const upTo = (max: number) => v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(max));
 
 /** What each field may contain, wherever it comes from. */
 export const FIELDS = {
@@ -32,6 +33,8 @@ export const FIELDS = {
   fileName: text(LIMITS.fileName),
   mime: v.pipe(v.string(), v.maxLength(LIMITS.mime), v.regex(/^[\w.+-]+\/[\w.+-]+$/)),
   fileSize: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(LIMITS.fileSize)),
+  background: v.picklist(BACKGROUNDS),
+  spot: v.strictObject({ x: upTo(WHITEBOARD.width - WHITEBOARD.note), y: upTo(WHITEBOARD.height - WHITEBOARD.note) }),
   sha: v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/)),
 } as const;
 const { id, person, name, title, desc, due, pos, color, itemText, comment } = FIELDS;
@@ -49,13 +52,16 @@ const OPS = [
   op('col.restore', { id }),
   op('col.purge', { id }),
   op('card.add', { id, col: id, pos, title, desc: may(desc), due: may(due) }),
-  op('card.set', { id, title: may(title), desc: may(desc), due: may(due) }),
+  op('card.set', { id, title: may(title), desc: may(desc), due: may(due), color: may(v.nullable(color)) }),
   op('card.move', { id, col: id, pos }),
   op('card.archive', { id }),
   op('card.restore', { id }),
   op('card.purge', { id }),
   op('card.label', { id, label: id, on: flag }),
-  op('card.assign', { id, person, on: flag }),
+  op('card.assign', { id, person, on: flag, at: may(upTo(LIMITS.cardPeople - 1)) }),
+  op('card.order', { id, person, at: upTo(LIMITS.cardPeople - 1) }),
+  op('card.need', { id, other: id, on: flag }),
+  op('card.place', { id, whiteboard: id, at: v.nullable(FIELDS.spot) }),
   op('label.add', { id, name, color }),
   op('label.set', { id, name: may(name), color: may(color) }),
   op('label.remove', { id }),
@@ -64,6 +70,9 @@ const OPS = [
   op('person.merge', { from: person, to: person }),
   op('person.remove', { id: person }),
   op('person.erase', { id: person }),
+  op('whiteboard.add', { id, name, background: FIELDS.background }),
+  op('whiteboard.set', { id, name }),
+  op('whiteboard.remove', { id }),
   op('list.add', { card: id, id, name, pos }),
   op('list.set', { card: id, id, name: may(name), pos: may(pos) }),
   op('list.remove', { card: id, id }),

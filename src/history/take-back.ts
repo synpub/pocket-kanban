@@ -15,10 +15,10 @@ function stillDone(now: BoardState, op: Op, context: OpContext): boolean {
 
 /** Not if it would take away, or hide, what somebody has done since. */
 function harmless(now: BoardState, op: Op): boolean {
-  const cards = Object.values(now.cards);
   switch (op.t) {
-    case 'label.remove': return !cards.some((card) => card.labels.includes(op.id));
-    case 'person.remove': return !cards.some((card) => card.people.includes(op.id));
+    case 'label.remove': return !Object.values(now.cards).some((card) => card.labels.includes(op.id));
+    case 'person.remove': return !Object.values(now.cards).some((card) => card.people.includes(op.id));
+    case 'whiteboard.remove': return !Object.values(now.cards).some((card) => card.places[op.id]);
     case 'list.remove': return !now.cards[op.card]?.checks.some((check) => check.list === op.id);
     case 'card.move': {
       const to = now.cols[op.col];

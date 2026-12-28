@@ -113,9 +113,10 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 | --- | --- |
 | **Board** | `id`, `name`, `color` (one of the 10 named colors, or none), `description` (F2) |
 | **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
-| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `archived`, `createdAt`, `createdBy` |
+| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `needs[]` (the cards it depends on), `places` (where it is on each whiteboard), `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
 | **Person** | `id`, `name` |
+| **Whiteboard** | `id`, `name`, `background` (`blank`, `business-model` or `value-proposition`) |
 | **Checklist** | `id`, `name`, `pos` |
 | **Checklist item** | `id`, `list`, `text`, `done`, `pos` |
 | **Comment** | `id`, `text`, `mentions[]`, `author`, `at`, `editedAt` |
@@ -127,6 +128,10 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 - **C-13** On a shared board, a user of the server is a person whose ID is `u:` followed by 12 characters, a form that is invalid in the ops of clients: nobody can take the place of a user. Only the server adds them (`person.add`), the first time they have access to the board, and changes their name. Nobody else can create, rename, merge or remove them. People without an account can still be typed in by hand, as on local boards. Only these count toward the limit of 200 people.
 - **C-14** Version 1.0.0 already accepts, without ever using them, some fields meant for the previous plan: `notify` in the board, `msg` in the files, and person IDs that begin with `tg:`. Phase 2 removes them, with a migration of the database and a new version of the export format. Boards exported by 1.0.0 can still be imported.
 - **C-15** On a shared board, a card has at most 2 MB of data, attachments excluded: an op that would exceed it is invalid.
+
+- **C-16** `people` is an ordered list: the first is the most responsible.
+- **C-17** A card cannot depend on itself, neither directly nor through others: an op that would close a circle is invalid. Two people may each do one half of it at the same time: the second one to arrive is refused.
+- **C-18** The background of a whiteboard is chosen when it is created, and no op can change it. All whiteboards have the same size, 1,600 by 1,000 units, and a note is 140 wide and high. A place is the top left corner of the note, in whole units. A card with no place on a whiteboard is in its dock.
 
 ### 3.2 Limits
 
@@ -143,8 +148,9 @@ Limits are part of the protocol: an op that exceeds them is invalid. Lengths are
 | File type (MIME) | 100 |
 | Position (`pos`), only `A–Z a–z 0–9` | 100 |
 | File size | 20 MB |
-| Per board: columns / labels / people / cards | 50 / 50 / 200 / 5,000 |
-| Per card: labels / assignees / checklists / comments / files | 20 / 20 / 20 / 500 / 50 |
+| Per board: columns / labels / people / cards / whiteboards | 50 / 50 / 200 / 5,000 / 20 |
+| Notes on each whiteboard, archived cards included | 500 |
+| Per card: labels / assignees / checklists / comments / files / dependencies | 20 / 20 / 20 / 500 / 50 / 50 |
 | Per checklist: items | 100 |
 | Per comment: mentions | 20 |
 | Per card: deleted comments that can come back | the last 500 |
@@ -162,11 +168,14 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `col.set` | `id`, `name?`, `pos?`, `done?` |
 | `col.archive`, `col.restore`, `col.purge` | `id` |
 | `card.add` | `id`, `col`, `pos`, `title`, `desc?`, `due?` |
-| `card.set` | `id`, `title?`, `desc?`, `due?` (`null` removes it) |
+| `card.set` | `id`, `title?`, `desc?`, `due?`, `color?` (`null` removes them) |
 | `card.move` | `id`, `col`, `pos` |
 | `card.archive`, `card.restore`, `card.purge` | `id` |
 | `card.label` | `id`, `label`, `on` |
-| `card.assign` | `id`, `person`, `on` |
+| `card.assign` | `id`, `person`, `on`, `at?` (the place among the assignees, from 0; without it, last). Nothing changes if they are already there |
+| `card.order` | `id`, `person`, `at`. `missing` if the person is no longer on the card: changing the order never brings anybody back |
+| `card.need` | `id`, `other`, `on` |
+| `card.place` | `id`, `whiteboard`, `at` (`x` and `y`, or `null` for the dock) |
 | `label.add` | `id`, `name`, `color` |
 | `label.set` | `id`, `name?`, `color?` |
 | `label.remove` | `id` |
@@ -175,6 +184,9 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 | `person.merge` | `from`, `to` |
 | `person.remove` | `id` |
 | `person.erase` (F2, only from the server) | `id` (see F2-226) |
+| `whiteboard.add` | `id`, `name`, `background` |
+| `whiteboard.set` | `id`, `name` |
+| `whiteboard.remove` | `id` (the cards stay) |
 | `list.add` | `card`, `id`, `name`, `pos` |
 | `list.set` | `card`, `id`, `name?`, `pos?` |
 | `list.remove` | `card`, `id` (with its items) |
@@ -193,7 +205,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **C-21** An invalid op is skipped and the rest of its batch still applies. An op is invalid when it breaks the schema or a limit, refers to something that does not exist, or adds an ID already in use. Validity depends only on the op, its context and the state, so all clients agree. This rule is for ops received from others: when the user's own changes are saved, one invalid op refuses the whole batch, and the user is told.
 - **C-22** Archiving hides an item and keeps its data. Archiving a column hides its cards with it; restoring it brings them back.
 - **C-23** `purge` deletes for good and is valid only on an archived item. Purging a column purges the cards in it. Purged IDs are remembered, and cannot be used again.
-- **C-24** Removing a label or a person removes it from every card.
+- **C-24** Removing a label or a person removes it from every card. Removing a whiteboard removes the places that the cards had on it. Purging a card removes it from those that depended on it.
 - **C-25** `person.merge` replaces `from` with `to` everywhere, in earlier and later ops alike. Renaming or removing `from` after the merge is invalid, so that it cannot affect `to`. `from` must be a person typed in by hand: a user of the server cannot be merged into anyone, or somebody could take over their comments.
 - **C-26** `comment.set` is valid only when its author wrote the comment. Anyone may remove a comment, or restore it. The state keeps the comments removed from a card, so that `comment.restore` brings one back with its author and time: the op cannot carry them (C-27).
 - **C-27** The author and the time of an op come from the context, never from the op itself.
@@ -234,7 +246,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **F1-10** Clicking **Open board** in the popup opens the last board used in a full tab. If that board is already open, its tab is brought to the front.
 - **F1-11** Columns scroll horizontally, and each column scrolls vertically on its own.
 - **F1-12** Cards and columns can be moved by dragging, and with the keyboard alone. Moves are announced to screen readers.
-- **F1-13** A card in the board shows its title, labels, due date, assignees, the progress of all its checklists together, and the number of comments and files. Overdue cards not in a `done` column are highlighted.
+- **F1-13** A card in the board shows its title, labels, due date, assignees, the progress of all its checklists together, the number of comments and files, and how many of the cards it depends on are completed (F1-101). Overdue cards not in a `done` column are highlighted. A card can have a color, one of those of the labels: on the board it is only a stripe on its left side.
 - **F1-14** Clicking a card opens its detail panel, in the middle of the window with the board dimmed behind it, where every field can be edited. Text is saved when the field loses focus or after 2 seconds without typing. Comments and new checklist items are added only when the user says so.
 - **F1-15** The user can search text in titles and descriptions, and filter the cards, from a button in the board's bar. A card is shown when it matches at least one choice in every group used:
   - assignee: any of the people, or nobody;
@@ -252,7 +264,7 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 - **F1-26** Descriptions and comments are written in a small visual editor, already formatted while typing, with buttons and shortcuts for bold, italic, strikethrough, code, heading, lists, quote, code block and link. The user never needs to know Markdown, but typing or pasting it works. Opening and saving a text MUST NOT lose anything in it, also what has no button, such as tables and images. A text opened and not changed is not saved again.
 - **F1-24** A card has any number of checklists, each with its own name and items. Items can be moved within a checklist and from one to another. Removing an item or a checklist asks for confirmation, and can be undone from the message that follows.
 - **F1-25** What is being typed in the title, the description, a comment or a checklist is kept until it is saved: it survives a reload, a failed save, and closing the card. If what it belongs to is deleted in another tab, or changed there while this one was closed, the text is shown until the user closes the message. A comment changed in another tab is never replaced without asking.
-- **F1-20** Assignees are names typed by the user, kept in the board's people list.
+- **F1-20** Assignees are names typed by the user, kept in the board's people list. Their order is that of responsibility, and the user can change it, by dragging or with the keyboard. The first one comes first also on the board.
 - **F1-21** Comments on a local board are by "You".
 - **F1-22** Files are added by dropping, pasting or choosing them. PNG, JPEG, GIF and WebP images have a preview. Every other type, SVG and HTML included, can only be downloaded.
 - **F1-23** Settings show how much space attachments use, for each board.
@@ -304,7 +316,7 @@ A view of its own, opened from the board, for the main aspects of the extension.
 
 - **F1-70** Appearance: theme (light, dark, or as the system) and color, one of the 10 named ones. Every combination MUST keep the contrast required by WCAG AA.
 - **F1-75** Each board can have its own color, chosen from its menu, which takes the place of the general one while the board is open. It is part of the board: it can be undone, it is exported, and on shared boards all the members see it.
-- **F1-76** Cards: comfortable or compact, narrow, normal or wide columns, and which parts a card shows on the board: number, labels, due date, people, and the counts of checklists, comments and files. Opening a card always shows everything.
+- **F1-76** Cards: comfortable or compact, narrow, normal or wide columns, and which parts a card shows on the board: number, labels, due date, people, and the counts of checklists, comments, files and dependencies. Opening a card always shows everything.
 - **F1-77** Dates: as the language does, day first, month first or year first; and whether the week starts on Monday, on Sunday, or as the language does. The due date is chosen in a calendar of the extension, because Chrome's own follows neither. It can also be used with the keyboard alone.
 - **F1-71** Defaults: the columns of a new board, from 1 to 10, which of them are for completed cards, and whether new cards go at the top or at the bottom, also from the popup.
 - **F1-72** Behavior: whether to ask before archiving or removing something that can be undone, and whether to animate moves. What cannot be undone always asks. Without animations, a moved card is only highlighted, as in F1-18.
@@ -323,6 +335,21 @@ A view of its own, opened from the board, for the main aspects of the extension.
 - **F1-90** Help opens from the page, with a button or with `?`. It explains how to use the extension by topic, lists the keyboard shortcuts, says that the boards have no other copy, and is in all the languages. It MUST NOT need the network; only its links to the questions and to the privacy policy do.
 - **F1-91** The privacy policy and the store listing say what is handled even if it never leaves the computer, as the Chrome Web Store asks: what the user writes and attaches, and the title and address of the pages added as cards.
 - **F1-92** The texts and the pictures of the store are in all the languages of the interface, and are made from the real one (`npm run store-images`).
+
+### 5.12 Dependencies
+
+- **F1-100** The detail of a card has a section, **Depends on**, with other cards of the same board. They are found by their title. Cards that would close a circle (C-17) are not offered. Each one shows its column and whether it is completed, and can be opened from there.
+- **F1-101** The card shows N/M, in its detail and on the board: M is how many cards it depends on, and N how many of those are in a `done` column, archived or not. This only informs: nothing prevents a card with open dependencies from being moved to a `done` column.
+- **F1-102** A button next to the filters shows, or hides, a line from each card to those it depends on, with an arrow at the end of the latter. The lines of completed dependencies look different, not only by color. They follow the cards when these move, scroll or are filtered. When a card is scrolled out of its column, its line goes to the edge of the column. The lines of the card selected, or under the pointer, stand out. The choice belongs to the tab, as the filters.
+
+### 5.13 Whiteboards
+
+- **F1-110** A board can have whiteboards, where its cards are square notes, with their title, that can be put anywhere. The view is chosen in the board's bar: the columns, or one of the whiteboards. It belongs to the tab, and survives a reload.
+- **F1-111** The background is chosen when a whiteboard is created, and never changes: blank, Business Model Canvas or Value Proposition Canvas. These are vector drawings, with areas and labels in the language of whoever looks at them.
+- **F1-112** The cards never put on a whiteboard are in its dock, a column on the left. They go from the dock to the whiteboard and back by dragging, or with the keyboard alone. Each whiteboard has its own places. New notes can be added from here, giving only their title: each one is a new card in the first column of the board, and waits in the dock.
+- **F1-113** Archived cards are not shown; when they are restored, they are back where they were. The filters and the lines of the dependencies work as with the columns. Opening a note opens its card. A note has the color of its card or, if it has none, that of its first label, and a badge with the name of the column where the card is.
+- **F1-114** Whiteboards can be renamed and deleted. Deleting one never touches the cards, and can be undone, with all its places. On shared boards, whiteboards and places are the same for everybody, and whoever has edit rights can change them.
+- **F1-115** A whiteboard can be made larger and smaller, with its buttons, by pinching on the touchpad, or with the wheel while holding Ctrl or ⌘: then what is under the pointer stays there. It is only the whiteboard that changes size, not the page, so the buttons are always in sight. At the beginning it is as wide as the window allows.
 
 ## 6. Phase 2: shared boards
 
@@ -595,6 +622,7 @@ Tried on December 26, 2026, on an account with the free plan, then deleted.
 | **2.3** | Web app: shared boards, invitations, profile, administration, space used and its warnings (F2-275) | An Org can work with the browser alone |
 | **2.4** | Script and CLI: install, update, backup, restore, external storage. With an own domain, the CLI checks that Cloudflare sends every page to HTTPS (F2-290). The format of the backup does not depend on the platform (F2-207) | 6.2 complete, except for Docker (2.8); criteria 7 and 8 met |
 | **2.5** | Extension: connected servers, cards from the popup, copy of a local board | 6.5 complete; criterion 10 met |
+| **2.5b** | Order of the assignees, dependencies, whiteboards, color of the cards (added on December 28, 2026, before the protocol is published) | 5.12 and 5.13 complete, and F1-20 |
 | **2.6** | Notifications: list, icon, system | 6.9 complete; criterion 9 met |
 | **2.7** | Security review, change of license, guides, privacy policy, store listing | **2.0.0 on GitHub and on the Chrome Web Store** |
 | **2.8** | Optional, after 2.0.0: the server as a Docker container (F2-229) | The tests of the server pass on the container; a backup goes from Cloudflare to Docker and back with nothing missing |

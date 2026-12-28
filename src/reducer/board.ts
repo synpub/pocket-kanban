@@ -1,5 +1,6 @@
 import { LIMITS } from '../model/limits';
 import type { BoardState, Column } from '../model/types';
+import { withoutCards } from './cards';
 import { size, without, type Handlers, type Outcome } from './common';
 
 function setColumn(state: BoardState, id: string, change: Partial<Column>): Outcome {
@@ -12,7 +13,7 @@ export const boardHandlers: Handlers<
 > = {
   'board.set': (state, { t: _, ...change }) => ({ ...state, ...change }),
   'col.add': (state, { id, name, pos, done = false }) => {
-    if (state.cols[id] || state.purged.includes(id)) return 'duplicate';
+    if (state.cols[id] || state.cards[id] || state.purged.includes(id)) return 'duplicate';
     if (size(state.cols) >= LIMITS.columns) return 'limit';
     return { ...state, cols: { ...state.cols, [id]: { id, name, pos, done, archived: false } } };
   },
@@ -29,7 +30,7 @@ export const boardHandlers: Handlers<
     return {
       ...state,
       cols: without(state.cols, (other) => other === id),
-      cards: without(state.cards, (card) => gone.has(card)),
+      cards: withoutCards(state, gone),
       purged: [...state.purged, id, ...cards],
     };
   },

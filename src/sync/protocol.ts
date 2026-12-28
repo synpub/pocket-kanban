@@ -119,7 +119,7 @@ const logRow = v.strictObject({
   refused: v.exactOptional(refused),
   entries: v.array(v.strictObject({
     op: v.nullable(op), undo: v.array(op), quiet: flag, cards: v.array(id), sha: v.exactOptional(FIELDS.sha),
-    names: v.strictObject({ card: name, col: name, from: name, label: name, person: name, list: name, item: name, file: name }),
+    names: v.strictObject({ card: name, col: name, from: name, label: name, person: name, list: name, item: name, file: name, other: name, whiteboard: name }),
   })),
 });
 

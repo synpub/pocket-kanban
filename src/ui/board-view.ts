@@ -1,6 +1,7 @@
 import { dayOf } from '../board/dates';
 import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
+import { progressOf } from '../model/needs';
 import { cardsIn, columnsOf } from '../model/select';
 import type { BoardState, Card } from '../model/types';
 import { settings } from '../settings/settings';
@@ -48,6 +49,7 @@ export class BoardView {
     this.#commands = commands;
     this.#composer = new Composer({
       open: t.column.addColumn, label: t.column.name, add: t.column.addColumnButton, maxLength: LIMITS.name, onAdd: (name) => commands.addColumn(name),
+      onLost: (name) => commands.showLostTexts([name]),
     });
     this.#composer.element.classList.add('new-column');
     this.element = el('main', { class: 'board', on: { keydown: (event) => this.#onKey(event), focusin: (event) => this.#onFocus(event) } });
@@ -65,7 +67,7 @@ export class BoardView {
       composer?.restore(text);
       return !composer;
     });
-    if (lost.length) this.#commands.showLostTexts(lost.map(([, text]) => text));
+    if (lost.length) this.#commands.showLostTexts(lost.map(([, text]) => text), 'column');
   }
 
   /** Nothing can be added any more: gives back what was being typed. */
@@ -101,7 +103,7 @@ export class BoardView {
     const items = layout.map(({ col }) => this.#keep(this.#columns, col.id, () => new ColumnItem(col, this.#commands), dragColumn));
     const cardElements = layout.map(({ col, cards, count }) => cards.map(({ card, number }) => {
       const view = this.#keep(this.#cards, card.id, () => new CardItem(card.id, this.#commands), dragCard);
-      view.update({ card, labels: state.labels, people: state.people, done: col.done, today, settings: preferences }, number, count);
+      view.update({ card, labels: state.labels, people: state.people, done: col.done, needs: progressOf(state, card), today, settings: preferences }, number, count);
       return view.element;
     }));
     const elements = [...items.map((item) => item.element), this.#composer.element];
@@ -116,7 +118,7 @@ export class BoardView {
     this.#setCurrent(this.#current);
     if (focused) this.#followFocus(focused, place);
     showMoves();
-    if (lost.length) this.#commands.showLostTexts(lost);
+    if (lost.length) this.#commands.showLostTexts(lost, 'column');
   }
 
   focusOn(id: string): void {

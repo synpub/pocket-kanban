@@ -6,6 +6,7 @@ import { cardHandlers } from './cards';
 import type { Handlers, Outcome, Rejection } from './common';
 import { detailHandlers } from './details';
 import { peopleHandlers } from './people';
+import { whiteboardHandlers } from './whiteboards';
 
 export type { Rejection } from './common';
 
@@ -13,7 +14,7 @@ export type Result =
   | { readonly ok: true; readonly state: BoardState; readonly op: Op }
   | { readonly ok: false; readonly state: BoardState; readonly reason: Rejection };
 
-const HANDLERS: Handlers<OpType> = { ...boardHandlers, ...cardHandlers, ...detailHandlers, ...peopleHandlers };
+const HANDLERS: Handlers<OpType> = { ...boardHandlers, ...cardHandlers, ...detailHandlers, ...peopleHandlers, ...whiteboardHandlers };
 
 const weight = (state: BoardState, id: string): number => (state.cards[id] ? JSON.stringify(state.cards[id]).length : 0);
 
