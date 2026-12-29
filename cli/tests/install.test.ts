@@ -100,7 +100,7 @@ describe('install', () => {
     computer.terminal.will(['Install another one', true], ['Name of the server', '']);
     await cli('install');
     const servers = await computer.home.servers();
-    expect(servers.map(({ account }) => account.id).sort()).toEqual([ACCOUNT.id, OTHER.id]);
+    expect(servers.map(({ account }) => account?.id).sort()).toEqual([ACCOUNT.id, OTHER.id]);
     computer.terminal.will(['Which server', 'other.example']);
     await cli('status', '--server', 'pocket-kanban');
     expect(computer.terminal.left).toEqual([]);

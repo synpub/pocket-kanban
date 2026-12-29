@@ -1,24 +1,23 @@
 import { argon2Sync } from 'node:crypto';
-import { join } from 'node:path';
-import { createTestHarness } from 'wrangler';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { Browser, OPERATOR, operator, PASSWORD, secretOf } from './helpers';
+import { Browser, PASSWORD, secretOf } from './helpers';
+import { CONTAINER_IMAGE, operator, startLocal, startTarget, type Target } from './target';
 
 /** The same server in Cloudflare's local runtime, with its real database and its real hashes. */
-const harness = createTestHarness({
-  root: join(import.meta.dirname, '..'),
-  workers: [{ configPath: './wrangler.jsonc', secrets: { OPERATOR_KEY: OPERATOR } }],
-});
+let target: Target;
 let origin = '';
 const serve = async (request: Request): Promise<Response> => {
   const { url, method, headers } = request;
   const body = method === 'GET' ? {} : { body: await request.text() };
-  return await harness.fetch(url, { method, headers: [...headers], ...body }) as unknown as Response;
+  return await target.fetch(url, { method, headers: [...headers], ...body }) as unknown as Response;
 };
 const newBrowser = (): Browser => new Browser({ serve }, undefined, origin);
 
-beforeAll(async () => { origin = (await harness.listen()).url.origin; });
-afterAll(async () => { await harness.close(); });
+beforeAll(async () => {
+  target = await startTarget();
+  origin = target.origin;
+});
+afterAll(async () => { await target?.close(); });
 
 it('takes an Org from the setup token to the people who work on a board', async () => {
   const admin = newBrowser();
@@ -50,8 +49,9 @@ it('checks the passwords with Argon2id', async () => {
   expect((await signIn('nobody', PASSWORD)).error?.code).toBe('wrong-sign-in');
 });
 
-it('makes the same hashes as another implementation, with the cost of OWASP', async () => {
-  const { HASH } = await harness.getWorker().getEnv() as { HASH: DurableObjectNamespace };
+// It looks inside, which cannot be done in a container: the code is the same.
+it.skipIf(CONTAINER_IMAGE)('makes the same hashes as another implementation, with the cost of OWASP', async () => {
+  const { HASH } = await (target as Awaited<ReturnType<typeof startLocal>>).env() as { HASH: DurableObjectNamespace };
   const stub = HASH.get(HASH.idFromName('hash-0')) as unknown as { hash(password: string): Promise<string> };
   const hash = await stub.hash('perché-no?');
   const [, , , cost, salt, value] = hash.split('$');
@@ -61,7 +61,7 @@ it('makes the same hashes as another implementation, with the cost of OWASP', as
 });
 
 it('gives the web app to whoever opens its address, or a link', async () => {
-  const get = (path: string) => harness.fetch(origin + path);
+  const get = (path: string) => target.fetch(origin + path);
   const page = await (await get('/')).text();
   for (const path of ['/setup', '/invite', '/reset']) expect(await (await get(path)).text()).toBe(page);
   const { status, headers } = await get('/');

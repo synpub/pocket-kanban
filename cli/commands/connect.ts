@@ -51,7 +51,7 @@ export async function connect(context: Context, givenName?: string): Promise<voi
   if (!setup) throw new Problem(`On the account "${account.name}" there is no server called "${name}".`);
   const id = v.safeParse(v.pipe(v.string(), v.uuid()), setup.settings[SERVER_ID]);
   if (!id.success) throw notOurs(name);
-  const known = (await home.servers()).find((server) => server.name === name && server.account.id === account.id);
+  const known = (await home.servers()).find((server) => server.name === name && server.account?.id === account.id);
   const { address, version } = await find(context, account, name, known);
   terminal.say('This computer will receive a new key. If another one was used to manage the server, it will have to do the same to go on.');
   if (!await terminal.confirm('Go on?', true)) throw new Problem('Nothing has been changed.');

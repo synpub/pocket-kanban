@@ -35,7 +35,7 @@ async function problemOf(response: Response): Promise<ServerProblem> {
   const parsed = v.safeParse(v.object({ error: v.object({ code: v.pipe(v.string(), v.regex(/^[a-z-]{1,40}$/)) }) }), await response.json().catch(() => null));
   if (parsed.success && parsed.output.error.code !== 'failed') {
     const { code } = parsed.output.error;
-    if (code === 'signed-out') return new ServerProblem(code, 'The server does not recognize the key of this computer.', 'Run "pocket-kanban connect" to make a new one: the old one will stop working.');
+    if (code === 'signed-out') return new ServerProblem(code, 'The server does not recognize the key of this computer.', 'On Cloudflare, run "pocket-kanban connect" to make a new one: the old one will stop working. In Docker, run "pocket-kanban connect <address>" with the OPERATOR_KEY of its settings.');
     return new ServerProblem(code, `The server has refused: ${code}.`);
   }
   if (response.status === 429) return new ServerProblem('daily-limit', 'The server has reached a daily limit of the free plan.', `It starts again after ${nextDay().toLocaleString('en')}.`);

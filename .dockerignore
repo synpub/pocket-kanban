@@ -1,0 +1,19 @@
+# Only what the image is made from. Whatever is not listed, secrets included, never gets into the build.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!LICENSE
+!public
+!scripts
+!server
+!src
+!web-app
+server/.dev.vars*
+server/.wrangler
+server/.vitest
+server/coverage
+server/node_modules
+**/.env*
+**/*.pem
+**/.DS_Store

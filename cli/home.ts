@@ -13,7 +13,8 @@ const FileSchema = v.strictObject({
   /** Also written on the server, to recognize it. */
   id: v.pipe(v.string(), v.uuid()),
   name: v.pipe(v.string(), v.regex(SERVER_NAME)),
-  account: v.strictObject({ id: v.pipe(v.string(), v.regex(/^[0-9a-f]{32}$/)), name: v.string() }),
+  /** On Cloudflare. Null if it runs somewhere else, such as in a container (F2-229): from here it can only be used, and not changed. */
+  account: v.nullable(v.strictObject({ id: v.pipe(v.string(), v.regex(/^[0-9a-f]{32}$/)), name: v.string() })),
   address: v.pipe(v.string(), v.url()),
   /** Whoever has it can read everything (F2-217). */
   operatorKey: v.pipe(v.string(), v.minLength(40)),
@@ -35,7 +36,7 @@ function stop(): void {
 
 type Place = Pick<ServerFile, 'name' | 'account'>;
 /** The same name can be on several accounts. */
-const fileOf = ({ name, account }: Place): string => `${name}.${account.id}.json`;
+const fileOf = ({ name, account }: Place): string => `${name}.${account?.id ?? 'own'}.json`;
 
 /** The folder of the CLI, that nobody else can read. */
 export class Home {

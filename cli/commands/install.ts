@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { Account } from '../cloud';
-import { ownVersion, pickServer, signIn, signInFor, type Context } from '../context';
+import { accountOf, ownVersion, pickServer, signIn, signInFor, type Context } from '../context';
 import { SERVER_NAME, type ServerFile } from '../home';
 import { Problem } from '../problem';
 import { deploy } from './deploy';
@@ -75,7 +75,7 @@ export async function install(context: Context): Promise<ServerFile> {
   const halfway = await findHalfway(context);
   if (!halfway && (await home.servers()).length && !await terminal.confirm('This computer already has a server. Install another one?')) return pickServer(context);
   const server = halfway ?? await prepare(context);
-  const account = halfway ? await signInFor(context, server) : server.account;
+  const account = halfway ? await signInFor(context, server) : accountOf(server);
 
   terminal.step('3. The server');
   terminal.say(`Creating the server, with its database, and uploading the web app: ${server.address}`);

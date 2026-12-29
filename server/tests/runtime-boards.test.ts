@@ -1,21 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { join } from 'node:path';
-import { createTestHarness } from 'wrangler';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { newId } from '../../src/model/ids';
 import { PROTOCOL, readFromServer, type FromClient, type FromServer } from '../../src/sync/protocol';
-import { Browser, OPERATOR, operator, PASSWORD, secretOf } from './helpers';
+import { Browser, PASSWORD, secretOf } from './helpers';
+import { operator, startTarget, type Target } from './target';
 
 /** Boards, connections and files in Cloudflare's local runtime. */
-const harness = createTestHarness({
-  root: join(import.meta.dirname, '..'),
-  workers: [{ configPath: './wrangler.jsonc', secrets: { OPERATOR_KEY: OPERATOR } }],
-});
+let target: Target;
 let origin = '';
 const serve = async (request: Request): Promise<Response> => {
   const { url, method, headers } = request;
   const body = method === 'GET' ? {} : { body: Buffer.from(await request.arrayBuffer()) };
-  return await harness.fetch(url, { method, headers: [...headers], ...body }) as unknown as Response;
+  return await target.fetch(url, { method, headers: [...headers], ...body }) as unknown as Response;
 };
 const newBrowser = (): Browser => new Browser({ serve }, undefined, origin);
 
@@ -60,7 +56,8 @@ let luca: Browser;
 let lucaId: string;
 let board: string;
 beforeAll(async () => {
-  origin = (await harness.listen()).url.origin;
+  target = await startTarget();
+  origin = target.origin;
   admin = newBrowser();
   const { token } = (await admin.call('POST', '/api/operator/setup-token', undefined, operator)).data;
   const anna = { firstName: 'Anna', lastName: 'Rossi', nickname: 'anna', password: PASSWORD };
@@ -70,7 +67,7 @@ beforeAll(async () => {
   luca = newBrowser();
   lucaId = (await luca.ok('POST', '/api/invitations/accept', { secret: secretOf(link), ...anna, firstName: 'Luca', nickname: 'luca' })).id;
 });
-afterAll(async () => { await harness.close(); });
+afterAll(async () => { await target?.close(); });
 
 const hello: FromClient = { t: 'hello', v: PROTOCOL, generation: null, after: 0, pending: [] };
 const file = (path: string, method: string, body?: Uint8Array): Promise<Response> => serve(new Request(origin + path, {

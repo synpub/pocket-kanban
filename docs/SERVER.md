@@ -2,6 +2,8 @@
 
 With a server, boards can be shared: everybody sees the same board, and the changes of the others as they happen. The server is yours: it runs on your own Cloudflare account, and Synapsis Publishing never receives anything.
 
+On a computer of your own, it also runs [with Docker](DOCKER.md).
+
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Commands](#commands)
@@ -62,7 +64,7 @@ On a computer with no browser, sign in with a code: the program does it by itsel
 | `pocket-kanban update` | Installs the new version, after a backup. `--undo` goes back |
 | `pocket-kanban storage` | Changes where the attachments are kept, and their limit |
 | `pocket-kanban domain [address]` | Uses an address of your own |
-| `pocket-kanban connect` | Manages from this computer a server installed from another one |
+| `pocket-kanban connect` | Manages from this computer a server installed from another one. With an address, one [in Docker](DOCKER.md#backup-and-restore) |
 | `pocket-kanban remove` | Deletes the server, after asking for its name |
 
 If you have several servers, add `--server <name>`.

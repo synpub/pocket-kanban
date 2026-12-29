@@ -28,9 +28,9 @@ Shared boards are on a server that belongs to your organization. It runs on a fr
 curl -fsSL https://github.com/synpub/pocket-kanban/releases/latest/download/install.sh | sh
 ```
 
-You invite the others with a link. They need only a browser; with the extension they can also use boards of several servers, work without a connection, and add cards from any page. [The guide](docs/SERVER.md) explains the installation, backups, updates and what is needed for larger attachments.
+You invite the others with a link. They need only a browser; with the extension they can also use boards of several servers, work without a connection, and add cards from any page. [The guide](docs/SERVER.md) explains the installation, backups, updates and what is needed for larger attachments. If you have a computer that is always on, the server also runs [with Docker](docs/DOCKER.md).
 
-They are not end-to-end encrypted: whoever manages the server can read them, and so can Cloudflare. Synapsis Publishing receives nothing.
+They are not end-to-end encrypted: whoever manages the server can read them, and so can Cloudflare, if it runs there. Synapsis Publishing receives nothing.
 
 ## Keep a copy
 

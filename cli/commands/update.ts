@@ -1,5 +1,5 @@
 import { ServerProblem } from '../client';
-import { ownVersion, pickServer, signInFor, type Context } from '../context';
+import { accountOf, ownVersion, pickServer, signInFor, type Context } from '../context';
 import type { ServerFile } from '../home';
 import { Problem } from '../problem';
 import { canGoBack, isNewer, type Version } from '../release';
@@ -35,6 +35,7 @@ export async function update(context: Context, name?: string): Promise<void> {
     if (server.version !== now) await home.save({ ...server, version: now, previous: null });
     return terminal.say(now === own.version ? `Everything is up to date (${now}).` : `The server has version ${now}, newer than this program.`);
   }
+  accountOf(server);
   const before = await releases.find(now);
   const isReversible = before !== null && canGoBack(own, before.version);
   await sayWhatChanges(context, now, own, isReversible);

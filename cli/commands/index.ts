@@ -3,6 +3,7 @@ import { ownVersion, type Context } from '../context';
 import { Problem } from '../problem';
 import { backup } from './backup';
 import { connect } from './connect';
+import { connectTo } from './connect-to';
 import { domain } from './domain';
 import { install } from './install';
 import { remove } from './remove';
@@ -24,6 +25,7 @@ const HELP = `Pocket Kanban: a server for your shared boards, on your own accoun
   pocket-kanban storage            Where the attachments are kept
   pocket-kanban domain [address]   Use an address of your own
   pocket-kanban connect            Manage from here a server installed from another computer
+  pocket-kanban connect <address>  Back up and restore from here a server that runs in Docker
   pocket-kanban remove             Delete the server
   pocket-kanban version
 
@@ -36,11 +38,11 @@ const COMMANDS: Readonly<Record<string, (context: Context, asked: Asked) => Prom
   update: (context, { server, undo }) => (undo ? undoUpdate : update)(context, server),
   backup: (context, { server, what }) => backup(context, server, what), restore: (context, { server, what }) => restore(context, what, server),
   storage: (context, { server }) => storage(context, server), domain: (context, { server, what }) => domain(context, what, server),
-  connect: (context, { server }) => connect(context, server), remove: (context, { server }) => remove(context, server),
+  connect: (context, { server, what }) => (what === undefined ? connect(context, server) : connectTo(context, what, server)), remove: (context, { server }) => remove(context, server),
   version: async (context) => context.terminal.say((await ownVersion(context)).version),
 };
 /** Those that need to know which file or address. */
-const WITH_MORE = ['backup', 'restore', 'domain'];
+const WITH_MORE = ['backup', 'restore', 'domain', 'connect'];
 
 function parse(args: readonly string[]): { readonly values: { readonly server?: string; readonly undo?: boolean; readonly help?: boolean; readonly version?: boolean }; readonly positionals: readonly string[] } {
   try {

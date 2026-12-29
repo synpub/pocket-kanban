@@ -15,8 +15,8 @@ export async function status(context: Context, name?: string): Promise<void> {
   const [now, latest, own] = await Promise.all([clientOf(server).status(), latestVersion(context), ownVersion(context)]);
   const newest = latest && isNewer(latest, own.version) ? latest : own.version;
   const lines: readonly (readonly [string, string])[] = [
-    ['Server', server.name], ['Address', server.address], ['Account', plain(server.account.name)],
-    ['Version', `${now.version}${isNewer(newest, now.version) ? `  (${newest} is available: run "pocket-kanban update")` : ''}`],
+    ['Server', server.name], ['Address', server.address], ['Runs on', server.account ? `Cloudflare, account ${plain(server.account.name)}` : 'a computer of yours'],
+    ['Version', `${now.version}${isNewer(newest, now.version) ? `  (${newest} is available: ${server.account ? 'run "pocket-kanban update"' : 'get the new image with "docker compose pull"'})` : ''}`],
     ['Org', now.org === null ? 'not created yet: run "pocket-kanban token" for a new setup token' : plain(now.org)],
     ['People', String(now.users)], ['Boards', String(now.boards)], ['Database', room(now.space.server)], ['Attachments', room(now.space.files)],
   ];

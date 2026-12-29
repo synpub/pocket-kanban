@@ -1,0 +1,19 @@
+# The server of Pocket Kanban: see docs/DOCKER.md. Write ADDRESS and OPERATOR_KEY in a file called .env, next to this one.
+name: pocket-kanban
+services:
+  server:
+    image: ${IMAGE:-synpub/pocket-kanban:2}
+    restart: unless-stopped
+    environment:
+      ADDRESS: ${ADDRESS:?The address that people open, such as https://kanban.example.com}
+      OPERATOR_KEY: ${OPERATOR_KEY:?Make one with - openssl rand -hex 32}
+    # Only for this computer: what gives HTTPS to the others is in front of it.
+    ports: ["127.0.0.1:${PORT:-8080}:8080"]
+    volumes: ["data:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 30s
+volumes:
+  data:

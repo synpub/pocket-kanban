@@ -51,8 +51,15 @@ export async function signIn({ cloud, terminal }: Context, right: Right = 'serve
   if (!await cloud.isSignedIn(right)) throw new Problem('You are not signed in to Cloudflare.', 'Run the same command again.');
 }
 
+/** What only Cloudflare can do. Who installed the server somewhere else does it there. */
+export function accountOf({ name, account }: ServerFile): Account {
+  if (account) return account;
+  throw new Problem(`The server "${name}" is not on Cloudflare: this command cannot change it.`, 'The guide says how to do it: https://github.com/synpub/pocket-kanban/blob/main/docs/DOCKER.md');
+}
+
 /** Signs in to the account where the server is. */
-export async function signInFor(context: Context, { account }: ServerFile, right?: Right): Promise<Account> {
+export async function signInFor(context: Context, server: ServerFile, right?: Right): Promise<Account> {
+  const account = accountOf(server);
   const { cloud, terminal } = context;
   await signIn(context, right);
   if ((await cloud.accounts()).some(({ id }) => id === account.id)) return account;

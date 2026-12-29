@@ -7,6 +7,7 @@ How the server and its command line are made. To install one, read [the guide](.
 | `core/` | The rules: people, sessions, invitations, boards, rights. They know nothing about HTTP or Cloudflare |
 | `http/` | The requests: who can make each one, what it contains, what it answers |
 | `cloudflare/` | What connects them to Cloudflare Workers and Durable Objects |
+| `docker/` | What changes when the same server runs [in a container](../docs/DOCKER.md), on Cloudflare's open source runtime |
 | `tests/` | Most of them use the database of Node; `runtime*.test.ts` and `speed.test.ts` use Cloudflare's local runtime |
 
 The rules that server and clients share (order, undo, protocol) are in [`src/sync/`](../src/sync), and `tests/convergence.test.ts` checks that everybody ends up with the same board, whatever happens on the way.
@@ -23,6 +24,24 @@ Then, in another terminal, this makes the token for the first admin:
 ```sh
 curl -X POST -H "Authorization: Bearer $(cut -d= -f2 server/.dev.vars)" http://localhost:8787/api/operator/setup-token
 ```
+
+## The container
+
+```sh
+docker build -t pocket-kanban:dev .
+```
+
+The tests of the runtime can use it in place of Cloudflare's, and others move a backup from one to the other, after `npm run web-app`:
+
+```sh
+CONTAINER_IMAGE=pocket-kanban:dev npx vitest run --config server/vitest.config.ts tests/runtime
+```
+
+```sh
+CONTAINER_IMAGE=pocket-kanban:dev npx vitest run --config cli/vitest.config.ts tests/container.test.ts
+```
+
+The runtime is the one in `package-lock.json`, which comes with Wrangler. It calls experimental the way it keeps the data on a disk: before publishing with a newer one, check that it opens a volume made with the version before. `.github/workflows/container.yml` publishes the image for each tag of a version. The first time, GitHub keeps its copy private: make it public by hand in the settings of the package, and check that it downloads without an account. The digest, which the workflow shows at the end, goes in the notes of the release.
 
 ## The command line
 

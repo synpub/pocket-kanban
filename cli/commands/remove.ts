@@ -37,9 +37,18 @@ function sayWhatIsLeft({ cloud, terminal }: Context, account: Account, { setting
   if (place && place !== SAME_ACCOUNT) terminal.say('The attachments in the external storage are still there: delete them from its site, in the folder "pocket-kanban".');
 }
 
+/** What is somewhere else is deleted there. */
+async function forget({ home, terminal }: Context, server: ServerFile): Promise<void> {
+  terminal.say(`The server ${server.address} is not on Cloudflare: this computer can only forget its key. The server stays as it is.`);
+  if (!await terminal.confirm('Should this computer forget it?')) throw new Problem('Nothing has been changed.');
+  await home.forget(server);
+  terminal.say('This computer has forgotten it.');
+}
+
 export async function remove(context: Context, name?: string): Promise<void> {
   const { cloud, home, terminal } = context;
   const server = await pickAny(context, name);
+  if (!server.account) return forget(context, server);
   terminal.warn(`This deletes the server ${server.address} for everybody: its people, its boards, their history and their attachments. It cannot be undone.`);
   const account = await signInFor(context, server);
   const setup = await cloud.find(account, server.name);

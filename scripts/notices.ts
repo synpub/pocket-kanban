@@ -32,3 +32,9 @@ export const cliNotices = (): string => [
   ...IN_SERVER.map(noticeOf),
   notice('wrangler, miniflare, @cloudflare/kv-asset-handler, @cloudflare/unenv-preset, @cloudflare/workers-utils', readFileSync(here('licenses/workers-sdk.txt'), 'utf8')),
 ].join('\n\n');
+
+/** Those of the web app are next to it. */
+export const containerNotices = (): string => [
+  ...IN_SERVER.map(noticeOf),
+  notice('workerd', readFileSync(here('licenses/workerd.txt'), 'utf8')),
+].join('\n\n');
