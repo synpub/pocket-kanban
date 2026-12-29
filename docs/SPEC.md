@@ -32,7 +32,8 @@ The board always works on local data. Sharing adds a transport; it does not chan
 - End-to-end encryption of shared boards.
 - Sign-in with Google, Microsoft or other accounts, and messages sent by the server by email.
 - Boards shared between different organizations, and public boards.
-- Due date reminders, calendar views, automations, time tracking.
+- Due date reminders, automations, time tracking: an estimate (C-19) says how long a card should take, and nothing measures how long it took.
+- Dates of beginning and end decided by hand: the forecast (5.14) calculates them.
 - Import from Trello or other tools.
 - Extensions for browsers other than Chrome.
 
@@ -111,9 +112,9 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 
 | Entity | Fields |
 | --- | --- |
-| **Board** | `id`, `name`, `color` (one of the 10 named colors, or none), `description` (F2) |
-| **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `archived` |
-| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `needs[]` (the cards it depends on), `places` (where it is on each whiteboard), `archived`, `createdAt`, `createdBy` |
+| **Board** | `id`, `name`, `color` (one of the 10 named colors, or none), `description` (F2), `forecast` (C-19) |
+| **Column** | `id`, `name`, `pos`, `done` (cards here count as completed), `unplanned` (cards here are left out of the forecast), `archived` |
+| **Card** | `id`, `col`, `pos`, `title`, `desc`, `due`, `estimate`, `labels[]`, `people[]`, `checklists[]`, `checks[]`, `comments[]`, `deletedComments[]`, `files[]`, `needs[]` (the cards it depends on), `places` (where it is on each whiteboard), `archived`, `createdAt`, `createdBy` |
 | **Label** | `id`, `name`, `color` (one of 10 named colors) |
 | **Person** | `id`, `name`, `nickname?` (only of the users of a server) |
 | **Whiteboard** | `id`, `name`, `background` (`blank`, `business-model` or `value-proposition`) |
@@ -132,6 +133,7 @@ IDs are random strings of 12 characters from `A–Z a–z 0–9` (16 for boards)
 - **C-16** `people` is an ordered list: the first is the most responsible.
 - **C-17** A card cannot depend on itself, neither directly nor through others: an op that would close a circle is invalid. Two people may each do one half of it at the same time: the second one to arrive is refused.
 - **C-18** The background of a whiteboard is chosen when it is created, and no op can change it. All whiteboards have the same size, 1,600 by 1,000 units, and a note is 140 wide and high. A place is the top left corner of the note, in whole units. A card with no place on a whiteboard is in its dock.
+- **C-19** `estimate` is how long a card should take, in minutes of work: a multiple of 15, from 15 to 2,400 (40 hours), or none. `forecast` in the board holds the rules for the estimates and the working time: `step`, from 15 to 120 in blocks of 15 (30 at the beginning); `max`, the longest estimate, a multiple of 15 from `step` to 2,400 (480, 8 hours); `estimate`, for the cards that have none, a multiple of 15 from 15 to `max` (120); `days`, the working days, at least one (from Monday to Friday); `from` and `to`, when work begins and ends, in steps of 30 minutes (9:00 and 17:00). The hours have no time zone: they are those of whoever looks. `step` and `max` decide what is offered, not what is valid: an estimate already given, or arriving from somebody who has not yet seen the change, stays as it is.
 
 ### 3.2 Limits
 
@@ -163,12 +165,12 @@ An op is a JSON object whose `t` field is its type. Fields marked `?` are option
 
 | Type | Fields |
 | --- | --- |
-| `board.set` | `name?`, `color?` (null for none), `description?` (F2) |
-| `col.add` | `id`, `name`, `pos`, `done?` |
-| `col.set` | `id`, `name?`, `pos?`, `done?` |
+| `board.set` | `name?`, `color?` (null for none), `description?` (F2), `forecast?` (all its fields together) |
+| `col.add` | `id`, `name`, `pos`, `done?`, `unplanned?` |
+| `col.set` | `id`, `name?`, `pos?`, `done?`, `unplanned?`. A column is never both: turning one on turns the other off, and an op that turns on both is invalid |
 | `col.archive`, `col.restore`, `col.purge` | `id` |
-| `card.add` | `id`, `col`, `pos`, `title`, `desc?`, `due?` |
-| `card.set` | `id`, `title?`, `desc?`, `due?`, `color?` (`null` removes them), `mentions?` (whom `desc` mentions and did not before: only to tell them, it is not kept on the card) |
+| `card.add` | `id`, `col`, `pos`, `title`, `desc?`, `due?`, `estimate?` |
+| `card.set` | `id`, `title?`, `desc?`, `due?`, `estimate?`, `color?` (`null` removes them), `mentions?` (whom `desc` mentions and did not before: only to tell them, it is not kept on the card) |
 | `card.move` | `id`, `col`, `pos` |
 | `card.archive`, `card.restore`, `card.purge` | `id` |
 | `card.label` | `id`, `label`, `on` |
@@ -316,7 +318,7 @@ A view of its own, opened from the board, for the main aspects of the extension.
 
 - **F1-70** Appearance: theme (light, dark, or as the system) and color, one of the 10 named ones. Every combination MUST keep the contrast required by WCAG AA.
 - **F1-75** Each board can have its own color, chosen from its menu, which takes the place of the general one while the board is open. It is part of the board: it can be undone, it is exported, and on shared boards all the members see it.
-- **F1-76** Cards: comfortable or compact, narrow, normal or wide columns, and which parts a card shows on the board: number, labels, due date, people, and the counts of checklists, comments, files and dependencies. Opening a card always shows everything.
+- **F1-76** Cards: comfortable or compact, narrow, normal or wide columns, and which parts a card shows on the board: number, labels, due date, estimate, people, and the counts of checklists, comments, files and dependencies. Opening a card always shows everything.
 - **F1-77** Dates: as the language does, day first, month first or year first; and whether the week starts on Monday, on Sunday, or as the language does. The due date is chosen in a calendar of the extension, because Chrome's own follows neither. It can also be used with the keyboard alone.
 - **F1-71** Defaults: the columns of a new board, from 1 to 10, which of them are for completed cards, and whether new cards go at the top or at the bottom, also from the popup.
 - **F1-72** Behavior: whether to ask before archiving or removing something that can be undone, and whether to animate moves. What cannot be undone always asks. Without animations, a moved card is only highlighted, as in F1-18.
@@ -351,6 +353,22 @@ A view of its own, opened from the board, for the main aspects of the extension.
 - **F1-113** Archived cards are not shown; when they are restored, they are back where they were. The filters and the lines of the dependencies work as with the columns. Opening a note opens its card. A note has the color of its card or, if it has none, that of its first label, and a badge with the name of the column where the card is.
 - **F1-114** Whiteboards can be renamed and deleted. Deleting one never touches the cards, and can be undone, with all its places. On shared boards, whiteboards and places are the same for everybody, and whoever has edit rights can change them.
 - **F1-115** A whiteboard can be made larger and smaller, with its buttons, by pinching on the touchpad, or with the wheel while holding Ctrl or ⌘: then what is under the pointer stays there. It is only the whiteboard that changes size, not the page, so the buttons are always in sight. At the beginning it is as wide as the window allows.
+
+### 5.14 Estimates and forecast
+
+The forecast answers one question: if the work goes on in the order of the board, when is each card finished? It is drawn as a Gantt chart, but nobody decides its dates: they are calculated from the cards, and change with them.
+
+- **F1-120** The detail of a card has an optional **estimate**, chosen among the multiples of the step of the board, up to its longest one, which is always offered: at the beginning, from 30 minutes to 8 hours, every 30 minutes. An estimate that the board would no longer offer is shown as it is, until somebody changes it; if it is over the longest one, the card says so. Next to it, a line says that longer work is better split into smaller cards, linked by their dependencies. The estimate can be shown on the board (F1-76), is in the history, can be undone, and is exported.
+- **F1-121** The **Forecast** is one more view of the board, chosen in its bar like the whiteboards (F1-110). It shows the cards that are not archived and not in a `done` or `unplanned` column, as bars along the working time.
+- **F1-130** **Columns not planned.** The menu of a column has, next to "Cards here are completed", "Cards here are not planned": it is for ideas, or for what is on hold. It is off at the beginning, and only one of the two can be on. The forecast says how many cards it leaves out for this reason.
+- **F1-122** **Rows.** There is one group for each person, and a last one, "Not assigned", for the cards with nobody. Each card has a row of its own, and the groups can be closed: a closed one shows its bars together on one row. A card with several people is in the group of the first one, the most responsible (C-16), and its bar shows the others too. The groups go on in parallel; in each group, one card at a time.
+- **F1-123** **Order.** In a group, the cards of the columns further to the right come first, because they are closer to the end; in the same column, those higher up. Due dates never change this order: they only show what will be late.
+- **F1-124** **Dependencies.** A card begins only when those it depends on are finished, whoever they belong to. In the meantime its person goes on with the first card, in order, that can begin. Completed cards hold up nobody. One that is not in the forecast, because it is archived or in an `unplanned` column, does not either: nobody knows when it will be finished, so the bar says that it is missing.
+- **F1-125** **Time.** The forecast begins now, or when work begins again, rounded up to the quarter of an hour. Each card takes its whole estimate, even if somebody is already working on it: when little is left, one lowers the estimate. Work left at the end of a day goes on in the next working day. A card without an estimate takes that of the board, and its bar is dashed.
+- **F1-126** **Due dates.** A card with a due date has a red line in its row, at the end of the work of that day. If its bar ends later, the card is marked as late, not only by color, and says by how much. The view says at the top how many are late, and leads to them.
+- **F1-127** The menu of the board leads to its rules for the estimates (step, longest one, and the one of the cards that have none) and to its working days and hours. If the step or the longest one changes, the estimate of the cards that have none goes to the nearest one offered, and the user sees it before saving. The estimates of the cards never change by themselves. These rules are part of the board: on shared boards they are the same for everybody, and whoever has edit rights can change them. There are no holidays and no hours of single people.
+- **F1-128** Bars cannot be dragged: to change the forecast, one changes the cards. A click, or Enter, opens the card. The filters hide bars without changing the calculation, and the lines of the dependencies (F1-102) can be shown. The scale can be of hours, days or weeks, and a button leads back to today. Everything works with the keyboard alone, and a screen reader hears for each bar its card, person, beginning, end and delay.
+- **F1-129** The calculation is a function with no side effects: the same board, at the same time, gives the same forecast to everybody in the same time zone. With 1,000 cards it takes less than 100 ms.
 
 ## 6. Phase 2: shared boards
 
@@ -398,13 +416,16 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 - **F2-209** `restore` puts a backup on an empty server, also of another account: people sign in with the same password as before. It works in parts and can be resumed; if the daily limits of the free plan are not enough, it says how many days it will take, and the server opens to people only when it is complete. If the attachments do not fit in the database, it asks for an external storage first. System notifications have to be turned on again.
 - **F2-208** Every restore gives the logs a new **generation**, a random value exchanged at each connection. A client that finds a different one discards its confirmed copy, downloads the state again, sends its pending changes, and tells the user that what was done after the date of the backup may be missing.
 - **F2-216** `pocket-kanban status` shows version, address, users, boards, space used and whether an update exists. `storage` changes where the attachments are kept (6.8). `remove` deletes the server after asking to type its name, and suggests a backup first.
-- **F2-229** (optional, step 2.8) The same server also runs as a Docker container, for who has a computer that is always on, such as a NAS or a rented server. The image MUST:
-  - be built from this repository, for `amd64` and `arm64`, and published with each version;
+- **F2-229** (step 2.8) The same server also runs as a Docker container, for who has a computer that is always on, such as a NAS or a rented server. The image MUST:
+  - be built from this repository, for `amd64` and `arm64`;
+  - be published with each version on a public registry, where anybody can download it without an account: GitHub's, as `ghcr.io/synpub/pocket-kanban`. It is next to the code, needs no other account, and is free for public images. A copy on Docker Hub MAY follow, for who looks for it there;
+  - have a tag for its version, never moved to another image, and `latest` for the last stable one. The notes of each release give its digest, so that whoever installs it can check that it is the same;
+  - contain no secrets, name its license and the address of its source, and be checked for known vulnerabilities before it is published;
   - keep all its data in one volume, and not run as root;
   - speak the same protocol and pass the same tests as the server on Cloudflare: clients do not notice the difference;
   - be moved to and from Cloudflare with a backup (F2-207).
 
-  HTTPS is up to who installs it (F2-290): the guide explains how, with a reverse proxy or with a tunnel. The server proves who it is (F2-204) only for the address written in its settings, and never for the one that a request says: behind a proxy anybody could write another one. Cloudflare stays the recommended way, and the only one guided by the CLI from start to finish.
+  The guide gives a Compose file ready to use, and explains installation, updates and backup. HTTPS is up to who installs it (F2-290): the guide explains how, with a reverse proxy or with a tunnel. The server proves who it is (F2-204) only for the address written in its settings, and never for the one that a request says: behind a proxy anybody could write another one. Cloudflare stays the recommended way, and the only one guided by the CLI from start to finish.
 - **F2-286** `pocket-kanban connect` manages from a computer a server that was installed from another one (F2-217). `pocket-kanban domain` gives the server an address of the user's own, only if nothing else uses it. After an update, a change of domain or of storage, whatever had been chosen before stays as it is. The CLI writes on each server an ID made when it is installed, and before changing or deleting anything it checks that it is the same: what has only the same name is not touched.
 - **F2-217** The CLI talks to the server with an **operator key**, created during the installation, kept on Cloudflare as a secret and on the computer in a file readable only by the user. If it is lost, or from another computer, signing in to Cloudflare again makes a new one, and the old one stops working.
 - **F2-218** `status` says when a new version exists, and the extension says it to admins. The web app does not check: the request would tell GitHub the address of the server.
@@ -552,6 +573,21 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 10. With the network off, the local boards work exactly as in phase 1.
 11. After a restore, or after losing access, no client shows changes that the server does not have as confirmed, and no pending change disappears without the user being told.
 
+### 6.12 Presentation on GitHub
+
+Whoever opens the repository should understand in a minute what Pocket Kanban does, and find out how to do everything else without installing it first.
+
+- **F2-300** Every feature in the README has a picture or a video. Together they show at least:
+  - local boards: cards and their details, drag and drop, dependencies, whiteboards, colors, filters, history with undo, estimates and forecast, archive, export, capture from any page, themes and languages;
+  - shared boards: two people on the same board at once, mentions and notifications, roles and invitations, work without a connection;
+  - the server: installation with one command, backup and restore, Docker.
+- **F2-301** **Pictures** are made by a script from the real interface, as those of the store (F1-92), and made again when the interface changes.
+- **F2-302** **Videos** are recorded by a script too: one of about a minute that presents the project, and short ones of a single feature each. They are understood without sound, with captions in the picture. The README shows them in a format that GitHub plays in the page, or a picture that leads to them.
+- **F2-303** **Documentation** in `docs/`, with an index: first steps, a guide for each group of features with its pictures, shared boards for who is invited and for admins, questions and answers, and a page on the architecture for who wants to contribute. It does not repeat `SERVER.md`, `BACKUP.md` and this file, but leads to them.
+- **F2-304** The README stays short: what it is, the video, the main features with a picture each, how to install, and links to the rest. The page of the repository has a description, its topics, and the picture that is seen when its address is shared.
+- **F2-305** Names, boards and addresses in the pictures and videos are invented. Every picture has a text that describes it. Nothing is shown or promised that the published version does not do.
+- **F2-306** Everything is in English. Large videos stay out of the history of the repository, so that downloading it stays quick. The documents load nothing from third parties.
+
 ## 7. Known limits
 
 - **The free plan is not guaranteed.** Cloudflare can change it or end it. When a daily limit is reached, the server answers with errors until midnight UTC, with no charge; people go on working on their copy, and changes leave later. The free `workers.dev` address is meant for personal projects: the guide suggests the paid plan and a domain of its own to whoever depends on the server for work.
@@ -637,8 +673,10 @@ A normal day is 100 changes for each person, 10 of which are comments, 10 are as
 | **2.5** | Extension: connected servers, cards from the popup, copy of a local board | 6.5 complete; criterion 10 met |
 | **2.5b** | Order of the assignees, dependencies, whiteboards, color of the cards (added on December 28, 2026, before the protocol is published) | 5.12 and 5.13 complete, and F1-20 |
 | **2.6** | Notifications: list, icon, system | 6.9 complete; criterion 9 met |
-| **2.7** | Security review, change of license, guides, privacy policy, store listing | **2.0.0 on GitHub and on the Chrome Web Store** |
-| **2.8** | Optional, after 2.0.0: the server as a Docker container (F2-229) | The tests of the server pass on the container; a backup goes from Cloudflare to Docker and back with nothing missing |
+| **2.7** | Security review, change of license, guides, privacy policy, store listing | All of it is ready for 2.0.0 |
+| **2.7b** | Estimates and forecast (added on December 29, 2026, before the protocol is published). Help, README, store listing and pictures updated | 5.14 complete, on local and shared boards. Then **2.0.0 on GitHub and on the Chrome Web Store** |
+| **2.8** | After 2.0.0: the server as a Docker container, published on a public registry (F2-229) | The tests of the server pass on the container; a backup goes from Cloudflare to Docker and back with nothing missing; **the image can be downloaded without an account**, on `amd64` and `arm64`, and the guide alone is enough to install it |
+| **2.9** | Presentation on GitHub: pictures, videos and documentation. It needs 2.0.0, not 2.8: what concerns Docker can be added later | 6.12 complete: every feature in the README has its picture or video, the scripts make them all again, and no link is broken |
 
 ## 11. Further decisions
 
@@ -661,6 +699,16 @@ Confirmed on December 26, 2026.
 Confirmed on December 28, 2026.
 
 11. Docker is a second way to install the server, after 2.0.0. Cloudflare remains the first: no free hosting for containers was found that is always on, keeps the data and needs no payment card. Render's free plan stops after 15 minutes and loses its files; Oracle, Northflank and Cloudflare Containers need a card or a paid plan.
+
+Confirmed on December 29, 2026.
+
+12. The Docker image is published on a public registry, and step 2.8 is no longer optional.
+13. A new step, 2.9, prepares pictures, videos and documentation that show on GitHub everything the project can do.
+14. An estimate is normally at most 8 hours, in steps of 30 minutes: larger work is split into smaller cards, linked by their dependencies. Each board can change the step, in blocks of 15 minutes, and the longest estimate.
+15. The view is called Forecast ("Previsione" in Italian), because its dates are calculated. The guides also call it a Gantt chart, so that whoever looks for one finds it.
+16. In the forecast, a card takes the time of its first person only. Those with nobody are in a queue of their own. A card without an estimate counts as 2 hours, and work is from Monday to Friday, 8 hours a day: each board can change this.
+17. The cards of a column can be left out of the forecast, with an option like the one of the completed cards: "Cards here are not planned". Due dates do not change the order, a card already begun counts in full, the hours are those of whoever looks, and each card has its own row.
+18. The forecast is done before 2.0.0: later, a new field would need a new version of the protocol (F2-267).
 
 ## 12. References
 
