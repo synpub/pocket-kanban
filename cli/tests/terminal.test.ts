@@ -1,10 +1,11 @@
-import { mkdtemp, open, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, open, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readTar, TarWriter } from '../backup/tar';
 import { Home } from '../home';
+import { localAddress } from '../local-address';
 import { plain, RealTerminal } from '../terminal';
 import { countText, sizeText } from '../text';
 import { ACCOUNT } from './fakes';
@@ -87,6 +88,31 @@ describe('what is on this computer', () => {
     await writeFile(join(await home.folder('servers'), 'one.json'), '{"name":"one"}');
     await expect(home.servers()).rejects.toThrow('damaged');
     await expect(home.save({ name: '../x', account: ACCOUNT } as never)).rejects.toThrow();
+  });
+
+  it('never keeps a secret if the person stops the program', async () => {
+    const home = new Home(folder);
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    const before = process.listenerCount('SIGINT');
+    try {
+      await home.withFile('settings.json', '{}', () => home.withFile('secrets.json', 'a secret', async () => {
+        expect(await readdir(join(folder, 'tmp'))).toHaveLength(2);
+        process.emit('SIGINT');
+        expect(await readdir(join(folder, 'tmp'))).toEqual([]);
+      }));
+      expect(exit).toHaveBeenCalledExactlyOnceWith(130);
+      expect(process.listenerCount('SIGINT')).toBe(before);
+    } finally {
+      exit.mockRestore();
+    }
+  });
+
+  it('is asked to somebody else only for the tests, on this computer', () => {
+    for (const [value, address] of [['http://127.0.0.1:81/x', 'http://127.0.0.1:81/x'], ['https://example.com', null], ['http://127.0.0.1.example.com', null], ['no', null], ['', null]] as const) {
+      vi.stubEnv('POCKET_KANBAN_ADDRESS', value);
+      expect(localAddress('POCKET_KANBAN_ADDRESS')).toBe(address);
+    }
+    vi.unstubAllEnvs();
   });
 
   it('is read from an archive only if it is whole', async () => {

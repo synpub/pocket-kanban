@@ -3,7 +3,9 @@ import { join } from 'node:path';
 import * as v from 'valibot';
 import type { Account, Cloud, Deployment, Right, Setup } from '../cloud';
 import type { Home } from '../home';
+import { localAddress } from '../local-address';
 import { Problem } from '../problem';
+import { plain } from '../terminal';
 import { CloudflareApi, CloudflareProblem } from './api';
 import { givenToken, Wrangler } from './wrangler';
 
@@ -72,7 +74,8 @@ export class Cloudflare implements Cloud {
     if (!givenToken()) await this.#wrangler.run(['logout']);
   }
 
-  accounts(): Promise<readonly Account[]> { return this.#api.all(Named, '/accounts'); }
+  /** Whoever invites a person to their account chooses its name. */
+  async accounts(): Promise<readonly Account[]> { return (await this.#api.all(Named, '/accounts')).map(({ id, name }) => ({ id, name: plain(name) })); }
   async ownName({ id }: Account): Promise<string | null> { return (await this.#api.find(v.object({ subdomain: v.string() }), `/accounts/${id}/workers/subdomain`))?.subdomain ?? null; }
 
   async takeName({ id }: Account, subdomain: string): Promise<boolean> {
@@ -86,7 +89,7 @@ export class Cloudflare implements Cloud {
   }
 
   /** The variable is for the tests, where the servers are on this computer. */
-  addressOf(ownName: string, server: string): string { return process.env.POCKET_KANBAN_ADDRESS || `https://${server}.${ownName}.workers.dev`; }
+  addressOf(ownName: string, server: string): string { return localAddress('POCKET_KANBAN_ADDRESS') ?? `https://${server}.${ownName}.workers.dev`; }
 
   async find({ id }: Account, name: string): Promise<Setup | null> {
     const bindings = (await this.#api.find(Bindings, `/accounts/${id}/workers/scripts/${name}/settings`))?.bindings;

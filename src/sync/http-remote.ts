@@ -114,7 +114,8 @@ export function remoteBoard({ origin, board, ...options }: RemoteOptions): Remot
     async history(before, count, card) {
       const query = new URLSearchParams({ count: String(count), ...(before === null ? {} : { before: String(before) }), ...(card === undefined ? {} : { card }) });
       const page = readHistoryPage(await data(`/history?${query}`));
-      if (!page) throw new Unreachable('outdated');
+      // It always goes towards the beginning: otherwise it would never end.
+      if (!page || (before !== null && page.next !== null && page.next >= before)) throw new Unreachable('outdated');
       return page;
     },
   };

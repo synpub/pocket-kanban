@@ -16,6 +16,8 @@ export const PROTOCOL = 1;
 
 /** In characters. A message with the changes of a client, and one of the parts in which a whole board is sent. */
 export const MESSAGE = 2_000_000;
+/** The most that a server can send for a whole board, much more than what fits in one: beyond it, a server only wants to fill the memory. */
+export const WHOLE = 100_000_000;
 /** How many batches a client may send, or ask about, at once. */
 export const BATCHES = 100;
 /**
@@ -134,6 +136,7 @@ const FromServerSchema = v.variant('t', [
 
 /** What comes from a server is checked too (F2-291). The whole board is checked when all its parts are here. */
 export function readFromServer(text: string): FromServer | null {
+  if (text.length > WHOLE) return null;
   const result = v.safeParse(FromServerSchema, parseJson(text), { abortEarly: true });
   return result.success ? result.output as FromServer : null;
 }

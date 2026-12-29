@@ -6,11 +6,19 @@ ORGANIZZA
 • Card numerate: la prima di una colonna è quella che viene prima
 • Etichette, persone, scadenze e più checklist su ogni card
 • Testo formattato, commenti e allegati fino a 20 MB ciascuno
+• Dipendenze tra le card, disegnate come linee
+• Lavagne: le stesse card come foglietti, da mettere dove vuoi
 
 TROVA
 • Mostra solo ciò che è scaduto, in scadenza, con un’etichetta o assegnato a qualcuno
 • Cerca nei titoli e nelle descrizioni
 • Guarda tutto quello che è successo a una card, passo per passo
+
+LAVORATE INSIEME
+• Condividi le bacheche tramite un server tutto tuo: un solo comando lo installa su un account Cloudflare gratuito
+• Vedi le modifiche degli altri mentre le fanno, e continua a lavorare anche senza rete
+• Cita qualcuno con @, e scegli di cosa essere avvisato
+• Gli amministratori possono copiare sul server una loro bacheca, per condividerla
 
 CAMBIA IDEA
 • Annulla e ripeti quello che fai su una bacheca, anche dopo aver chiuso Chrome
@@ -24,7 +32,7 @@ RENDILA TUA
 • Italiano, inglese, tedesco, francese e spagnolo
 
 PRIVATA PER COSTRUZIONE
-Bacheche, file e commenti sono salvati solo nel tuo browser. Non ci sono server, tracciamento o pubblicità, e Chrome blocca le richieste di rete di questa estensione. Il titolo e l’indirizzo di una pagina vengono letti solo quando fai clic sull’icona o usi la sua scorciatoia, e conservati solo se aggiungi la card. Il codice sorgente è pubblico.
+Le bacheche che non condividi sono salvate solo nel tuo browser, e Chrome blocca ogni richiesta di rete delle loro pagine. Quelle condivise vanno solo al server che colleghi tu. Noi non riceviamo niente: nessun tracciamento e nessuna pubblicità. Il titolo e l’indirizzo di una pagina vengono letti solo quando fai clic sull’icona o usi la sua scorciatoia, e conservati solo se aggiungi la card. Il codice sorgente è pubblico.
 
 BUONO A SAPERSI
-Le tue bacheche sono solo su questo computer: non sono condivise né sincronizzate, e rimuovere l’estensione le elimina. Puoi esportare una bacheca in un file, con allegati e cronologia, e importarla dove vuoi.
+Le bacheche che non condividi sono solo su questo computer: rimuovere l’estensione le elimina. Quelle condivise non sono cifrate end-to-end: chi gestisce il server può leggerle. Puoi esportare una bacheca in un file, con allegati e cronologia, e importarla dove vuoi.

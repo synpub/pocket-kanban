@@ -5,7 +5,7 @@ import type { CopyInProgress } from './server-record';
 import { bearerOf, waysOf } from './credentials';
 import { PERSON_HEADER } from '../sync/protocol';
 import {
-  Connected, ConnectionCode, Copied, Invitation, InvitationInfo, Me, Member, Missing, NewCopy, NewLink, NicknameInfo, Nothing, Notices, Org, Proof, PushKey, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, Space, Unread, Wishes, type BoardRights, type Rights, type Role,
+  Connected, ConnectionCode, Copied, Invitation, InvitationInfo, Me, Member, Missing, NewCopy, NewLink, NicknameInfo, Nothing, Notices, Org, Proof, PushKey, ResetInfo, Server, Session, SetupInfo, SharedBoardInfo, SharedBoardList, Space, Unread, Wishes, type BoardRights, type Rights, type Role,
 } from './answers';
 import { REFUSALS, type RefusedCode } from './codes';
 import { OrgError } from './error';
@@ -14,8 +14,11 @@ export { OrgError } from './error';
 
 const Refusal = v.object({ error: v.object({ code: v.string(), field: v.optional(v.string()), retryAfter: v.optional(v.number()) }) });
 
+/** In bytes: no refusal is longer. */
+const REFUSAL = 10_000;
+
 async function refusalOf(response: Response): Promise<OrgError> {
-  const answer = v.safeParse(Refusal, await response.json().catch(() => null));
+  const answer = v.safeParse(Refusal, await readJson(response, REFUSAL).catch(() => null));
   // Cloudflare answers by itself, with a page, when the limit of the day is reached.
   if (!answer.success) return new OrgError(response.status === 429 ? 'daily-limit' : 'failed');
   const { code, field, retryAfter } = answer.output.error;
@@ -112,7 +115,7 @@ export function orgApi({ origin = '', user, session, fetch: request = (...args) 
     renewInvitation: (id: string) => call(NewLink, `POST /invitations/${id}/link`),
     cancelInvitation: (id: string) => call(Nothing, `DELETE /invitations/${id}`),
 
-    boards: () => call(v.array(SharedBoardInfo), 'GET /boards'),
+    boards: () => call(SharedBoardList, 'GET /boards'),
     createBoard: (name: string, description = '') => call(SharedBoardInfo, 'POST /boards', { name, description }),
     changeBoard: (id: string, change: BoardChange) => call(SharedBoardInfo, `PATCH /boards/${id}`, change),
     deleteBoard: (id: string, name: string) => call(Nothing, `DELETE /boards/${id}`, { name }),

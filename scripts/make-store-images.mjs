@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { PATHS } from '../src/ui/icons.ts';
-import { BOARDS, CARDS, LABEL_COLORS, PEOPLE } from './store-boards.mjs';
+import { BOARDS, CARDS, LABEL_COLORS, NOTES, PEOPLE } from './store-boards.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 /** The store shows the pictures at half their 1280 by 800, so everything is larger than usual. */
@@ -14,7 +14,7 @@ const EXTENSION = path('../dist/chrome-mv3');
 const HOUR = 3_600_000;
 
 /** Runs in the page: fills a new board, and opens it. */
-async function fill({ modules, words, cards, people, colors, settings, hour }) {
+async function fill({ modules, words, cards, notes, people, colors, settings, hour }) {
   const [{ createBoard, commit }, { newId }, { dayOf }, { columnsOf }, { changeSettings }, { generateNKeysBetween }] = await Promise.all(modules.map((module) => import(module)));
   changeSettings(settings);
   const ids = (names) => names.map((name) => ({ id: newId(), name }));
@@ -24,6 +24,7 @@ async function fill({ modules, words, cards, people, colors, settings, hour }) {
   const added = cards.map((card, n) => ({ ...card, id: newId(), pos: places[n], title: words.cards[n] }));
   const main = added.find((card) => card.main);
   const list = newId();
+  const whiteboard = newId();
   const items = words.items.map((text, n) => ({ id: newId(), text, pos: `a${n}` }));
   await commit(state.id, [
     ...labels.map((label, n) => ({ t: 'label.add', ...label, color: colors[n] })),
@@ -34,6 +35,11 @@ async function fill({ modules, words, cards, people, colors, settings, hour }) {
       ...who.map((n) => ({ t: 'card.assign', id, person: persons[n].id, on: true })),
     ]),
     { t: 'card.set', id: main.id, desc: words.desc },
+    { t: 'whiteboard.add', id: whiteboard, name: words.whiteboard, background: 'blank' },
+    ...notes.flatMap(({ card, x, y, color, needs = [] }) => [
+      { t: 'card.set', id: added[card].id, color }, { t: 'card.place', id: added[card].id, whiteboard, at: { x, y } },
+      ...needs.map((other) => ({ t: 'card.need', id: added[card].id, other: added[other].id, on: true })),
+    ]),
     { t: 'list.add', card: main.id, id: list, name: words.list, pos: 'a0' },
     ...items.map((item) => ({ t: 'check.add', card: main.id, list, ...item })),
   ], { now: Date.now() - 26 * hour });
@@ -50,7 +56,7 @@ async function boardPictures(browser, server, language, words, shot) {
   const src = (module) => `/@fs${path(`../src/${module}.ts`)}`;
   const modules = [...['storage/boards', 'model/ids', 'board/dates', 'model/select', 'settings/settings'].map(src), '/@id/fractional-indexing'];
   await page.goto(address);
-  await page.evaluate(fill, { modules, words, cards: CARDS, people: PEOPLE, colors: LABEL_COLORS, settings: { width: 'narrow' }, hour: HOUR });
+  await page.evaluate(fill, { modules, words, cards: CARDS, notes: NOTES, people: PEOPLE, colors: LABEL_COLORS, settings: { width: 'narrow' }, hour: HOUR });
   await page.goto(address);
   const cards = page.locator('.card');
   const ready = async () => { await cards.nth(CARDS.length - 1).waitFor(); await page.evaluate(() => document.fonts.ready); };
@@ -65,9 +71,16 @@ async function boardPictures(browser, server, language, words, shot) {
   await shot(page, '2-card');
   await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: t.filter.button }).first().click();
-  await page.getByRole('checkbox', { name: t.filter.week }).check();
-  await shot(page, '3-filters');
+  await page.locator('.view-button').click();
+  await page.getByRole('menuitemradio', { name: words.whiteboard, exact: true }).click();
+  await page.locator('.note').first().waitFor();
+  const lines = page.getByRole('button', { name: t.needs.lines, exact: true });
+  if (await lines.getAttribute('aria-pressed') !== 'true') await lines.click();
+  for (let n = 0; n < 2; n += 1) await page.locator('.zoom button').nth(1).click();
+  await page.locator('.wall-frame > *').first().evaluate((scroller) => scroller.scrollTo(0, 0));
+  await page.evaluate(() => document.activeElement?.blur());
+  await page.mouse.move(SIZE.width / 2, SIZE.height - 2);
+  await shot(page, '3-whiteboard');
   await page.goto('about:blank');
 
   await page.goto(address);

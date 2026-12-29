@@ -67,7 +67,8 @@ export function extensionHome(server: ConnectedServer): Home {
       last = board;
       void quietly(changeServer(id, { last: { board, at: Date.now() } }));
     },
-    learned: async (user, boards) => { await changeServer(id, { user, boards }); },
+    // What is kept here is under the ID of the person: the server cannot say that they are now somebody else.
+    learned: async (user, boards) => { await changeServer(id, (known) => (known.user.id === user.id ? { user, boards } : {})); },
     started: async (api) => {
       await quietly(changeServer(id, { language: LANGUAGE }));
       if (last) await quietly(changeServer(id, { last: { board: last, at: Date.now() } }));

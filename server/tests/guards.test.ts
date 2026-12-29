@@ -59,6 +59,14 @@ describe('a message', () => {
     expect((await page()).status).toBe(200);
   });
 
+  it('counts the changes, however small: each of them writes on the disk', async () => {
+    const change = () => ({ id: newId(), kind: 'do', ops: [{ t: 'board.set', name: 'x' }] }) as const;
+    let batches = 0;
+    for (; writer.isOpen; batches += 100) await writer.tell({ t: 'send', batches: Array.from({ length: 100 }, change) });
+    expect(writer.code).toBe(1013);
+    expect(batches).toBeLessThanOrEqual(PACE.burst / COSTS.batch + 100);
+  });
+
   it('is forgotten as time goes by', () => {
     let now = 0;
     const pace = new Pace(() => now);

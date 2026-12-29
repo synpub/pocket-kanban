@@ -165,6 +165,17 @@ describe('repeated attempts', () => {
     expect((await signIn(new Browser(org.server), 'anna')).status).toBe(200);
   });
 
+  it('with the right password have a price too: checking it takes long', async () => {
+    const browser = new Browser(org.server);
+    for (let n = 0; n < PACE.burst / COSTS.password; n += 1) expect((await signIn(browser, 'anna')).status).toBe(200);
+    org.server.hasher.verified.length = 0;
+    expect((await signIn(browser, 'anna')).error).toEqual({ code: 'too-many-attempts', retryAfter: COSTS.password / PACE.perSecond });
+    expect(org.server.hasher.verified).toEqual([]);
+    expect((await signIn(browser, 'walter')).status).toBe(200);
+    org.server.now += 4_000;
+    expect((await signIn(browser, 'anna')).status).toBe(200);
+  });
+
   it('count when changing the password too', async () => {
     const change = () => org.admin.call('PUT', '/api/me/password', { current: 'not-the-Password', password: 'another-Good-one' });
     for (let i = 0; i < 6; i += 1) expect((await change()).error?.code).toBe('wrong-password');

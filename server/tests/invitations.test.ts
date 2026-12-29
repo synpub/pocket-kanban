@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { COSTS, PACE } from '../core/pace';
 import { Browser, join, newOrg, ORIGIN, PASSWORD, secretOf, type TestOrg } from './helpers';
 
 const DAY = 86_400_000;
@@ -49,6 +50,14 @@ describe('an invitation', () => {
     expect((await look(secret)).data).toMatchObject({ role: 'admin', boards: ['Alpha', 'Beta'] });
     const { browser } = await join(org.server, org.admin, 'Piera', { role: 'admin' });
     expect(await browser.ok('GET', '/api/users')).toHaveLength(5);
+  });
+
+  it('cannot be used to try all the nicknames', async () => {
+    const { secret } = await invite();
+    for (let n = 0; n < PACE.burst / COSTS.password; n += 1) expect((await accept(secret, { nickname: 'anna' })).error?.code).toBe('nickname-taken');
+    expect((await accept(secret, { nickname: 'anna' })).error?.code).toBe('too-many-attempts');
+    org.server.now += 4_000;
+    expect((await accept(secret)).status).toBe(200);
   });
 
   it('is used once, even by two people at the same moment', async () => {

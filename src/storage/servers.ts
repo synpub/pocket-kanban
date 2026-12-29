@@ -1,7 +1,7 @@
 import { countDrafts, dropDrafts } from '../board/drafts';
 import type { ConnectedServer } from '../org/server-record';
 import { db, write } from './db';
-import { countLost, countUnsent, forgetPerson } from './shared';
+import { countLost, countUnsent, forgetPeople } from './shared';
 
 const byName = (a: ConnectedServer, b: ConnectedServer): number => a.org.localeCompare(b.org) || a.id.localeCompare(b.id);
 const boardsOf = ({ boards }: ConnectedServer): ReadonlySet<string> => new Set(boards.map(({ id }) => id));
@@ -63,7 +63,7 @@ export async function leftOn(server: ConnectedServer, store: Storage = localStor
 export async function forgetServer(server: ConnectedServer, store: Storage = localStorage): Promise<void> {
   // First of all: from now on what other pages still have of it is not saved.
   await write(['servers'], (tx) => tx.objectStore('servers').delete(server.id));
-  await forgetPerson(server.id, server.user.id);
+  await forgetPeople(server.id);
   dropDrafts(boardsOf(server), store);
   open().postMessage(server.id);
 }

@@ -11,7 +11,7 @@ export const it: Words = {
   org,
 
   chrome: {
-    description: 'Una bacheca kanban che vive in Chrome. Tutto resta sul tuo computer.',
+    description: 'Una bacheca kanban che vive in Chrome. Privata sul tuo computer, o condivisa tramite un server tutto tuo.',
     addCard: 'Aggiungi una card a Pocket Kanban',
   },
 
@@ -203,10 +203,18 @@ export const it: Words = {
           'L’ingranaggio in alto cambia tema, colore, lingua e date, che cosa mostrano le card e le colonne delle nuove bacheche. Dice anche quanto spazio occupano gli allegati.',
         ],
       },
+      sharing: {
+        title: 'Condividere le bacheche',
+        text: [
+          'Per lavorare con altri sulla stessa bacheca, qualcuno installa un server per la vostra organizzazione, con un account gratuito. La guida è su GitHub, insieme al codice sorgente.',
+          'Per vedere anche qui le sue bacheche, scegli Collega un server… nel menu delle bacheche. Dallo stesso menu un amministratore può poi copiare sul server una bacheca creata qui.',
+          'Le bacheche condivise sono su quel server, e chi lo gestisce può leggerle. Quelle create qui non ci vanno mai da sole.',
+        ],
+      },
       data: {
         title: 'I tuoi dati, e una copia',
         text: [
-          'Tutto resta in questo browser, su questo computer. Non ci sono account né server, e niente viene inviato da nessuna parte.',
+          'Le bacheche create qui restano in questo browser, su questo computer. Non serve un account, e Chrome non permette loro di inviare niente.',
           'Quindi non c’è un’altra copia: rimuovere l’estensione elimina le tue bacheche. Ogni tanto esporta quelle importanti dal menu della bacheca.',
           'Importando il file riavrai la bacheca, anche su un altro computer. Viene sempre aggiunta come nuova.',
         ],

@@ -307,7 +307,7 @@ export class SharedBoard {
     try {
       const message = text.length <= MESSAGE ? readFromClient(text) : null;
       if (!message) return connection.close(CLOSED.outdated);
-      const cost = message.t === 'hello' ? COSTS.hello : message.batches.reduce((sum, batch) => sum + weightOf(batch), 0) / 5;
+      const cost = message.t === 'hello' ? COSTS.hello : message.batches.reduce((sum, batch) => sum + COSTS.batch + weightOf(batch) / 5, 0);
       if (!this.#pace.allows(user, cost)) return connection.close(AGAIN.slower);
       if (message.t === 'hello') this.#welcome(connection, message);
       else await this.#receive(connection, message);

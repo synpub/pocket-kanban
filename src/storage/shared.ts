@@ -80,6 +80,8 @@ export async function dismissLost(ns: readonly number[]): Promise<void> {
   });
 }
 
+/** Of every person, whoever the server has said that they are. */
+const ofServer = (server: string): IDBKeyRange => IDBKeyRange.bound([server, '', ''], [server, '\uffff', '\uffff']);
 const allOf = (server: string, user: string): IDBKeyRange => IDBKeyRange.bound([server, user, ''], [server, user, '\uffff']);
 
 /** How many changes would be lost by deleting everything of a person. */
@@ -113,12 +115,15 @@ export async function whoIsHere(server: string): Promise<readonly string[]> {
 }
 
 /** Signing out: nothing of that person stays here (F2-238). */
-export async function forgetPerson(server: string, user: string): Promise<void> {
+export const forgetPerson = (server: string, user: string): Promise<void> => forgetAll(allOf(server, user));
+export const forgetPeople = (server: string): Promise<void> => forgetAll(ofServer(server));
+
+async function forgetAll(range: IDBKeyRange): Promise<void> {
   await write(['shared', ...ALL_STORES], async (tx) => {
-    await tx.objectStore('shared').delete(allOf(server, user));
+    await tx.objectStore('shared').delete(range);
     for (const name of ['outbox', 'lost'] as const) {
       const store = tx.objectStore(name);
-      const keys = await store.index('board').getAllKeys(allOf(server, user));
+      const keys = await store.index('board').getAllKeys(range);
       await Promise.all(keys.map((n) => store.delete(n)));
     }
     await sweepBlobs(tx as unknown as FullTx);

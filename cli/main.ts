@@ -10,7 +10,7 @@ import type { Context } from './context';
 import { Home } from './home';
 import { Problem } from './problem';
 import { Releases } from './release';
-import { RealTerminal } from './terminal';
+import { plain, RealTerminal } from './terminal';
 
 /** Written when the program is built. */
 declare const RELEASES: string;
@@ -45,7 +45,7 @@ try {
   await run(context, process.argv.slice(2));
 } catch (error) {
   if (error instanceof Problem) terminal.say(`\n✗ ${error.message}${error.advice ? `\n  ${error.advice}` : ''}`);
-  else terminal.say(`\n✗ Something unexpected has happened: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n  Please report it on https://github.com/synpub/pocket-kanban/issues, without the addresses and the names you do not want to show.`);
+  else terminal.say(`\n✗ Something unexpected has happened: ${(error instanceof Error ? error.stack ?? error.message : String(error)).split('\n').map(plain).join('\n')}\n  Please report it on https://github.com/synpub/pocket-kanban/issues, without the addresses and the names you do not want to show.`);
   process.exitCode = 1;
 }
 // The terminal, if it was opened here, would keep the program alive.

@@ -139,5 +139,8 @@ describe('the requests to a server', () => {
     expect(await problem(answering(400, '{"ok":false,"error":{"code":"toString"}}').me())).toMatchObject({ code: 'failed' });
     expect(await problem(answering(200, '{"ok":true,"data":{"id":3}}').me())).toMatchObject({ code: 'failed' });
     expect(await problem(answering(200, 'hello').me())).toMatchObject({ code: 'failed' });
+    const board = { id: 'a'.repeat(16), name: 'x'.repeat(2_001), description: '', color: null, rights: 'edit' };
+    expect(await problem(answering(200, JSON.stringify({ ok: true, data: [board] })).boards())).toMatchObject({ code: 'failed' });
+    expect(await problem(answering(400, `{"error":{"code":"invalid","field":"${'x'.repeat(20_000)}"}}`).me())).toEqual({ code: 'failed' });
   });
 });

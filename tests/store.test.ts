@@ -14,7 +14,7 @@ const sizeOf = (path: string): readonly number[] => {
   const png = readFileSync(file(path));
   return [png.readUInt32BE(16), png.readUInt32BE(20)];
 };
-const PICTURES = ['1-board', '2-card', '3-filters', '4-dark', '5-popup'];
+const PICTURES = ['1-board', '2-card', '3-whiteboard', '4-dark', '5-popup'];
 const paragraphs = (text: string): number => text.split('\n').length;
 
 describe('what the Chrome Web Store asks', () => {

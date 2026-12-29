@@ -42,7 +42,7 @@ export interface SignedIn {
 
 /** The same help as for the boards of this browser, where it is the same. */
 function helpOf(version: string): HelpOptions {
-  const { popup: _, start, undo, settings, data, ...rest } = t.help.sections;
+  const { popup: _, sharing: __, start, undo, settings, data, ...rest } = t.help.sections;
   const { help } = t.org;
   return {
     version,

@@ -17,7 +17,7 @@ export const fr: Words = {
   org,
 
   chrome: {
-    description: 'Un tableau kanban intégré à Chrome. Tout reste sur votre ordinateur.',
+    description: 'Un tableau kanban intégré à Chrome. Privé sur votre ordinateur, ou partagé grâce à votre propre serveur.',
     addCard: 'Ajouter une carte à Pocket Kanban',
   },
 
@@ -209,10 +209,18 @@ export const fr: Words = {
           'L’engrenage en haut change le thème, la couleur, la langue et les dates, ce que montrent les cartes et les colonnes des nouveaux tableaux. Il indique aussi l’espace utilisé par les pièces jointes.',
         ],
       },
+      sharing: {
+        title: 'Partager des tableaux',
+        text: [
+          'Pour travailler à plusieurs sur le même tableau, quelqu’un installe un serveur pour votre organisation, avec un compte gratuit. Le guide est sur GitHub, avec le code source.',
+          'Pour voir aussi ses tableaux ici, choisissez Connecter un serveur… dans le menu des tableaux. Depuis ce menu, un administrateur peut ensuite copier sur le serveur un tableau créé ici.',
+          'Les tableaux partagés sont sur ce serveur, et la personne qui le gère peut les lire. Ceux créés ici n’y sont jamais envoyés d’eux-mêmes.',
+        ],
+      },
       data: {
         title: 'Vos données, et une copie',
         text: [
-          'Tout reste dans ce navigateur, sur cet ordinateur. Il n’y a ni compte ni serveur, et rien n’est envoyé nulle part.',
+          'Les tableaux créés ici restent dans ce navigateur, sur cet ordinateur. Ils n’ont pas besoin de compte, et Chrome ne les laisse rien envoyer.',
           'Il n’existe donc pas d’autre copie : retirer l’extension supprime vos tableaux. De temps en temps, exportez ceux qui comptent depuis le menu du tableau.',
           'Importer le fichier fait revenir le tableau, même sur un autre ordinateur. Il est toujours ajouté comme nouveau tableau.',
         ],

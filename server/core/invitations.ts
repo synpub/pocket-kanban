@@ -4,11 +4,12 @@ import { changedFor } from './changed';
 import type { Input, Role } from './input';
 import { LASTS, SERVER_LIMITS } from './limits';
 import { orgInfo, type OrgInfo } from './org';
+import { COSTS } from './pace';
 import { acceptPassword } from './passwords';
 import type { Db, Services } from './ports';
 import { Refused } from './refused';
 import { digest, newSecret } from './secrets';
-import { countUsers, createUser, type BoardRights, type User } from './users';
+import { countUsers, createUser, isNicknameFree, type BoardRights, type User } from './users';
 
 export interface Invitation {
   readonly id: string;
@@ -100,8 +101,11 @@ export function lookAtInvitation(db: Db, secret: string, now: number): Invitatio
   return { org: orgInfo(db), firstName, lastName, role, boards: boards.map(({ name }) => name), expiresAt };
 }
 
-export async function acceptInvitation({ db, hasher, now }: Services, { secret, password, ...person }: Input<'accept'>): Promise<User> {
-  findInvitation(db, secret, now());
+export async function acceptInvitation({ db, hasher, now, pace }: Services, { secret, password, ...person }: Input<'accept'>): Promise<User> {
+  const invitation = findInvitation(db, secret, now());
+  pace.take(`invitation ${invitation.id}`, COSTS.password);
+  // Before the password, that takes long.
+  if (!isNicknameFree(db, person.nickname, null)) throw new Refused('nickname-taken');
   const hash = await hasher.hash(acceptPassword(password, person.nickname));
   return db.transaction(() => {
     const { id, role } = findInvitation(db, secret, now());

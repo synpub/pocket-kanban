@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import type { Home } from '../home';
+import { localAddress } from '../local-address';
 import { Problem } from '../problem';
 import { plain } from '../terminal';
 
@@ -16,7 +17,7 @@ export interface Run {
 }
 
 /** The variables of the person that would change what it does, or which account it uses. */
-const isOurs = (name: string): boolean => !/^(CLOUDFLARE_|CF_|WRANGLER_)/.test(name) || (name === 'CLOUDFLARE_API_BASE_URL');
+const isOurs = (name: string): boolean => !/^(CLOUDFLARE_|CF_|WRANGLER_)/.test(name) || (name === 'CLOUDFLARE_API_BASE_URL' && localAddress(name) !== null);
 const LINES = 15;
 /** For who has no browser: a token made on the site of Cloudflare, in place of the sign-in. */
 export const givenToken = (): string | null => process.env.POCKET_KANBAN_CLOUDFLARE_TOKEN || null;

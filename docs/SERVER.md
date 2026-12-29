@@ -2,8 +2,6 @@
 
 With a server, boards can be shared: everybody sees the same board, and the changes of the others as they happen. The server is yours: it runs on your own Cloudflare account, and Synapsis Publishing never receives anything.
 
-> **Not published yet.** This guide describes version 2.0, which is still being made.
-
 - [What you need](#what-you-need)
 - [Install](#install)
 - [Commands](#commands)
@@ -13,6 +11,7 @@ With a server, boards can be shared: everybody sees the same board, and the chan
 - [Updates](#updates)
 - [If something goes wrong](#if-something-goes-wrong)
 - [What is where](#what-is-where)
+- [Personal data](#personal-data)
 
 ## What you need
 
@@ -104,7 +103,7 @@ If one of your domains is on the same Cloudflare account, `pocket-kanban domain 
 ## If something goes wrong
 
 - **"The server does not recognize the key of this computer"**: another computer has connected to it. Run `pocket-kanban connect`.
-- **"The server has reached a daily limit of the free plan"**: it starts again at the time shown. If it happens often, Cloudflare has a [paid plan](https://developers.cloudflare.com/workers/platform/pricing/).
+- **"The server has reached a daily limit of the free plan"**: it starts again at the time shown. If a team of a few people reaches it, somebody may be using a program: the history of the boards says who has done what. If it happens often, Cloudflare has a [paid plan](https://developers.cloudflare.com/workers/platform/pricing/).
 - **The new address does not open**: the first name of an account can take some minutes before it works everywhere.
 - **An admin cannot sign in**: `pocket-kanban token` makes a token that gives them a new password.
 - **"There is now something else called…"**: the program recognizes your server by an ID that it wrote there, and does not touch anything else, even with the same name. If it is a server that you have installed again from another computer, run `pocket-kanban connect`.
@@ -120,3 +119,17 @@ If one of your domains is on the same Cloudflare account, `pocket-kanban domain 
 | `~/.pocket-kanban/versions`, `node` | The program, the version before, and its copy of Node |
 
 To remove the program from the computer, and leave the server as it is: `rm -r ~/.pocket-kanban ~/.local/bin/pocket-kanban`.
+
+## Personal data
+
+The data on the server is under the responsibility of the organization that installed it, not of Synapsis Publishing, which cannot see it. In particular:
+
+- **What there is.** For each person: name, nickname, a hash of the password, where they are signed in (browser and system) and when, what they did on the boards, and their notifications, the last 200 of about 90 days, with those they want and have read. The browsers from which they have signed in, for 180 days, and for the system notifications the address that the browser gives. The names of those invited, until 30 days after the invitation has expired. For each board: everything on it, with its history. After a failed sign-in, a code computed from its network address: it is deleted the first time that somebody signs in after a day.
+- **Who can read it.** Admins read every board, and the others those they were given. Whoever manages the Cloudflare account can read everything, and so can Cloudflare. The page of each invitation says so before a person signs up.
+- **Giving somebody a copy of their data.** An admin can export each board to a file, with its history, from the extension. A person sees their own profile and where they are signed in from "Your account".
+- **Removing a person.** In "Administration…", under "People", an admin removes them: they can no longer sign in, and what they did stays, with their name. To take the name away too, choose to have it replaced with "Former member" on every board. Names written inside texts stay, and have to be corrected by hand.
+- **Deleting a board** deletes it at once from the server, with its history. For 30 days Cloudflare keeps [what it needs to recover it](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api): Pocket Kanban has no command to do it. Its attachments are deleted within about a day, if no other board has them.
+- **Backups** contain all of this. What is deleted from the server is still in the backups made before: delete the old ones too.
+- **Deleting everything.** `pocket-kanban remove` deletes the server with all its data. The files in an external storage, and the backups on your computer, have to be deleted from there.
+
+If you work with personal data of others, such as customers, check with who follows privacy in your organization whether you need an agreement with [Cloudflare](https://www.cloudflare.com/cloudflare-customer-dpa/).

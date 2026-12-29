@@ -18,6 +18,7 @@ export async function saveBackup({ terminal, clientOf, now }: Context, server: S
   const { boards, users, files, bytes } = await writeBackup(clientOf(server), path, terminal, now());
   terminal.say(`Saved: ${countText(boards, 'board')}, ${countText(users, 'person', 'people')}, ${countText(files, 'attachment')}, ${sizeText(bytes)}`);
   terminal.say(`  ${path}`);
+  terminal.say('Keep this file safe. It is not encrypted: whoever has it can read every board, pretend to be your server, and try to guess the passwords.');
   return path;
 }
 
@@ -25,5 +26,4 @@ export async function backup(context: Context, name?: string, path?: string): Pr
   const server = await pickServer(context, name);
   if ((await context.clientOf(server).status()).org === null) throw new Problem('There is nothing to save: nobody has used the server yet.');
   await saveBackup(context, server, path);
-  context.terminal.say('\nKeep this file safe. It is not encrypted: whoever has it can read every board, and pretend to be your server.');
 }

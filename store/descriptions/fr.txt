@@ -6,11 +6,19 @@ ORGANISER
 • Des cartes numérotées : la première d’une colonne passe en premier
 • Étiquettes, personnes, échéances et plusieurs checklists sur chaque carte
 • Texte mis en forme, commentaires et pièces jointes jusqu’à 20 Mo chacune
+• Des dépendances entre les cartes, dessinées par des lignes
+• Des tableaux blancs : les mêmes cartes en notes, à placer où vous voulez
 
 TROUVER
 • N’affichez que ce qui est en retard, à rendre bientôt, avec une étiquette ou attribué à quelqu’un
 • Cherchez dans les titres et les descriptions
 • Voyez tout ce qui est arrivé à une carte, étape par étape
+
+TRAVAILLER ENSEMBLE
+• Partagez des tableaux grâce à votre propre serveur : une seule commande l’installe sur un compte Cloudflare gratuit
+• Voyez les modifications des autres au moment où ils les font, et continuez à travailler sans connexion
+• Mentionnez quelqu’un avec @, et choisissez ce dont vous voulez être averti
+• Les administrateurs peuvent copier un de leurs tableaux sur le serveur, pour le partager
 
 CHANGER D’AVIS
 • Annulez et rétablissez ce que vous faites sur un tableau, même après avoir fermé Chrome
@@ -24,7 +32,7 @@ ENREGISTRER DEPUIS N’IMPORTE QUELLE PAGE
 • Français, anglais, italien, allemand et espagnol
 
 PRIVÉ PAR CONCEPTION
-Vos tableaux, fichiers et commentaires sont enregistrés uniquement dans votre navigateur. Il n’y a ni serveur, ni suivi, ni publicité, et Chrome bloque les requêtes réseau de cette extension. Le titre et l’adresse d’une page ne sont lus que lorsque vous cliquez sur l’icône ou utilisez son raccourci, et ne sont conservés que si vous ajoutez la carte. Le code source est public.
+Les tableaux que vous ne partagez pas sont enregistrés uniquement dans votre navigateur, et Chrome bloque toutes les requêtes réseau de leurs pages. Les tableaux partagés ne vont qu’au serveur que vous connectez. Nous ne recevons rien : ni suivi, ni publicité. Le titre et l’adresse d’une page ne sont lus que lorsque vous cliquez sur l’icône ou utilisez son raccourci, et ne sont conservés que si vous ajoutez la carte. Le code source est public.
 
 BON À SAVOIR
-Vos tableaux sont seulement sur cet ordinateur : ils ne sont ni partagés ni synchronisés, et retirer l’extension les supprime. Vous pouvez exporter un tableau dans un fichier, avec ses pièces jointes et son historique, et l’importer où vous voulez.
+Les tableaux que vous ne partagez pas sont seulement sur cet ordinateur : retirer l’extension les supprime. Les tableaux partagés ne sont pas chiffrés de bout en bout : la personne qui gère le serveur peut les lire. Vous pouvez exporter un tableau dans un fichier, avec ses pièces jointes et son historique, et l’importer où vous voulez.

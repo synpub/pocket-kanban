@@ -179,6 +179,8 @@ describe('the connected servers', () => {
     const copy = { ...place, generation: 'g', rights: 'edit', seq: 1, state: emptyReplica(org.writerId, org.alpha).shown.state, stacks: { undo: [], redo: [] } } as const;
     await saveShared(copy, [], []);
     await queue(place, change);
+    // The server may have said, for a while, that they were somebody else.
+    await queue({ ...place, user: 'u:somebody-else' }, change);
     await queue({ ...place, server: 'two' }, change);
     const store = fakeStorage();
     new Drafts(org.alpha, 'card', store, 'x').set('title', { text: 'half', base: '' });
@@ -186,6 +188,7 @@ describe('the connected servers', () => {
     expect([await leftOn(one, store), await leftOn(two, store)]).toEqual([2, 1]);
     await forgetServer(one, store);
     expect([await leftOn(one, store), await leftOn(two, store), store.length]).toEqual([0, 1, 1]);
+    expect((await loadShared({ ...place, user: 'u:somebody-else' })).pending).toEqual([]);
     // From a page that does not know yet.
     await saveShared(copy, [], []);
     await expect(queue(place, change)).rejects.toMatchObject({ code: 'not-found' });

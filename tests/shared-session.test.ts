@@ -7,7 +7,7 @@ import type { Op } from '../src/model/schema';
 import type { BoardState } from '../src/model/types';
 import { collectBlobs, prepareFile, readBlob } from '../src/storage/blobs';
 import { db } from '../src/storage/db';
-import { countUnsent, dismissLost, forgetPerson, loadShared, readLost, whoIsHere } from '../src/storage/shared';
+import { countUnsent, dismissLost, forgetPerson, loadShared, queue, readLost, whoIsHere } from '../src/storage/shared';
 import type { Lost } from '../src/sync/copies';
 import { SharedSession, type SharedEvents } from '../src/sync/shared-session';
 import type { Status } from '../src/sync/status';
@@ -408,6 +408,13 @@ describe('a file', () => {
     expect(await (await admin.session.file(sha))!.text()).toBe('The content');
     expect(await admin.session.file('b'.repeat(64))).toBeNull();
     expect(writer.network.uploads).toBe(1);
+  });
+
+  it('that this computer has for another board is asked to the server all the same: it must not know', async () => {
+    const { sha, blob } = await prepareFile(new Blob(['Mine']));
+    await queue({ server: '', user: org.adminId, board: org.beta }, { batch: { id: newId(), kind: 'do', ops: [fileOp(card, { name: 'mine.txt', type: 'text/plain' }, { sha, size: 4 })] }, at: 1 }, [{ sha, size: 4, blob }]);
+    expect(await readBlob(sha)).not.toBeNull();
+    expect(await admin.session.file(sha)).toBeNull();
   });
 
   it('added without a connection stays here until it is sent', async () => {

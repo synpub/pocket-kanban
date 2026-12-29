@@ -6,7 +6,7 @@ import type { Op } from '../../src/model/schema';
 import { PROTOCOL, readFromServer, type FromServer, type Whole } from '../../src/sync/protocol';
 import { emptyReplica, receiveRows, receiveWhole, type Replica } from '../../src/sync/replica';
 import type { Piece } from '../../src/sync/pieces';
-import { Browser, OPERATOR, operator, PASSWORD } from './helpers';
+import { Browser, OPERATOR, operator, PASSWORD, secretOf } from './helpers';
 
 /** Criteria 1 and 4 of 6.11, in Cloudflare's local runtime: without the network, but with everything else. */
 const harness = createTestHarness({
@@ -31,9 +31,17 @@ beforeAll(async () => {
 });
 afterAll(async () => { await harness.close(); });
 
+/** One person alone may not send so many changes in a row: see `Pace`. */
+async function invite(n: number): Promise<Browser> {
+  const { link } = await admin.ok('POST', '/api/invitations', { firstName: 'Person', lastName: `${n}`, role: 'admin' });
+  const browser = new Browser({ serve }, undefined, origin);
+  await browser.ok('POST', '/api/invitations/accept', { secret: secretOf(link), firstName: 'Person', lastName: `${n}`, nickname: `person-${n}`, password: PASSWORD });
+  return browser;
+}
+
 /** Opens the board from nothing, and follows it. */
-async function open(): Promise<{ readonly socket: WebSocket; readonly replica: () => Replica; readonly until: (check: (replica: Replica) => boolean) => Promise<void> }> {
-  const { ticket } = await admin.ok('POST', `/api/boards/${board}/ticket`);
+async function open(browser = admin): Promise<{ readonly socket: WebSocket; readonly replica: () => Replica; readonly until: (check: (replica: Replica) => boolean) => Promise<void> }> {
+  const { ticket } = await browser.ok('POST', `/api/boards/${board}/ticket`);
   const socket = new WebSocket(`${origin.replace('http', 'ws')}/api/boards/${board}/connect?ticket=${ticket}`);
   let replica = emptyReplica(user, board);
   let whole: Whole | null = null;
@@ -56,11 +64,14 @@ async function open(): Promise<{ readonly socket: WebSocket; readonly replica: (
   return { socket, replica: () => replica, until };
 }
 
+const PEOPLE = 12;
 const send = (socket: WebSocket, batches: readonly (readonly Op[])[]): void =>
   socket.send(JSON.stringify({ t: 'send', batches: batches.map((ops) => ({ id: newId(), kind: 'do', ops })) }));
 
 it('a board with 1,000 cards and 10,000 changes opens in less than 3 seconds, and a change arrives in less than 1', async () => {
   const one = await open();
+  const people: Awaited<ReturnType<typeof open>>[] = [];
+  for (let n = 0; n < PEOPLE; n += 1) people.push(await open(await invite(n)));
   const cols = Array.from({ length: 5 }, () => newId());
   const cards = Array.from({ length: 1_000 }, () => newId());
   const changes: (readonly Op[])[] = [
@@ -69,9 +80,11 @@ it('a board with 1,000 cards and 10,000 changes opens in less than 3 seconds, an
     ...Array.from({ length: 9_000 }, (_, n): readonly Op[] => [{ t: 'comment.add', card: cards[n % 1_000]!, id: newId(), text: `Comment ${n}, long enough to look real.` }]),
   ];
   for (let from = 0; from < changes.length; from += 100) {
-    send(one.socket, changes.slice(from, from + 100));
+    send(people[(from / 100) % PEOPLE]!.socket, changes.slice(from, from + 100));
     await one.until(({ confirmed }) => confirmed.seq >= from + Math.min(100, changes.length - from));
   }
+
+  people.forEach(({ socket }) => socket.close());
 
   const start = performance.now();
   const two = await open();

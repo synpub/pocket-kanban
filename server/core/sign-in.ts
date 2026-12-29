@@ -1,5 +1,6 @@
 import { isDeviceOf } from './devices';
 import type { Input } from './input';
+import { COSTS } from './pace';
 import { acceptPassword, checkNicknameIn, normalPassword } from './passwords';
 import type { Db, Services } from './ports';
 import { Refused, type RefusedCode } from './refused';
@@ -12,11 +13,13 @@ const knownAs = (db: Db, nickname: string): Known | null =>
   db.all<Known>('SELECT id, password FROM users WHERE nickname = ? AND removed_at IS NULL', nickname)[0] ?? null;
 
 /** Checks a password without telling whether the nickname exists, and slowing down who tries many (F2-237). */
-async function checkPassword({ db, hasher, now }: Services, nickname: string, password: string, client: Client, wrong: RefusedCode): Promise<Known> {
+async function checkPassword({ db, hasher, now, pace }: Services, nickname: string, password: string, client: Client, wrong: RefusedCode): Promise<Known> {
   const known = knownAs(db, nickname);
   const trying = attempt(db, nickname, client, known !== null && isDeviceOf(db, known.id, client.device, now()), now());
   let right: boolean;
   try {
+    // Also who knows it: checking a password takes much more than anything else.
+    pace.take(`password ${nickname}`, COSTS.password);
     right = await hasher.verify(normalPassword(password), known?.password ?? null);
   } catch (error) {
     trying.forget();

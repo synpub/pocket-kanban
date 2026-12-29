@@ -8,7 +8,7 @@ import { readBlob, type PreparedFile } from '../storage/blobs';
 import { endShared, loadPending, loadShared, queue, saveShared } from '../storage/shared';
 import type { Mark } from '../board/open-board';
 import type { SessionEvents } from '../board/session';
-import type { Lost, Pending, Place, SharedCopy } from './copies';
+import { contentsOf, type Lost, type Pending, type Place, type SharedCopy } from './copies';
 import { Courier, COURIER_DELAYS, type CourierDelays } from './courier';
 import { mustBePossible } from './possible';
 import type { FromServer } from './protocol';
@@ -152,8 +152,14 @@ export class SharedSession {
     return toHistory(this.#place.board, await this.#remote.history(before, count, card), card);
   }
 
-  /** Those added here are here already. Null if it is gone. */
-  async file(sha: string): Promise<Blob | null> { return await readBlob(sha) ?? await this.#remote.download(sha); }
+  /**
+   * Null if it is gone. Those just added are still here; but what is here for another board is not used, or the server
+   * could find out, from what is not asked to it, which files this computer has.
+   */
+  async file(sha: string): Promise<Blob | null> {
+    const isOurs = this.#replica.pending.some(({ batch }) => contentsOf(batch).includes(sha));
+    return (isOurs ? await readBlob(sha) : null) ?? await this.#remote.download(sha);
+  }
 
   /** What is already here is shown again, and the connection is tried at once. */
   refresh(): Promise<void> {

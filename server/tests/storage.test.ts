@@ -47,6 +47,14 @@ beforeEach(async () => {
 afterEach(async () => { await s3.stop(); });
 
 describe('a file kept outside', () => {
+  it('is not taken for good because the storage has', async () => {
+    // It accepts anything, before all of it has arrived.
+    const careless = { put: async (...[, , , content]: Parameters<Place['put']>) => { await read(content).catch(() => null); } } as unknown as Place;
+    const keeper = keeperWith('careless', new Map([['careless', careless]]));
+    await expect(keeper.put(shaOf(randomBytes(9)), USER, 9, stream(randomBytes(9)))).rejects.toMatchObject({ code: 'wrong-content' });
+    expect(keeper.list()).toEqual([]);
+  });
+
   it('is written there, read from there, and deleted for good', async () => {
     const keeper = keeperWith('s3-test');
     const [bytes, empty] = [randomBytes(3_000_000), Buffer.alloc(0)];

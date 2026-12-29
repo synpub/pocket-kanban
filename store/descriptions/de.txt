@@ -6,11 +6,19 @@ ORGANISIEREN
 • Nummerierte Karten: Die erste in einer Spalte kommt zuerst dran
 • Labels, Personen, Fälligkeiten und mehrere Checklisten auf jeder Karte
 • Formatierter Text, Kommentare und Anhänge bis zu je 20 MB
+• Abhängigkeiten zwischen Karten, als Linien gezeichnet
+• Whiteboards: dieselben Karten als Notizen, frei angeordnet
 
 FINDEN
 • Nur zeigen, was überfällig ist, bald fällig wird, ein Label hat oder jemandem zugewiesen ist
 • In Titeln und Beschreibungen suchen
 • Schritt für Schritt sehen, was mit einer Karte geschehen ist
+
+GEMEINSAM ARBEITEN
+• Boards über einen eigenen Server teilen: Ein einziger Befehl installiert ihn in einem kostenlosen Cloudflare-Konto
+• Die Änderungen der anderen sofort sehen und auch ohne Verbindung weiterarbeiten
+• Jemanden mit @ erwähnen und wählen, worüber Sie benachrichtigt werden
+• Admins können ein eigenes Board auf den Server kopieren, um es zu teilen
 
 ES SICH ANDERS ÜBERLEGEN
 • Rückgängig machen und wiederholen, was Sie auf einem Board tun, auch nachdem Chrome geschlossen wurde
@@ -24,7 +32,7 @@ NACH IHREM GESCHMACK
 • Deutsch, Englisch, Italienisch, Französisch und Spanisch
 
 VON GRUND AUF PRIVAT
-Boards, Dateien und Kommentare werden nur in Ihrem Browser gespeichert. Es gibt keine Server, kein Tracking und keine Werbung, und Chrome blockiert die Netzwerkanfragen dieser Erweiterung. Titel und Adresse einer Seite werden nur gelesen, wenn Sie auf das Symbol klicken oder sein Tastenkürzel verwenden, und nur behalten, wenn Sie die Karte hinzufügen. Der Quellcode ist öffentlich.
+Boards, die Sie nicht teilen, werden nur in Ihrem Browser gespeichert, und Chrome blockiert jede Netzwerkanfrage ihrer Seiten. Geteilte Boards gehen nur an den Server, den Sie verbinden. Wir erhalten nichts: kein Tracking und keine Werbung. Titel und Adresse einer Seite werden nur gelesen, wenn Sie auf das Symbol klicken oder sein Tastenkürzel verwenden, und nur behalten, wenn Sie die Karte hinzufügen. Der Quellcode ist öffentlich.
 
 GUT ZU WISSEN
-Ihre Boards sind nur auf diesem Computer: Sie werden weder geteilt noch synchronisiert, und wenn Sie die Erweiterung entfernen, werden sie gelöscht. Sie können ein Board mit Anhängen und Verlauf in eine Datei exportieren und überall importieren.
+Boards, die Sie nicht teilen, sind nur auf diesem Computer: Wenn Sie die Erweiterung entfernen, werden sie gelöscht. Geteilte Boards sind nicht Ende-zu-Ende-verschlüsselt: Wer den Server verwaltet, kann sie lesen. Sie können ein Board mit Anhängen und Verlauf in eine Datei exportieren und überall importieren.

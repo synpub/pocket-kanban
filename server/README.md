@@ -1,6 +1,6 @@
 # The server of Pocket Kanban
 
-Work in progress (phase 2 of [the specification](../docs/SPEC.md)): it is not ready to be installed yet. [The guide](../docs/SERVER.md) is for who will install it.
+How the server and its command line are made. To install one, read [the guide](../docs/SERVER.md). What it must do is in [the specification](../docs/SPEC.md), from section 6 on.
 
 | Folder | Content |
 | --- | --- |
@@ -37,10 +37,12 @@ curl -X POST -H "Authorization: Bearer $(cut -d= -f2 server/.dev.vars)" http://l
 | `scripts/install.sh`, `scripts/make-release.mjs` | The script that installs the program, and how a release is made |
 
 ```sh
-npm run release
+RELEASE_KEY_FILE=<private key> npm run release
 ```
 
-makes in `dist/release` what is published for each version. To publish it, it must be signed: `RELEASE_KEY_FILE` says where the private key is, which is never in the repository, and `cli/release-key.txt` has the public one. The copy of Node is in `scripts/node.json`: check the new sums on the site of Node before changing it.
+makes in `dist/release` what is published for each version, signed. `npm run release -- --unsigned` is only to try it. The keys are made once, with `node scripts/make-release-key.mjs <file>`: the public one is in `cli/release-key.txt`, the private one is never in the repository.
+
+The copy of Node is in `scripts/node.json`: check the new sums on the site of Node before changing it. `pocket-kanban update` does not change the Node of who has already installed the CLI. When a version of Node corrects something serious, raise the one that the release asks for, in `scripts/make-release.mjs`: the CLI then asks to run the script again.
 
 ## New requests
 

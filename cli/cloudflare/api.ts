@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { localAddress } from '../local-address';
 import { Problem } from '../problem';
 import { plain } from '../terminal';
 
@@ -17,7 +18,7 @@ const MINUTE = 60_000;
 
 /** The few things that Wrangler does not do, or only by asking questions. */
 export class CloudflareApi {
-  constructor(private readonly token: () => Promise<string>, private readonly base = process.env.CLOUDFLARE_API_BASE_URL || BASE) {}
+  constructor(private readonly token: () => Promise<string>, private readonly base = localAddress('CLOUDFLARE_API_BASE_URL') ?? BASE) {}
 
   async #ask(method: string, path: string, body?: object): Promise<v.InferOutput<typeof Answer>> {
     let response: Response;

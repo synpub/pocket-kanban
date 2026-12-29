@@ -14,7 +14,7 @@ export const es: Words = {
   org,
 
   chrome: {
-    description: 'Un tablero kanban que vive en Chrome. Todo se queda en tu ordenador.',
+    description: 'Un tablero kanban que vive en Chrome. Privado en tu ordenador, o compartido mediante un servidor propio.',
     addCard: 'Añadir una tarjeta a Pocket Kanban',
   },
 
@@ -206,10 +206,18 @@ export const es: Words = {
           'El engranaje de arriba cambia el tema, el color, el idioma y las fechas, lo que muestran las tarjetas y las columnas de los tableros nuevos. También dice cuánto espacio ocupan los archivos adjuntos.',
         ],
       },
+      sharing: {
+        title: 'Compartir tableros',
+        text: [
+          'Para trabajar con otras personas en el mismo tablero, alguien instala un servidor para tu organización, con una cuenta gratuita. La guía está en GitHub, junto con el código fuente.',
+          'Para ver aquí también sus tableros, elige Conectar un servidor… en el menú de los tableros. Desde ese menú, un administrador puede después copiar al servidor un tablero creado aquí.',
+          'Los tableros compartidos están en ese servidor, y quien lo gestiona puede leerlos. Los creados aquí nunca se envían allí por sí solos.',
+        ],
+      },
       data: {
         title: 'Tus datos, y una copia',
         text: [
-          'Todo se queda en este navegador, en este ordenador. No hay cuentas ni servidores, y no se envía nada a ninguna parte.',
+          'Los tableros creados aquí se quedan en este navegador, en este ordenador. No necesitan una cuenta, y Chrome no les deja enviar nada.',
           'Así que no hay otra copia: quitar la extensión elimina tus tableros. De vez en cuando, exporta los importantes desde el menú del tablero.',
           'Al importar el archivo recuperas el tablero, también en otro ordenador. Siempre se añade como un tablero nuevo.',
         ],

@@ -6,11 +6,19 @@ ORGANIZE
 • Numbered cards: the first in a column is what comes first
 • Labels, people, due dates and several checklists on each card
 • Formatted text, comments, and attachments up to 20 MB each
+• Dependencies between cards, drawn as lines
+• Whiteboards: the same cards as notes, to put wherever you like
 
 FIND
 • Show only what is overdue, due soon, with a label or assigned to someone
 • Search in titles and descriptions
 • See everything that happened to a card, step by step
+
+WORK TOGETHER
+• Share boards through a server of your own: one command installs it on a free Cloudflare account
+• See the changes of the others as they happen, and go on working without a connection
+• Mention somebody with @, and choose what to be told about
+• Admins can copy a board of theirs to the server, to share it
 
 CHANGE YOUR MIND
 • Undo and redo what you do on a board, even after closing Chrome
@@ -24,7 +32,7 @@ MAKE IT YOURS
 • English, Italian, German, French and Spanish
 
 PRIVATE BY DESIGN
-Your boards, files and comments are stored only in your browser. There are no servers, no tracking and no ads, and Chrome blocks this extension’s requests to the network. The title and address of a page are read only when you click the icon or use its shortcut, and kept only if you add the card. The source code is public.
+The boards you do not share are stored only in your browser, and Chrome blocks every request of their pages to the network. Shared boards go only to the server you connect. We receive nothing: no tracking and no ads. The title and address of a page are read only when you click the icon or use its shortcut, and kept only if you add the card. The source code is public.
 
 GOOD TO KNOW
-Your boards are only on this computer: they are not shared or synchronized, and removing the extension deletes them. You can export a board to a file, with its attachments and history, and import it anywhere.
+The boards you do not share are only on this computer: removing the extension deletes them. Shared boards are not end-to-end encrypted: whoever manages the server can read them. You can export a board to a file, with its attachments and history, and import it anywhere.

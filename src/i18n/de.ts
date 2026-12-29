@@ -17,7 +17,7 @@ export const de: Words = {
   org,
 
   chrome: {
-    description: 'Ein Kanban-Board direkt in Chrome. Alles bleibt auf Ihrem Computer.',
+    description: 'Ein Kanban-Board direkt in Chrome. Privat auf Ihrem Computer oder geteilt über einen eigenen Server.',
     addCard: 'Karte zu Pocket Kanban hinzufügen',
   },
 
@@ -209,10 +209,18 @@ export const de: Words = {
           'Das Zahnrad oben ändert Design, Farbe, Sprache und Datumsformat, was die Karten zeigen und die Spalten neuer Boards. Es zeigt auch, wie viel Platz die Anhänge belegen.',
         ],
       },
+      sharing: {
+        title: 'Boards teilen',
+        text: [
+          'Um mit anderen am selben Board zu arbeiten, installiert jemand einen Server für Ihre Organisation, mit einem kostenlosen Konto. Die Anleitung ist auf GitHub, zusammen mit dem Quellcode.',
+          'Um dessen Boards auch hier zu sehen, wählen Sie im Menü der Boards Mit einem Server verbinden… Von dort aus kann ein Admin dann auch ein hier erstelltes Board auf den Server kopieren.',
+          'Geteilte Boards liegen auf diesem Server, und wer ihn verwaltet, kann sie lesen. Die hier erstellten werden nie von selbst dorthin gesendet.',
+        ],
+      },
       data: {
         title: 'Ihre Daten und eine Kopie davon',
         text: [
-          'Alles bleibt in diesem Browser, auf diesem Computer. Es gibt keine Konten und keine Server, und nichts wird irgendwohin gesendet.',
+          'Die hier erstellten Boards bleiben in diesem Browser, auf diesem Computer. Für sie ist kein Konto nötig, und Chrome lässt sie nichts versenden.',
           'Es gibt also keine andere Kopie: Wenn Sie die Erweiterung entfernen, werden Ihre Boards gelöscht. Exportieren Sie wichtige Boards ab und zu über das Menü des Boards.',
           'Wenn Sie die Datei importieren, ist das Board wieder da, auch auf einem anderen Computer. Es wird immer als neues Board hinzugefügt.',
         ],

@@ -1,7 +1,6 @@
 import { KEPT_FOR } from '../model/limits';
 import { filesOf } from '../model/select';
 import type { BoardState } from '../model/types';
-import { readBlob } from '../storage/blobs';
 import type { Remote } from '../sync/remote';
 import type { LogRow } from '../sync/rows';
 import { zipBoard, type Exported } from '../transfer/export';
@@ -35,7 +34,7 @@ export async function exportShared({ state, seq }: Confirmed, remote: Pick<Remot
   const files: [string, Blob][] = [];
   // One at a time, so as not to take the whole connection from the others.
   for (const sha of new Set([...used, ...removed])) {
-    const content = await readBlob(sha) ?? await remote.download(sha);
+    const content = await remote.download(sha);
     if (content) files.push([sha, content]);
   }
   const local = toLocal(state, rows);

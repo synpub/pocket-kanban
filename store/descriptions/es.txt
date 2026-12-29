@@ -6,11 +6,19 @@ ORGANIZA
 • Tarjetas numeradas: la primera de una columna es la que va primero
 • Etiquetas, personas, vencimientos y varias listas de verificación en cada tarjeta
 • Texto con formato, comentarios y archivos adjuntos de hasta 20 MB cada uno
+• Dependencias entre tarjetas, dibujadas como líneas
+• Pizarras: las mismas tarjetas como notas, para ponerlas donde quieras
 
 ENCUENTRA
 • Muestra solo lo vencido, lo que vence pronto, lo que tiene una etiqueta o está asignado a alguien
 • Busca en los títulos y las descripciones
 • Mira todo lo que le ha pasado a una tarjeta, paso a paso
+
+TRABAJA CON OTRAS PERSONAS
+• Comparte tableros mediante un servidor propio: un solo comando lo instala en una cuenta gratuita de Cloudflare
+• Mira los cambios de los demás mientras los hacen, y sigue trabajando sin conexión
+• Menciona a alguien con @, y elige de qué quieres recibir avisos
+• Los administradores pueden copiar un tablero suyo al servidor, para compartirlo
 
 CAMBIA DE IDEA
 • Deshaz y rehaz lo que haces en un tablero, incluso después de cerrar Chrome
@@ -24,7 +32,7 @@ A TU MANERA
 • Español, inglés, italiano, alemán y francés
 
 PRIVADO DESDE EL DISEÑO
-Tus tableros, archivos y comentarios se guardan solo en tu navegador. No hay servidores, ni seguimiento, ni anuncios, y Chrome bloquea las solicitudes de red de esta extensión. El título y la dirección de una página se leen solo cuando haces clic en el icono o usas su atajo, y se conservan solo si añades la tarjeta. El código fuente es público.
+Los tableros que no compartes se guardan solo en tu navegador, y Chrome bloquea todas las solicitudes de red de sus páginas. Los compartidos van solo al servidor que conectes. Nosotros no recibimos nada: ni seguimiento, ni anuncios. El título y la dirección de una página se leen solo cuando haces clic en el icono o usas su atajo, y se conservan solo si añades la tarjeta. El código fuente es público.
 
 CONVIENE SABER
-Tus tableros están solo en este ordenador: no se comparten ni se sincronizan, y quitar la extensión los elimina. Puedes exportar un tablero a un archivo, con sus archivos adjuntos y su historial, e importarlo donde quieras.
+Los tableros que no compartes están solo en este ordenador: quitar la extensión los elimina. Los compartidos no tienen cifrado de extremo a extremo: quien gestiona el servidor puede leerlos. Puedes exportar un tablero a un archivo, con sus archivos adjuntos y su historial, e importarlo donde quieras.

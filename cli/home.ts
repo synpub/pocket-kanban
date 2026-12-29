@@ -26,6 +26,13 @@ const FileSchema = v.strictObject({
 });
 /** What this computer knows about a server. The rest is asked to who hosts it, since it could have been changed from another computer. */
 export type ServerFile = v.InferOutput<typeof FileSchema>;
+/** What must not stay on the disk, also when the person stops the program: it may be a secret. */
+const passing = new Set<string>();
+function stop(): void {
+  for (const folder of passing) rmSync(folder, { recursive: true, force: true });
+  process.exit(130);
+}
+
 type Place = Pick<ServerFile, 'name' | 'account'>;
 /** The same name can be on several accounts. */
 const fileOf = ({ name, account }: Place): string => `${name}.${account.id}.json`;
@@ -68,16 +75,16 @@ export class Home {
   async withFile<T>(name: string, content: string, use: (path: string) => Promise<T>): Promise<T> {
     const folder = join(await this.folder('tmp'), randomUUID());
     await mkdir(folder, { mode: 0o700 });
-    // Also when the person stops the program: it may be a secret.
-    const stop = (): void => { rmSync(folder, { recursive: true, force: true }); process.exit(130); };
-    SIGNALS.forEach((signal) => process.once(signal, stop));
+    if (!passing.size) SIGNALS.forEach((signal) => process.once(signal, stop));
+    passing.add(folder);
     try {
       const path = join(folder, name);
       await writeFile(path, content, { mode: 0o600 });
       return await use(path);
     } finally {
-      SIGNALS.forEach((signal) => process.off(signal, stop));
       await rm(folder, { recursive: true, force: true });
+      passing.delete(folder);
+      if (!passing.size) SIGNALS.forEach((signal) => process.off(signal, stop));
     }
   }
 }

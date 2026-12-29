@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'wxt';
 import { notices } from './scripts/notices';
 import { de } from './src/i18n/de';
@@ -21,7 +22,7 @@ export default defineConfig({
   outDir: 'dist',
   webExt: { disabled: true },
   hooks: {
-    'build:publicAssets': (_, assets) => { assets.push({ contents: notices(), relativeDest: 'THIRD-PARTY-NOTICES.txt' }, ...locales); },
+    'build:publicAssets': (_, assets) => { assets.push({ contents: notices(), relativeDest: 'THIRD-PARTY-NOTICES.txt' }, { contents: readFileSync(new URL('LICENSE', import.meta.url), 'utf8'), relativeDest: 'LICENSE.txt' }, ...locales); },
   },
   manifest: {
     name: 'Pocket Kanban',

@@ -2,7 +2,7 @@ import { contentsOf, type LostWhy, type Pending } from './copies';
 import { makesSpace } from './ledger';
 import { Link, LINK_DELAYS, type Delays } from './link';
 import type { Piece } from './pieces';
-import { BATCHES, MESSAGE, PROTOCOL, readFromServer, weightOf, WORK, type FromClient, type FromServer, type Whole } from './protocol';
+import { BATCHES, MESSAGE, PROTOCOL, readFromServer, weightOf, WHOLE, WORK, type FromClient, type FromServer, type Whole } from './protocol';
 import { FileRefused, Unreachable, type Remote, type Trouble } from './remote';
 import { isFree, type Replica } from './replica';
 
@@ -43,7 +43,7 @@ export class Courier {
   #uploaded = new Map<string, number>();
   readonly #refusedFiles = new Map<string, LostWhy>();
   #ready = false;
-  #whole: { readonly head: Whole; readonly pieces: Piece[] } | null = null;
+  #whole: { readonly head: Whole; readonly pieces: Piece[]; size: number } | null = null;
   /** Has already asked again after something went missing. */
   #retried = false;
   #sending = false;
@@ -131,14 +131,17 @@ export class Courier {
         return good ? this.#isReady() : this.#askAgain();
       }
       case 'whole':
-        this.#whole = { head: message, pieces: [] };
+        this.#whole = { head: message, pieces: [], size: 0 };
         return;
       case 'part': {
         if (!this.#whole) return;
         const { head, pieces } = this.#whole;
         pieces.push(message);
-        if (pieces.length < head.parts) return;
+        this.#whole.size += text.length;
+        const isTooMuch = this.#whole.size > WHOLE;
+        if (!isTooMuch && pieces.length < head.parts) return;
         this.#whole = null;
+        if (isTooMuch) return this.#giveUp();
         return this.#host.onWhole(head, pieces) ? this.#isReady() : this.#giveUp();
       }
       default: {

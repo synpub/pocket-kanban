@@ -2,7 +2,7 @@
  * Makes what is published on GitHub for each version, in dist/release: the archive with the CLI, the server and the web
  * app, its description with the signature (F2-219), and the installation script.
  *
- *   npm run release                                     not signed: only to try it
+ *   npm run release -- --unsigned                       only to try it: whoever installs it could never update
  *   RELEASE_KEY_FILE=<private key> npm run release      signed; the public key must be the one in cli/release-key.txt
  */
 import { execFileSync } from 'node:child_process';
@@ -50,6 +50,7 @@ export async function makeRelease({ out = at('dist/release'), keyFile = process.
   const privateKey = keyFile ? createPrivateKey(await readFile(keyFile)) : null;
   const trusted = releases === GITHUB ? (await readFile(at('cli/release-key.txt'), 'utf8').catch(() => '')).trim() : '';
   const key = privateKey ? createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).toString('base64') : trusted;
+  if (releases === GITHUB && privateKey && !trusted) throw new Error('cli/release-key.txt is missing: make the keys with scripts/make-release-key.mjs');
   if (releases === GITHUB && key !== trusted) throw new Error('This is not the private key of cli/release-key.txt: whoever has the version before could not update');
 
   const [classes] = await Promise.all([
@@ -63,7 +64,7 @@ export async function makeRelease({ out = at('dist/release'), keyFile = process.
   const version = { ...about(classes, '22.13.0'), ...(given ? { version: given } : {}) };
   await writeFile(join(folder, 'version.json'), JSON.stringify(version, null, 2));
   await writeFile(join(folder, 'THIRD-PARTY-NOTICES.txt'), cliNotices());
-  await cp(at('LICENSE.md'), join(folder, 'LICENSE.md'));
+  await cp(at('LICENSE'), join(folder, 'LICENSE'));
 
   // On macOS, what it adds to each file would make tar complain on Linux.
   run('tar', [...(process.platform === 'darwin' ? ['--no-xattrs', '--no-mac-metadata'] : []), '-czf', join(out, ARCHIVE), '-C', folder, '.'], { env: { ...process.env, COPYFILE_DISABLE: '1' } });
@@ -89,6 +90,7 @@ async function installScript({ version, sha, releases, node, protocols }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (!process.env.RELEASE_KEY_FILE && !process.argv.includes('--unsigned')) throw new Error('RELEASE_KEY_FILE does not say where the private key is. To try a release without it, add --unsigned');
   const { version, size, isSigned } = await makeRelease();
   process.stdout.write(`Version ${version}, ${(size / 1e6).toFixed(1)} MB, ${isSigned ? 'signed' : 'NOT signed: do not publish it'}: dist/release\n`);
 }

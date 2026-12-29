@@ -250,6 +250,12 @@ describe('the requests to the server', () => {
     await expect(answering(refusal(503, 'unavailable')).remote.upload(SHA, new Blob())).rejects.toBeInstanceOf(Unreachable);
   });
 
+  it('do not follow a history that never ends', async () => {
+    const page = (next: number | null) => () => Response.json({ ok: true, data: { rows: [], next } });
+    expect(await answering(page(4)).remote.history(5, 10)).toEqual({ rows: [], next: 4 });
+    await expect(answering(page(5)).remote.history(5, 10)).rejects.toMatchObject({ trouble: 'outdated' });
+  });
+
   it('check what they download', async () => {
     const sha = '2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881';
     expect(await (await answering(() => new Response('x')).remote.download(sha))!.text()).toBe('x');

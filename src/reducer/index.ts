@@ -1,5 +1,6 @@
 import { parseOp, type Op, type OpType } from '../model/schema';
 import type { BoardState, OpContext } from '../model/types';
+import { jsonLength } from '../model/json-length';
 import { LIMITS } from '../model/limits';
 import { boardHandlers } from './board';
 import { cardHandlers } from './cards';
@@ -16,7 +17,7 @@ export type Result =
 
 const HANDLERS: Handlers<OpType> = { ...boardHandlers, ...cardHandlers, ...detailHandlers, ...peopleHandlers, ...whiteboardHandlers };
 
-const weight = (state: BoardState, id: string): number => (state.cards[id] ? JSON.stringify(state.cards[id]).length : 0);
+const weight = (state: BoardState, id: string): number => (state.cards[id] ? jsonLength(state.cards[id]) : 0);
 
 /** On a shared board a card has to fit in the database of the server. One that is too big can still become smaller. */
 function tooBig(before: BoardState, after: BoardState, op: Op): boolean {

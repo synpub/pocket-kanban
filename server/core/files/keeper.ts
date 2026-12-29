@@ -119,6 +119,9 @@ export class FileKeeper implements FileStore {
     try {
       await prepare();
       await this.#place(file.place).put(file.content, sha, length, content);
+      // Not every storage checks what it receives.
+      const wrong = problem();
+      if (wrong) throw wrong;
       db.transaction(() => {
         // It took so long that what had arrived may have been deleted: who sends it again later would find it broken.
         if (!db.all('DELETE FROM arriving WHERE content = ? RETURNING content', file.content).length) throw new Refused('unavailable');

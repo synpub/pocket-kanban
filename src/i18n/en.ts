@@ -16,7 +16,7 @@ export const en = {
 
   /** Shown by Chrome itself. */
   chrome: {
-    description: 'A kanban board that lives in Chrome. Everything stays on your computer.',
+    description: 'A kanban board that lives in Chrome. Private on your computer, or shared through a server of your own.',
     addCard: 'Add a card to Pocket Kanban',
   },
 
@@ -215,10 +215,18 @@ export const en = {
           'The gear at the top changes theme, color, language and dates, what the cards show, and the columns of new boards. It also tells how much space the attachments take.',
         ] as [string],
       },
+      sharing: {
+        title: 'Sharing boards',
+        text: [
+          'To work on the same board with others, somebody installs a server for your organization, on a free account. The guide is on GitHub, together with the source code.',
+          'To see its boards here too, choose Connect to a server… in the menu of the boards. A board made here can then be copied to the server, from the same menu, by an admin.',
+          'Shared boards are on that server, and whoever manages it can read them. Those made here are never sent there by themselves.',
+        ] as [string, string, string],
+      },
       data: {
         title: 'Your data, and a copy of it',
         text: [
-          'Everything stays in this browser, on this computer. There are no accounts and no servers, and nothing is sent anywhere.',
+          'The boards made here stay in this browser, on this computer. They need no account, and Chrome does not let them send anything anywhere.',
           'So there is no other copy: removing the extension deletes your boards. Now and then, export those that matter from the menu of the board.',
           'Importing the file brings the board back, also on another computer. It is always added as a new board.',
         ] as [string, string, string],
