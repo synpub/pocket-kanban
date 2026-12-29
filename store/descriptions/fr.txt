@@ -8,6 +8,7 @@ ORGANISER
 • Texte mis en forme, commentaires et pièces jointes jusqu’à 20 Mo chacune
 • Des dépendances entre les cartes, dessinées par des lignes
 • Des tableaux blancs : les mêmes cartes en notes, à placer où vous voulez
+• Estimations et prévision : qui fait quoi et quand, comme dans un diagramme de Gantt, et ce qui serait en retard
 
 TROUVER
 • N’affichez que ce qui est en retard, à rendre bientôt, avec une étiquette ou attribué à quelqu’un

@@ -96,6 +96,8 @@ export const MIGRATIONS: readonly Migration[] = [
   (_, tx) => completeStates(tx),
   // The color of the cards.
   (_, tx) => completeStates(tx),
+  // The estimates, and the rules of the forecast.
+  (_, tx) => completeStates(tx),
 ];
 
 /** `onClosed` is called when the connection can no longer be used. */

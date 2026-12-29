@@ -21,6 +21,13 @@ interface Shown {
   readonly around: Element | null;
 }
 
+/** Where the cards can be seen in it. What stays still at its top and on its left, if there is something, covers them. */
+function inside(around: Element): Box {
+  const box = around.getBoundingClientRect();
+  const corner = around.querySelector('[data-corner]')?.getBoundingClientRect();
+  return corner ? { left: corner.right, top: corner.bottom, right: box.right, bottom: box.bottom } : box;
+}
+
 /** All the lines that look the same are one drawing: there can be thousands. */
 class Strokes {
   readonly element: SVGGElement;
@@ -85,6 +92,11 @@ export class NeedLines {
     return this.#links.length;
   }
 
+  /** The cards have gone elsewhere, and nothing else tells it. */
+  moved(): void {
+    this.#later();
+  }
+
   destroy(): void {
     this.#stop.abort();
     this.#sizes.disconnect();
@@ -133,7 +145,7 @@ export class NeedLines {
       const around = card.closest('[data-clip]');
       const box = relative(card.getBoundingClientRect());
       if (!around) return [id, { box, around }];
-      const edges = scrollers.get(around) ?? relative(around.getBoundingClientRect());
+      const edges = scrollers.get(around) ?? relative(inside(around));
       scrollers.set(around, edges);
       return [id, { box: visibleBox(box, edges), around }];
     }));

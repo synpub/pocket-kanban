@@ -2,6 +2,7 @@
 @import './dropdowns.css';
 @import './detail/detail.css';
 @import './whiteboard.css';
+@import './forecast.css';
 
 /* Columns are jeans pockets: denim, and a seam in orange thread. The other colors are denim too, dyed: the hue turns, the light stays. */
 :root {
@@ -193,16 +194,16 @@ input[role='searchbox'] { width: 100%; padding: 7px 9px; border: 1px solid var(-
 .cards.roomy { overflow: visible; }
 
 /* What the user can give a color to */
-:is(.label, .swatch, .note, .card, .ghost)[data-color='red'] { --tone: #f6aba3; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='orange'] { --tone: #fabf85; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='yellow'] { --tone: #f3dc74; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='green'] { --tone: #a6dba0; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='teal'] { --tone: #8edcd2; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='blue'] { --tone: #a3cbfa; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='purple'] { --tone: #cbb8f7; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='pink'] { --tone: #f7b0d6; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='brown'] { --tone: #d9bfa4; }
-:is(.label, .swatch, .note, .card, .ghost)[data-color='gray'] { --tone: #cfd6e0; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='red'] { --tone: #f6aba3; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='orange'] { --tone: #fabf85; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='yellow'] { --tone: #f3dc74; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='green'] { --tone: #a6dba0; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='teal'] { --tone: #8edcd2; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='blue'] { --tone: #a3cbfa; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='purple'] { --tone: #cbb8f7; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='pink'] { --tone: #f7b0d6; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='brown'] { --tone: #d9bfa4; }
+:is(.label, .swatch, .note, .card, .ghost, .bar)[data-color='gray'] { --tone: #cfd6e0; }
 
 /* Cards */
 :is(.card, .ghost) { padding: 9px 11px; border-radius: 8px; background: var(--card); box-shadow: var(--shadow); }

@@ -1,4 +1,5 @@
 import { dueStatus, formatDue } from '../board/dates';
+import { duration } from '../board/estimates';
 import { t } from '../i18n';
 import { LIMITS } from '../model/limits';
 import type { Progress } from '../model/needs';
@@ -34,7 +35,7 @@ function visible(face: Face): Face {
   const { card, settings: { hidden } } = face;
   const only = <T>(part: CardPart, items: readonly T[]): readonly T[] => (hidden.includes(part) ? [] : items);
   return { ...face, needs: hidden.includes('needs') ? NO_NEEDS : face.needs, card: {
-    ...card, due: hidden.includes('due') ? null : card.due, labels: only('labels', card.labels), people: only('people', card.people),
+    ...card, due: hidden.includes('due') ? null : card.due, estimate: hidden.includes('estimate') ? null : card.estimate, labels: only('labels', card.labels), people: only('people', card.people),
     checks: only('checks', card.checks), comments: only('comments', card.comments), files: only('files', card.files),
   } };
 }
@@ -49,6 +50,7 @@ function badges({ card, done, today, needs }: Face): readonly HTMLElement[] {
     const label = { met: t.card.due, overdue: t.card.overdue, today: t.card.dueToday, later: t.card.due }[status];
     list.push(badge(status, 'clock', formatDue(card.due, today), label));
   }
+  if (card.estimate !== null) list.push(badge('estimate', 'hourglass', duration(card.estimate), t.card.estimate(duration(card.estimate, 'long'))));
   if (card.checks.length) {
     const ticked = card.checks.filter((item) => item.done).length;
     list.push(badge('checks', 'check', `${ticked}/${card.checks.length}`, t.card.checks(ticked, card.checks.length)));

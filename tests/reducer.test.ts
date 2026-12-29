@@ -22,7 +22,7 @@ describe('board', () => {
 describe('columns', () => {
   it('are added and changed one field at a time', () => {
     const state = run(sample(), [{ t: 'col.set', id: id('todo'), name: 'Next' }, { t: 'col.set', id: id('todo'), done: true }]);
-    expect(state.cols[id('todo')]).toEqual({ id: id('todo'), name: 'Next', pos: 'a0', done: true, archived: false });
+    expect(state.cols[id('todo')]).toEqual({ id: id('todo'), name: 'Next', pos: 'a0', done: true, unplanned: false, archived: false });
   });
   it('come back with their cards after being archived', () => {
     const before = sample();
@@ -51,7 +51,7 @@ describe('cards', () => {
   it('take author and time from the context', () => {
     const state = run(sample(), [{ t: 'card.add', id: id('new'), col: id('done'), pos: 'a1', title: 'New' }], ctx({ author: USER, at: 42 }));
     expect(cardOf(state, 'new')).toEqual({
-      id: id('new'), col: id('done'), pos: 'a1', title: 'New', desc: '', due: null, labels: [], people: [],
+      id: id('new'), col: id('done'), pos: 'a1', title: 'New', desc: '', due: null, estimate: null, labels: [], people: [],
       checklists: [], checks: [], comments: [], deletedComments: [], files: [], needs: [], places: {}, color: null, archived: false, createdAt: 42, createdBy: USER,
     });
   });

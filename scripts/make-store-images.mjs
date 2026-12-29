@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { PATHS } from '../src/ui/icons.ts';
-import { BOARDS, CARDS, LABEL_COLORS, NOTES, PEOPLE } from './store-boards.mjs';
+import { BOARDS, CARDS, LABEL_COLORS, NOTES, PEOPLE, UNPLANNED } from './store-boards.mjs';
 
 const path = (relative) => fileURLToPath(new URL(relative, import.meta.url));
 /** The store shows the pictures at half their 1280 by 800, so everything is larger than usual. */
@@ -12,9 +12,13 @@ const SIZE = { width: 1040, height: 650 };
 const SCALE = 1280 / SIZE.width;
 const EXTENSION = path('../dist/chrome-mv3');
 const HOUR = 3_600_000;
+/** The next one, in the morning: the forecast has a whole week to show, whenever the pictures are taken. */
+const MONDAY = new Date();
+MONDAY.setDate(MONDAY.getDate() + ((8 - MONDAY.getDay()) % 7 || 7));
+MONDAY.setHours(9, 40, 0, 0);
 
 /** Runs in the page: fills a new board, and opens it. */
-async function fill({ modules, words, cards, notes, people, colors, settings, hour }) {
+async function fill({ modules, words, cards, notes, people, colors, unplanned, settings, hour }) {
   const [{ createBoard, commit }, { newId }, { dayOf }, { columnsOf }, { changeSettings }, { generateNKeysBetween }] = await Promise.all(modules.map((module) => import(module)));
   changeSettings(settings);
   const ids = (names) => names.map((name) => ({ id: newId(), name }));
@@ -29,8 +33,9 @@ async function fill({ modules, words, cards, notes, people, colors, settings, ho
   await commit(state.id, [
     ...labels.map((label, n) => ({ t: 'label.add', ...label, color: colors[n] })),
     ...persons.map((person) => ({ t: 'person.add', ...person })),
-    ...added.flatMap(({ id, col, pos, title, due, labels: marks = [], people: who = [] }) => [
-      { t: 'card.add', id, col: columnsOf(state)[col].id, pos, title, ...(due === undefined ? {} : { due: dayOf(new Date(Date.now() + due * 24 * hour)) }) },
+    { t: 'col.set', id: columnsOf(state)[unplanned].id, unplanned: true },
+    ...added.flatMap(({ id, col, pos, title, due, estimate, labels: marks = [], people: who = [] }) => [
+      { t: 'card.add', id, col: columnsOf(state)[col].id, pos, title, ...(due === undefined ? {} : { due: dayOf(new Date(Date.now() + due * 24 * hour)) }), ...(estimate ? { estimate } : {}) },
       ...marks.map((n) => ({ t: 'card.label', id, label: labels[n].id, on: true })),
       ...who.map((n) => ({ t: 'card.assign', id, person: persons[n].id, on: true })),
     ]),
@@ -51,12 +56,13 @@ async function boardPictures(browser, server, language, words, shot) {
   const { [language]: t } = await server.ssrLoadModule(path(`../src/i18n/${language}.ts`));
   const context = await browser.newContext({ viewport: SIZE, deviceScaleFactor: SCALE, locale: words.locale, colorScheme: 'light', reducedMotion: 'reduce' });
   const page = await context.newPage();
+  await page.clock.setFixedTime(MONDAY);
   page.setDefaultTimeout(10_000);
   const address = server.resolvedUrls.local[0];
   const src = (module) => `/@fs${path(`../src/${module}.ts`)}`;
   const modules = [...['storage/boards', 'model/ids', 'board/dates', 'model/select', 'settings/settings'].map(src), '/@id/fractional-indexing'];
   await page.goto(address);
-  await page.evaluate(fill, { modules, words, cards: CARDS, notes: NOTES, people: PEOPLE, colors: LABEL_COLORS, settings: { width: 'narrow' }, hour: HOUR });
+  await page.evaluate(fill, { modules, words, cards: CARDS, notes: NOTES, people: PEOPLE, colors: LABEL_COLORS, unplanned: UNPLANNED, settings: { width: 'narrow' }, hour: HOUR });
   await page.goto(address);
   const cards = page.locator('.card');
   const ready = async () => { await cards.nth(CARDS.length - 1).waitFor(); await page.evaluate(() => document.fonts.ready); };
@@ -67,7 +73,7 @@ async function boardPictures(browser, server, language, words, shot) {
   await page.locator('dialog.panel').waitFor();
   await page.evaluate(() => document.activeElement?.blur());
   await page.mouse.move(SIZE.width / 2, SIZE.height / 2);
-  await page.mouse.wheel(0, 270);
+  await page.mouse.wheel(0, 380);
   await shot(page, '2-card');
   await page.keyboard.press('Escape');
 
@@ -85,11 +91,14 @@ async function boardPictures(browser, server, language, words, shot) {
 
   await page.goto(address);
   await page.evaluate(async (module) => (await import(module)).changeSettings({ width: 'narrow', theme: 'dark', color: 'purple' }), src('settings/settings'));
-  await page.evaluate(() => sessionStorage.clear());
   await page.reload();
-  await ready();
+  await page.locator('.view-button').click();
+  await page.getByRole('menuitemradio', { name: t.forecast.name, exact: true }).click();
+  await page.locator('.bar').first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.activeElement?.blur());
   await page.mouse.move(SIZE.width / 2, SIZE.height - 2);
-  await shot(page, '4-dark');
+  await shot(page, '4-forecast');
   await context.close();
   return t;
 }
@@ -147,7 +156,8 @@ const browser = await chromium.launch();
 try {
   await server.listen();
   await promo(browser);
-  for (const [language, words] of Object.entries(BOARDS)) {
+  // The languages do not depend on each other, and each has its own browsers.
+  await Promise.all(Object.entries(BOARDS).map(async ([language, words]) => {
     await mkdir(path(`../store/${language}`), { recursive: true });
     const shot = async (page, name) => {
       await page.waitForTimeout(400);
@@ -155,7 +165,7 @@ try {
     };
     const t = await boardPictures(browser, server, language, words, shot);
     await popupPicture(browser, language, words, t, shot);
-  }
+  }));
 } finally {
   await browser.close();
   await server.close();

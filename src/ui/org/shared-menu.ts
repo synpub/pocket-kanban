@@ -5,7 +5,9 @@ import type { Op } from '../../model/schema';
 import type { BoardState } from '../../model/types';
 import { ask, askColor, askName, submit } from '../dialogs';
 import { el } from '../dom';
+import { askForecastRules } from '../forecast-rules';
 import { icon } from '../icons';
+import { isReading } from '../access';
 import { openMenu, type MenuItem } from '../menu';
 
 export interface SharedMenuContext {
@@ -81,9 +83,16 @@ export class SharedMenu {
     ]);
   }
 
-  #itemsOf({ id, name, color, description }: BoardState, admin: boolean): readonly MenuItem[] {
+  #itemsOf({ id, name, color, description, forecast }: BoardState, admin: boolean): readonly MenuItem[] {
     const { attempt, change, export: exportBoard, remove, showPeople, showAbout } = this.#context;
-    if (!admin) return description ? ['separator', { label: t.org.menu.about, icon: 'note', run: () => showAbout(name, description) }] : [];
+    const rules: MenuItem = { label: t.boards.items.forecast, icon: 'hourglass', run: () => void attempt(async () => {
+      const op = await askForecastRules(forecast);
+      if (op) await change(op);
+    }) };
+    if (!admin) {
+      const items = [...(isReading() ? [] : [rules]), ...(description ? [{ label: t.org.menu.about, icon: 'note' as const, run: () => showAbout(name, description) }] : [])];
+      return items.length ? ['separator', ...items] : [];
+    }
     return [
       'separator',
       { label: t.boards.items.rename, icon: 'edit', run: () => void attempt(async () => {
@@ -94,6 +103,7 @@ export class SharedMenu {
         const next = await askColor(name, color);
         if (next !== undefined && next !== color) await change({ t: 'board.set', color: next });
       }) },
+      rules,
       { label: t.org.menu.description, icon: 'note', run: () => void attempt(async () => {
         const next = await askDescription(name, description);
         if (next !== null && next !== description) await change({ t: 'board.set', description: next });

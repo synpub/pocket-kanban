@@ -8,6 +8,7 @@ ORGANISIEREN
 • Formatierter Text, Kommentare und Anhänge bis zu je 20 MB
 • Abhängigkeiten zwischen Karten, als Linien gezeichnet
 • Whiteboards: dieselben Karten als Notizen, frei angeordnet
+• Schätzungen und Prognose: wer wann was macht, wie in einem Gantt-Diagramm, und was sich verspäten würde
 
 FINDEN
 • Nur zeigen, was überfällig ist, bald fällig wird, ein Label hat oder jemandem zugewiesen ist

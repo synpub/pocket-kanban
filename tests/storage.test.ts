@@ -230,7 +230,7 @@ describe('database', () => {
     old.close();
     const upgraded = await openDatabase('checklists', () => undefined);
     expect((await upgraded.get('states', 'one'))!.state.cards[card]).toEqual({
-      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [], needs: [], places: {}, color: null,
+      id: card, title: 'Kept', checklists: [{ id: card, name: 'Checklist', pos: 'a0' }], checks: [{ ...item, list: card }], deletedComments: [], needs: [], places: {}, color: null, estimate: null,
     });
     expect((await upgraded.get('states', 'one'))!.state).toMatchObject({ description: '' });
     expect(await upgraded.get('states', 'one')).toMatchObject({ undo: null, redo: null });
@@ -249,7 +249,7 @@ describe('database', () => {
     await old.put('ops', { board: 'one', seq: 1, op: { t: 'board.set', name: 'X', notify: { created: true } }, undo: [{ t: 'board.set', notify: {} }], cards: [] } as never);
     old.close();
     const upgraded = await openDatabase('withdrawn', () => undefined);
-    expect((await upgraded.get('states', 'one'))!.state).toEqual({ ...state, description: '', cards: { c: { id: 'c', files: [file], needs: [], places: {}, color: null } } });
+    expect((await upgraded.get('states', 'one'))!.state).toEqual({ ...state, description: '', cards: { c: { id: 'c', files: [file], needs: [], places: {}, color: null, estimate: null } } });
     expect(await upgraded.get('ops', ['one', 1])).toMatchObject({ op: { t: 'board.set', name: 'X' }, undo: [{ t: 'board.set' }] });
     expect(JSON.stringify(await upgraded.getAll('ops'))).not.toContain('notify');
     upgraded.close();

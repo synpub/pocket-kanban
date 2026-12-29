@@ -15,6 +15,7 @@ import { ColumnChoice } from './column-choice';
 import { Comments } from './comments';
 import { Description } from './description';
 import { Due } from './due';
+import { Estimate } from './estimate';
 import { Files } from './files';
 import { Needs } from './needs';
 import type { CardContext, Section } from './section';
@@ -57,7 +58,7 @@ export class CardPanel {
     const files = new Files(context);
     this.#timeline = new Timeline(context);
     this.#sections = [
-      new Due(context), labelsSection(context), new CardColor(context), peopleSection(context), new Needs(context), new Description(context), new Checklists(context), files, new Comments(context), this.#timeline,
+      new Due(context), new Estimate(context), labelsSection(context), new CardColor(context), peopleSection(context), new Needs(context), new Description(context), new Checklists(context), files, new Comments(context), this.#timeline,
     ];
     const close = iconButton('close', t.buttons.close, () => this.close());
     const archive = iconButton('archive', t.archiving.button, () => events.onArchive());

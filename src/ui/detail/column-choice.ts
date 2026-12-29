@@ -26,7 +26,7 @@ export class ColumnChoice {
   update(columns: readonly Column[], current: string): void {
     this.#columns = columns;
     this.#current = current;
-    const { name = '', done = false } = columns.find(({ id }) => id === current) ?? {};
-    this.#name.replaceChildren(name, ...(done ? [icon('check')] : []));
+    const { name = '', done = false, unplanned = false } = columns.find(({ id }) => id === current) ?? {};
+    this.#name.replaceChildren(name, ...(done ? [icon('check')] : unplanned ? [icon('noDay')] : []));
   }
 }

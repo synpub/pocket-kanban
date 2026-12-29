@@ -3,16 +3,18 @@ import type { BoardState, Card } from '../model/types';
 import { BoardView } from './board-view';
 import type { BoardCommands } from './commands';
 import { el } from './dom';
+import { ForecastView } from './forecast-view';
 import { NeedLines } from './need-lines';
 import { WhiteboardView } from './whiteboard-view';
 
-/** The open board, as the tab shows it: its columns, or one of its whiteboards. The columns are always there, with what is being typed in them. */
+/** The open board, as the tab shows it: its columns, its forecast, or one of its whiteboards. The columns are always there, with what is being typed in them. */
 export class Stage {
   readonly element: HTMLElement;
   readonly #commands: BoardCommands;
   readonly #columns: BoardView;
   readonly #lines: NeedLines;
   #whiteboard: WhiteboardView | null = null;
+  #forecast: ForecastView | null = null;
   #linked = 0;
   /** What was being typed on the whiteboards that are not in sight. */
   readonly #notes = new Map<string, string>();
@@ -57,14 +59,29 @@ export class Stage {
     return this.#linked;
   }
 
-  render(state: BoardState, matches: (card: Card) => boolean, { whiteboard, lines }: ViewChoice): void {
-    this.#columns.element.hidden = whiteboard !== null;
+  render(state: BoardState, matches: (card: Card) => boolean, { whiteboard, forecast, lines }: ViewChoice): void {
+    this.#columns.element.hidden = whiteboard !== null || forecast;
     this.#columns.render(state, matches);
     this.#known = new Set(Object.keys(state.whiteboards));
     if (this.#whiteboard?.id !== (whiteboard ?? undefined)) this.#goTo(whiteboard);
     this.#giveBackLost();
     this.#whiteboard?.render(state, matches);
-    this.#linked = this.#lines.update(lines ? state : null, (this.#whiteboard ?? this.#columns).element);
+    this.#showForecast(forecast);
+    this.#forecast?.render(state, matches);
+    this.#linked = this.#lines.update(lines ? state : null, this.#front.element);
+  }
+
+  /** What the user sees. */
+  get #front(): WhiteboardView | ForecastView | BoardView {
+    return this.#whiteboard ?? this.#forecast ?? this.#columns;
+  }
+
+  #showForecast(on: boolean): void {
+    if (on === (this.#forecast !== null)) return;
+    this.#forecast?.destroy();
+    // It draws itself again when the time goes by, and the lines have to follow it.
+    this.#forecast = on ? new ForecastView(this.board, this.#commands, () => this.#lines.moved()) : null;
+    if (this.#forecast) this.#lines.element.before(this.#forecast.element);
   }
 
   #goTo(whiteboard: string | null): void {
@@ -89,17 +106,19 @@ export class Stage {
   /** Brings a card in sight, without selecting it. */
   reveal(id: string): void {
     if (this.#whiteboard) this.#whiteboard.reveal(id);
+    else if (this.#forecast) this.#forecast.reveal(id);
     else this.#columns.element.querySelector(`[data-card="${id}"]`)?.closest('li')?.scrollIntoView({ block: 'nearest' });
   }
 
   focusOn(id: string): void {
-    (this.#whiteboard ?? this.#columns).focusOn(id);
+    this.#front.focusOn(id);
   }
 
   destroy(): void {
     const notes = this.#noteTexts.map(([, text]) => text);
     this.#lines.destroy();
     this.#whiteboard?.destroy();
+    this.#forecast?.destroy();
     this.#columns.destroy();
     this.element.remove();
     if (notes.length) this.#commands.showLostTexts(notes);

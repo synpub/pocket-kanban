@@ -13,13 +13,13 @@ export function withoutCards(state: BoardState, gone: ReadonlySet<string>): Boar
 export const cardHandlers: Handlers<
   | 'card.add' | 'card.set' | 'card.move' | 'card.archive' | 'card.restore' | 'card.purge' | 'card.label' | 'card.assign' | 'card.order' | 'card.need'
 > = {
-  'card.add': (state, { id, col, pos, title, desc = '', due = null }, { author, at }) => {
+  'card.add': (state, { id, col, pos, title, desc = '', due = null, estimate = null }, { author, at }) => {
     // Not even a column: once deleted forever, each ID is there only once.
     if (state.cards[id] || state.cols[id] || state.purged.includes(id)) return 'duplicate';
     if (!state.cols[col]) return 'missing';
     if (size(state.cards) >= LIMITS.cards) return 'limit';
     const card = {
-      id, col, pos, title, desc, due, labels: [], people: [], checklists: [], checks: [], comments: [], deletedComments: [], files: [], needs: [], places: {}, color: null,
+      id, col, pos, title, desc, due, estimate, labels: [], people: [], checklists: [], checks: [], comments: [], deletedComments: [], files: [], needs: [], places: {}, color: null,
       archived: false, createdAt: at, createdBy: author,
     };
     return { ...state, cards: { ...state.cards, [id]: card } };

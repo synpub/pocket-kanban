@@ -10,6 +10,7 @@ A kanban board that lives in Chrome. Your boards stay on your computer, with no 
 - **Cards**: a color, due date, colored labels, people in order of responsibility, formatted description, several checklists, attachments up to 20 MB each, comments, and a timeline of everything that happened to the card.
 - **Dependencies**: a card can depend on others. It shows how many of them are completed, and a button draws the lines between them.
 - **Whiteboards**: the same cards as notes, to put wherever you like, on a blank background, on a Business Model Canvas or on a Value Proposition Canvas.
+- **Estimates and forecast**: say how long a card should take, and see when each one would be done, person by person, as in a Gantt chart. It follows priorities, dependencies and working hours, and shows what would be late.
 - **Undo**: what you do on a board can be undone and redone, even after closing Chrome, and the history shows it all. Only deleting forever is forever.
 - **Filters**: overdue, due soon, by label, by person, completed or not, and by text.
 - **Together**: with [a server of your own](#shared-boards), everybody sees the changes of the others as they happen. Mention somebody with `@`, and they are told.

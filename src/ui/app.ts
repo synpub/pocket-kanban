@@ -18,7 +18,8 @@ import { isReading, setReading } from './access';
 import { applyAppearance } from './appearance';
 import { ArchiveList } from './archive-list';
 import { BoardDialog, type BoardDialogContent } from './board-dialog';
-import type { BoardCommands } from './commands';
+import type { BoardCommands, ColumnKind } from './commands';
+import { askForecastRules } from './forecast-rules';
 import { toolButton } from './parts';
 import { confirmArchive } from './dialogs';
 import { el, isTyping } from './dom';
@@ -275,8 +276,13 @@ export class App implements BoardCommands {
     return this.#write(name, () => [{ t: 'col.set', id, name }]);
   }
 
-  setColumnDone(id: string, done: boolean): void {
-    void this.#change(() => [{ t: 'col.set', id, done }]);
+  setColumnKind(id: string, kind: ColumnKind): void {
+    void this.#change(() => [{ t: 'col.set', id, ...kind }]);
+  }
+
+  changeForecastRules(): void {
+    const board = this.#board.state!;
+    void askForecastRules(board.forecast).then((op) => { if (op && this.#board.state?.id === board.id) void this.#change(() => [op]); });
   }
 
   moveColumn(id: string, index: number): void {

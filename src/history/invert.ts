@@ -1,5 +1,7 @@
+import { reuseEqual } from '../board/reuse';
 import { isUser, type Op, type OpOf } from '../model/schema';
-import type { BoardState, Card, Check } from '../model/types';
+import type { BoardState, Card, Check, ForecastRules } from '../model/types';
+import { columnChange } from '../reducer/board';
 
 type Ops = readonly Op[];
 type Fields = Readonly<Record<string, unknown>>;
@@ -47,7 +49,8 @@ function setBoardBack(state: BoardState, op: OpOf<'board.set'>): Ops {
   const name = op.name === undefined || op.name === state.name || !state.name ? {} : { name: state.name };
   const color = op.color === undefined || op.color === state.color ? {} : { color: state.color };
   const description = op.description === undefined || op.description === state.description ? {} : { description: state.description };
-  const change = { ...name, ...color, ...description };
+  const forecast = op.forecast === undefined || reuseEqual(state.forecast, op.forecast as ForecastRules) === state.forecast ? {} : { forecast: { ...state.forecast, days: [...state.forecast.days] } };
+  const change = { ...name, ...color, ...description, ...forecast };
   return Object.keys(change).length ? [{ t: 'board.set', ...change }] : [];
 }
 
@@ -90,7 +93,7 @@ export function invert(state: BoardState, op: Op): Ops {
     // Others may have put something in it: it goes to the archive, with all it has.
     case 'col.add': return [{ t: 'col.archive', id: op.id }];
     case 'card.add': return [{ t: 'card.archive', id: op.id }];
-    case 'col.set': { const { t: _, id, ...change } = op; return setBack(op, state.cols[id], change); }
+    case 'col.set': { const { t: _, id, ...change } = op; return setBack(op, state.cols[id], columnChange(change)); }
     case 'col.archive': return state.cols[op.id]?.archived ? [] : [{ t: 'col.restore', id: op.id }];
     case 'col.restore': return state.cols[op.id]?.archived ? [{ t: 'col.archive', id: op.id }] : [];
     case 'card.label': return state.cards[op.id]!.labels.includes(op.label) === op.on ? [] : [{ ...op, on: !op.on }];

@@ -133,7 +133,8 @@ export const undoInMessage = (page: Page): Locator => page.getByRole('region', {
 export async function chooseDay(page: Page, day: string): Promise<void> {
   await part(page, 'Due date').locator('.due-button').click();
   const [year, month] = day.split('-').map(Number) as [number, number];
-  const now = new Date();
+  // The page may have a clock of its own.
+  const now = new Date(await page.evaluate(() => Date.now()));
   const months = (year - now.getFullYear()) * 12 + month - 1 - now.getMonth();
   for (let n = 0; n < Math.floor(Math.abs(months) / 12); n += 1) await page.getByRole('button', { name: months < 0 ? 'Previous year' : 'Next year' }).click();
   for (let n = 0; n < Math.abs(months) % 12; n += 1) await page.getByRole('button', { name: months < 0 ? 'Previous month' : 'Next month' }).click();

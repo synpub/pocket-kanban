@@ -2,7 +2,7 @@ import { erase, eraseNames, logOps, type LoggedOp } from '../../../src/history/e
 import { newId } from '../../../src/model/ids';
 import type { Op } from '../../../src/model/schema';
 import type { BoardState } from '../../../src/model/types';
-import { makesSpace, purgedSince, receive, type Batch, type Rights } from '../../../src/sync/ledger';
+import { changesHead, makesSpace, purgedSince, receive, type Batch, type Rights } from '../../../src/sync/ledger';
 import { CLOSED, MESSAGE, readFromClient, weightOf, type FromServer, type Hello, type HistoryPage, type Nothing, type Send } from '../../../src/sync/protocol';
 import { assemble } from '../../../src/sync/pieces';
 import { actionOf, newsOf, rowOf, type LogRow, type NewsRow } from '../../../src/sync/rows';
@@ -62,7 +62,7 @@ interface Change {
   readonly notices?: readonly Notice[];
 }
 
-const changesCopy = ({ entries }: LogRow): boolean => entries.some(({ op }) => op?.t === 'board.set');
+const changesCopy = ({ entries }: LogRow): boolean => entries.some(({ op }) => op && changesHead(op));
 
 /** A shared board: its state, its log, and who has it open. Everything that happens to it goes through here, one thing at a time. */
 export class SharedBoard {

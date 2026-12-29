@@ -1,11 +1,11 @@
 // The board in the pictures of the store: the same one in every language.
 // Columns: ideas, to do, doing, done. Labels: music, food, money, urgent.
 
-/** What each card has, in the order of the titles below. `due` is in days from today. */
+/** What each card has, in the order of the titles below. `due` is in days from today, `estimate` in minutes. */
 export const CARDS = [
   { col: 0, labels: [1] }, { col: 0, labels: [0], people: [2] }, { col: 0 },
-  { col: 1, labels: [3, 2], people: [0], due: -1 }, { col: 1, labels: [1], people: [1], due: 3 }, { col: 1, people: [2], due: 9 }, { col: 1, labels: [2] },
-  { col: 2, labels: [0, 3], people: [0, 2], due: 1, main: true }, { col: 2, labels: [1], people: [1], due: 6 },
+  { col: 1, labels: [3, 2], people: [0], due: -1, estimate: 120 }, { col: 1, labels: [1], people: [1], due: 3, estimate: 300 }, { col: 1, people: [2], due: 9, estimate: 480 }, { col: 1, labels: [2] },
+  { col: 2, labels: [0, 3], people: [0, 2], due: 1, estimate: 390, main: true }, { col: 2, labels: [1], people: [1], due: 6, estimate: 240 },
   { col: 3, labels: [2], people: [0] }, { col: 3, people: [1] }, { col: 3, labels: [0] },
 ];
 /** Where some of them are on the whiteboard, their color, and which others they depend on. The rest is still to be placed. */
@@ -14,6 +14,8 @@ export const NOTES = [
   { card: 9, x: 80, y: 340, color: 'green' }, { card: 3, x: 390, y: 340, color: 'green', needs: [9] }, { card: 6, x: 700, y: 340, color: 'green', needs: [3] },
   { card: 10, x: 80, y: 600, color: 'blue' }, { card: 4, x: 390, y: 600, color: 'orange', needs: [3] }, { card: 8, x: 700, y: 600, color: 'orange', needs: [4] },
 ];
+/** Column of the ideas: they are not planned. */
+export const UNPLANNED = 0;
 export const PEOPLE = ['Anna Keller', 'Luca Moretti', 'Eva Martin'];
 export const LABEL_COLORS = ['purple', 'orange', 'green', 'red'];
 

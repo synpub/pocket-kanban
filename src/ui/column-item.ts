@@ -62,7 +62,7 @@ export class ColumnItem {
     this.element.classList.toggle('done', col.done);
     this.element.setAttribute('aria-label', col.name);
     this.#menuButton.setAttribute('aria-label', t.column.menuOf(col.name));
-    this.name.replaceChildren(col.name, ...(col.done ? [icon('check')] : []));
+    this.name.replaceChildren(col.name, ...(col.done ? [icon('check')] : col.unplanned ? [icon('noDay')] : []));
     const all = cards.length === count;
     this.#count.textContent = all ? String(count) : `${cards.length} / ${count}`;
     this.#count.title = all ? t.column.cards(count) : t.column.cardsShown(cards.length, count);
@@ -92,10 +92,11 @@ export class ColumnItem {
   }
 
   #openMenu(anchor: HTMLElement): void {
-    const { id, name, done } = this.#col;
+    const { id, name, done, unplanned } = this.#col;
     openMenu(anchor, t.column.menu(name), [
       { label: t.buttons.rename, icon: 'edit', run: () => this.rename() },
-      { label: t.column.completes, icon: 'open', checked: done, run: () => this.#commands.setColumnDone(id, !done) },
+      { label: t.column.completes, icon: 'open', checked: done, run: () => this.#commands.setColumnKind(id, { done: !done }) },
+      { label: t.column.unplanned, icon: 'noDay', checked: unplanned, run: () => this.#commands.setColumnKind(id, { unplanned: !unplanned }) },
       'separator',
       { label: t.column.moveLeft, icon: 'left', disabled: this.#index === 0, run: () => this.#commands.nudgeColumn(id, -1) },
       { label: t.column.moveRight, icon: 'right', disabled: this.#index === this.#total - 1, run: () => this.#commands.nudgeColumn(id, 1) },

@@ -8,6 +8,7 @@ ORGANIZE
 • Formatted text, comments, and attachments up to 20 MB each
 • Dependencies between cards, drawn as lines
 • Whiteboards: the same cards as notes, to put wherever you like
+• Estimates and a forecast: who does what and when, as in a Gantt chart, and what would be late
 
 FIND
 • Show only what is overdue, due soon, with a label or assigned to someone

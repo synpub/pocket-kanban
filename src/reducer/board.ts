@@ -8,16 +8,20 @@ function setColumn(state: BoardState, id: string, change: Partial<Column>): Outc
   return col ? { ...state, cols: { ...state.cols, [id]: { ...col, ...change } } } : 'missing';
 }
 
+/** Of completed cards, or of cards that are not planned: one takes the place of the other (F1-130). */
+export const columnChange = <T extends { readonly done?: boolean; readonly unplanned?: boolean }>(change: T): T =>
+  ({ ...change, ...(change.done ? { unplanned: false } : change.unplanned ? { done: false } : {}) });
+
 export const boardHandlers: Handlers<
   'board.set' | 'col.add' | 'col.set' | 'col.archive' | 'col.restore' | 'col.purge'
 > = {
   'board.set': (state, { t: _, ...change }) => ({ ...state, ...change }),
-  'col.add': (state, { id, name, pos, done = false }) => {
+  'col.add': (state, { id, name, pos, done = false, unplanned = false }) => {
     if (state.cols[id] || state.cards[id] || state.purged.includes(id)) return 'duplicate';
     if (size(state.cols) >= LIMITS.columns) return 'limit';
-    return { ...state, cols: { ...state.cols, [id]: { id, name, pos, done, archived: false } } };
+    return { ...state, cols: { ...state.cols, [id]: { id, name, pos, done, unplanned, archived: false } } };
   },
-  'col.set': (state, { t: _, id, ...change }) => setColumn(state, id, change),
+  'col.set': (state, { t: _, id, ...change }) => setColumn(state, id, columnChange(change)),
   'col.archive': (state, { id }) => setColumn(state, id, { archived: true }),
   'col.restore': (state, { id }) => setColumn(state, id, { archived: false }),
   'col.purge': (state, { id }) => {

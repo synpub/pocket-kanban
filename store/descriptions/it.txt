@@ -8,6 +8,7 @@ ORGANIZZA
 • Testo formattato, commenti e allegati fino a 20 MB ciascuno
 • Dipendenze tra le card, disegnate come linee
 • Lavagne: le stesse card come foglietti, da mettere dove vuoi
+• Stime e previsione: chi fa cosa e quando, come in un diagramma di Gantt, e cosa sarebbe in ritardo
 
 TROVA
 • Mostra solo ciò che è scaduto, in scadenza, con un’etichetta o assegnato a qualcuno

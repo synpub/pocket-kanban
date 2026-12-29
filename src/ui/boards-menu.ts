@@ -6,6 +6,7 @@ import { commit, createBoard, deleteBoard, duplicateBoard, listBoards } from '..
 import { exportBoard } from '../transfer/export';
 import { importBoard } from '../transfer/import';
 import { askColor, askName, confirmDelete, confirmExport } from './dialogs';
+import { askForecastRules } from './forecast-rules';
 import { el } from './dom';
 import { icon } from './icons';
 import { openMenu, type MenuItem } from './menu';
@@ -71,7 +72,7 @@ export class BoardsMenu {
       label: board.name, checked: board.id === this.#state?.id, radio: true, run: () => { if (board.id !== this.#state?.id) void attempt(() => open(board.id)); },
     })));
     if (!this.#state) return;
-    const { id, name, color } = this.#state;
+    const { id, name, color, forecast } = this.#state;
     const places = await copies(id);
     openMenu(this.#button, t.boards.menu, [
       ...boards,
@@ -82,6 +83,7 @@ export class BoardsMenu {
       'separator',
       { label: t.boards.items.rename, icon: 'edit', run: () => void attempt(() => this.#rename(id, name)) },
       { label: t.boards.items.color, icon: 'drop', run: () => void attempt(() => this.#recolor(id, name, color)) },
+      { label: t.boards.items.forecast, icon: 'hourglass', run: () => void attempt(() => this.#changeForecast(id, forecast)) },
       { label: t.boards.items.duplicate, icon: 'copy', run: () => void attempt(async () => {
         await open((await duplicateBoard(id)).state.id);
         this.#context.show(t.boards.duplicated(name));
@@ -103,6 +105,13 @@ export class BoardsMenu {
     const color = await askColor(name, current);
     if (color === undefined || color === current) return;
     await commit(id, [{ t: 'board.set', color }]);
+    await this.#context.refresh();
+  }
+
+  async #changeForecast(id: string, current: BoardState['forecast']): Promise<void> {
+    const op = await askForecastRules(current);
+    if (!op) return;
+    await commit(id, [op]);
     await this.#context.refresh();
   }
 

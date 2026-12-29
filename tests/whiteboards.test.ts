@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moveAssignee, nudgeAssignee } from '../src/board/details';
 import { lineBetween, visibleBox, type Box } from '../src/board/lines';
 import { candidates } from '../src/board/needs';
-import { FIRST_VIEW, savedView, saveView } from '../src/board/view-choice';
+import { FIRST_FORECAST, FIRST_VIEW, savedForecast, savedView, saveForecast, saveView } from '../src/board/view-choice';
 import { addWhiteboard, freeSpot, nextBox, nudgeNote, placeNote, spotAt, wheelZoom, whiteboardsOf } from '../src/board/whiteboards';
 import { WHITEBOARD } from '../src/model/limits';
 import type { Op } from '../src/model/schema';
@@ -117,12 +117,20 @@ describe('how a tab shows a board', () => {
     const kept = new Map<string, string>();
     vi.stubGlobal('sessionStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); } });
     expect(savedView('a')).toEqual(FIRST_VIEW);
-    saveView('a', { whiteboard: 'w', lines: true });
-    expect(savedView('a')).toEqual({ whiteboard: 'w', lines: true });
+    saveView('a', { whiteboard: 'w', forecast: false, lines: true });
+    expect(savedView('a')).toEqual({ whiteboard: 'w', forecast: false, lines: true });
     expect(savedView('b')).toEqual(FIRST_VIEW);
     kept.set('pocket-kanban:view:b', '{"lines":1}');
     kept.set('pocket-kanban:view:c', '{');
     expect([savedView('b'), savedView('c')]).toEqual([FIRST_VIEW, FIRST_VIEW]);
+  });
+  it('remembers how the forecast is shown too, and what was chosen before there was one', () => {
+    const kept = new Map([['pocket-kanban:view:a', '{"whiteboard":null,"lines":true}'], ['pocket-kanban:forecast:b', '{"scale":"years","closed":[]}']]);
+    vi.stubGlobal('sessionStorage', { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => { kept.set(key, value); } });
+    expect(savedView('a')).toEqual({ whiteboard: null, forecast: false, lines: true });
+    expect([savedForecast('a'), savedForecast('b')]).toEqual([FIRST_FORECAST, FIRST_FORECAST]);
+    saveForecast('a', { scale: 'hours', closed: ['x', ''] });
+    expect(savedForecast('a')).toEqual({ scale: 'hours', closed: ['x', ''] });
   });
   it('does not stop anything if there is no room', () => {
     vi.stubGlobal('sessionStorage', { setItem: () => { throw new Error('full'); } });

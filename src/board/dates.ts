@@ -1,3 +1,4 @@
+import { HOURS } from '../model/limits';
 import { LOCALE, t } from '../i18n';
 import { settings, type DateFormat } from '../settings/settings';
 
@@ -70,6 +71,12 @@ export function dayTitle(day: string, today: string): string {
   const name = NEAR.format(-ago, 'day');
   return name.charAt(0).toLocaleUpperCase(LOCALE) + name.slice(1);
 }
+
+/** As in Mon, Jan 4, 9:00. The time is in minutes from midnight. */
+export const formatPlanned = (day: string, minute: number, today: string): string => `${formatWeekday(day)} ${formatDue(day, today)}, ${formatMinute(minute)}`;
+export const formatWeekday = (day: string): string => WEEKDAY.format(asDate(day));
+/** In a day with no change of the clocks. The end of the day is not midnight, which could be taken for its beginning. */
+export const formatMinute = (minute: number): string => minute === HOURS.day ? '24:00' : formatTime(new Date(2000, 0, 1, 0, minute).getTime());
 
 export const spokenDay = (day: string): string => SPOKEN.format(asDate(day));
 export const monthName = (day: string): string => MONTH.format(asDate(day));

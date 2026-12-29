@@ -1,4 +1,5 @@
 import * as fc from 'fast-check';
+import { FIRST_RULES } from '../src/model/limits';
 import type { Op } from '../src/model/schema';
 import type { OpContext } from '../src/model/types';
 import { id, SHA, USER, USER2 } from './helpers';
@@ -20,14 +21,14 @@ const opt = { requiredKeys: ['t', 'id'] as never };
 const t = <T extends string>(type: T) => fc.constant(type);
 
 export const byType: Record<Op['t'], fc.Arbitrary<unknown>> = {
-  'board.set': fc.record({ t: t('board.set'), name: text, color: fc.constantFrom(null, 'red', 'blue'), description: text }, { requiredKeys: ['t'] }),
+  'board.set': fc.record({ t: t('board.set'), name: text, color: fc.constantFrom(null, 'red', 'blue'), description: text, forecast: fc.constantFrom(FIRST_RULES, { ...FIRST_RULES, step: 15 }) }, { requiredKeys: ['t'] }),
   'col.add': fc.record({ t: t('col.add'), id: col, name: text, pos }),
-  'col.set': fc.record({ t: t('col.set'), id: col, name: text, pos, done: on }, opt),
+  'col.set': fc.record({ t: t('col.set'), id: col, name: text, pos, done: on, unplanned: on }, opt),
   'col.archive': fc.record({ t: t('col.archive'), id: col }),
   'col.restore': fc.record({ t: t('col.restore'), id: col }),
   'col.purge': fc.record({ t: t('col.purge'), id: col }),
   'card.add': fc.record({ t: t('card.add'), id: card, col, pos, title: text }),
-  'card.set': fc.record({ t: t('card.set'), id: card, title: text, desc: text, due: fc.constantFrom(null, '2026-12-24'), color: fc.constantFrom(null, 'red' as const, 'blue' as const) }, opt),
+  'card.set': fc.record({ t: t('card.set'), id: card, title: text, desc: text, due: fc.constantFrom(null, '2026-12-24'), color: fc.constantFrom(null, 'red' as const, 'blue' as const), estimate: fc.constantFrom(null, 30, 45) }, opt),
   'card.move': fc.record({ t: t('card.move'), id: card, col, pos }),
   'card.archive': fc.record({ t: t('card.archive'), id: card }),
   'card.restore': fc.record({ t: t('card.restore'), id: card }),

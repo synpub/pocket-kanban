@@ -112,7 +112,7 @@ export const en = {
     new: 'New board',
     create: 'Create board',
     items: {
-      new: 'New board…', import: 'Import a board…', rename: 'Rename board…', color: 'Board color…', duplicate: 'Duplicate board', export: 'Export board…', delete: 'Delete board…',
+      new: 'New board…', import: 'Import a board…', rename: 'Rename board…', color: 'Board color…', forecast: 'Estimates and working hours…', duplicate: 'Duplicate board', export: 'Export board…', delete: 'Delete board…',
     },
     rename: 'Rename board',
     name: 'Name',
@@ -181,6 +181,15 @@ export const en = {
           'It can have a background with areas, like the Business Model Canvas. It is chosen when the whiteboard is created, and cannot be changed later. Pinch on the touchpad, or turn the wheel while holding Ctrl or ⌘, to make it larger or smaller.',
           'The cards that you have not placed yet are on the left. Dragging a note back there takes it off the whiteboard, not off the board. A new note is also a new card, in the first column.',
         ] as [string, string, string],
+      },
+      forecast: {
+        title: 'Estimates and forecast',
+        text: [
+          'In a card, Estimate says how long it should take. Longer work is better split into smaller cards that depend on each other.',
+          'Forecast, in the first button at the top, shows when each card would be done, as in a Gantt chart. Everybody goes on with one card at a time, starting from the columns on the right and from the top of each. A card counts for the first person it is assigned to, and waits for those it depends on.',
+          'A red line is the due date: a card that ends after it is late. A dashed bar has no estimate, and counts as much as the board says. To change the forecast, change the cards.',
+          'The menu of the board has the rules for the estimates, and the working days and hours. The menu of a column can say that its cards are not planned, as for ideas: the forecast leaves them out.',
+        ] as [string, string, string, string],
       },
       filter: {
         title: 'Finding cards',
@@ -267,6 +276,7 @@ export const en = {
     menuOf: (col: string): string => `Column menu: ${col}`,
     menu: (col: string): string => `Column ${col}`,
     completes: 'Cards here are completed',
+    unplanned: 'Cards here are not planned',
     moveLeft: 'Move left',
     moveRight: 'Move right',
     archive: 'Archive column',
@@ -287,6 +297,7 @@ export const en = {
     checks: (done: number, total: number): string => `${number(done)} of ${count(total, 'item', 'items')} done`,
     comments: (n: number): string => count(n, 'comment', 'comments'),
     needs: (done: number, total: number): string => `${number(done)} of ${count(total, 'dependency', 'dependencies')} completed`,
+    estimate: (time: string): string => `Estimated: ${time}`,
     files,
     spokenColor: (color: string): string => `color ${color}`,
     spokenLabel: (label: string): string => `label ${label}`,
@@ -409,6 +420,40 @@ export const en = {
     },
   },
 
+  estimates: {
+    title: 'Estimate',
+    none: (usual: string): string => `None (counts as ${usual})`,
+    over: (longest: string): string => `Over ${longest}, the longest estimate of this board.`,
+    hint: 'Longer work is better split into smaller cards, linked by their dependencies.',
+  },
+
+  /** The cards along the time, and the rules for it. */
+  forecast: {
+    name: 'Forecast',
+    end: (when: string): string => `All done by ${when}`,
+    late: (n: number): string => `${count(n, 'late card', 'late cards')}`,
+    lateHint: 'Go to the next late card',
+    lateBy: (time: string): string => `late by ${time}`,
+    unplanned: (n: number): string => `${cards(n)} not planned`,
+    guessed: (n: number, each: string): string => `${cards(n)} without an estimate, ${each} each`,
+    noEstimate: (usual: string): string => `No estimate: counts as ${usual}`,
+    due: (day: string): string => `Due ${day}`,
+    missing: (names: string): string => `Depends on cards that are not in the forecast: ${names}`,
+    nobody: 'Not assigned',
+    group: (n: number, time: string): string => `${cards(n)}, ${time}`,
+    spoken: (person: string, start: string, end: string): string => `${person}, from ${start} to ${end}`,
+    others: (people: string): string => `With ${people}`,
+    empty: 'Nothing to plan: there are no cards to do.',
+    filtered: 'No card matches the filters.',
+    barHelp: 'Press Enter to open, an arrow to go to another card.',
+    scale: 'Scale', hours: 'Hours', byDay: 'Days', weeks: 'Weeks', today: 'Today',
+    rules: 'Estimates and working hours',
+    rulesHint: 'They belong to this board. The estimates already given to its cards do not change.',
+    step: 'Estimates go by', longest: 'Longest estimate', usual: 'A card without an estimate counts as',
+    moved: (before: string): string => `It was ${before}, which is not offered any more.`,
+    days: 'Working days', noDays: 'Choose at least one day.', from: 'From', to: 'To',
+  },
+
   checklists: {
     title: 'Checklists',
     add: 'Add a checklist',
@@ -504,7 +549,7 @@ export const en = {
     columns: 'Columns', narrow: 'Narrow', normal: 'Normal', wide: 'Wide',
     show: 'On the cards, show',
     parts: {
-      number: 'Number', labels: 'Labels', due: 'Due date', people: 'People', checks: 'Checklist items done', needs: 'Dependencies completed', comments: 'Number of comments', files: 'Number of files',
+      number: 'Number', labels: 'Labels', due: 'Due date', estimate: 'Estimate', people: 'People', checks: 'Checklist items done', needs: 'Dependencies completed', comments: 'Number of comments', files: 'Number of files',
     },
     showHint: 'Opening a card always shows everything.',
     dates: 'Dates',
@@ -601,6 +646,8 @@ export const en = {
       `${{ wrote: 'Wrote', changed: 'Changed', removed: 'Removed' }[how]} the description of ${or(card, 'a card')}`,
     cardColor: (color: string | null, card?: string): string =>
       (color === null ? `Removed the color of ${or(card, 'a card')}` : `Set the color of ${or(card, 'a card')} to ${color}`),
+    cardEstimate: (time: string | null, card?: string): string =>
+      (time === null ? `Removed the estimate of ${or(card, 'a card')}` : `Estimated ${or(card, 'a card')}: ${time}`),
     cardDue: (day: string | null, card?: string): string =>
       (day === null ? `Removed the due date of ${or(card, 'a card')}` : `Set the due date of ${or(card, 'a card')} to ${day}`),
 
@@ -614,11 +661,13 @@ export const en = {
     boardDescription: 'Changed the description of the board',
     boardColor: 'Changed the color of the board',
     boardNoColor: 'Removed the color of the board',
+    boardForecast: 'Changed the estimates and the working hours of the board',
     boardName: (name: string): string => `Named the board ${q(name)}`,
     boardRename: (old: string, name: string): string => `Renamed the board ${q(old)} to ${q(name)}`,
     colAdd: (name: string): string => `Added the column ${q(name)}`,
     colRename: (name: string, col?: string): string => `Renamed the column ${or(col, 'a deleted column')} to ${q(name)}`,
     colDone: (done: boolean, col?: string): string => `The cards in ${or(col, 'a deleted column')} ${done ? 'now' : 'no longer'} count as completed`,
+    colUnplanned: (on: boolean, col?: string): string => `The cards in ${or(col, 'a deleted column')} are ${on ? 'not planned any more' : 'planned again'}`,
     colMove: (col?: string): string => `Moved the column ${or(col, 'a deleted column')}`,
     colArchive: (col?: string): string => `Archived the column ${or(col, 'a deleted column')}`,
     colRestore: (col?: string): string => `Took the column ${or(col, 'a deleted column')} out of the archive`,
@@ -652,6 +701,7 @@ export const en = {
       `${{ put: 'Put on', moved: 'Moved on', took: 'Taken off' }[how]} the whiteboard ${or(whiteboard, 'since deleted')}`,
     cardDesc: { wrote: 'Wrote the description', changed: 'Changed the description', removed: 'Removed the description' },
     cardColor: (color: string | null): string => (color === null ? 'Removed the color' : `Set the color to ${color}`),
+    cardEstimate: (time: string | null): string => (time === null ? 'Removed the estimate' : `Estimated: ${time}`),
     cardDue: (day: string | null): string => (day === null ? 'Removed the due date' : `Set the due date to ${day}`),
   },
 

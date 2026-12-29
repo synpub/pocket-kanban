@@ -1,4 +1,5 @@
 import { dayOf, formatDue } from '../board/dates';
+import { duration } from '../board/estimates';
 import { t } from '../i18n';
 import type { Op } from '../model/schema';
 import type { BoardState } from '../model/types';
@@ -73,6 +74,10 @@ function describeFields({ names: { card }, old, here }: Told, op: Extract<Op, { 
     const color = op.color && t.colors[op.color];
     return { text: here ? t.didHere.cardColor(color) : t.did.cardColor(color, card) };
   }
+  if (op.estimate !== undefined) {
+    const time = op.estimate && duration(op.estimate);
+    return { text: here ? t.didHere.cardEstimate(time || null) : t.did.cardEstimate(time || null, card) };
+  }
   const day = op.due ? formatDue(op.due, dayOf(new Date())) : null;
   return { text: here ? t.didHere.cardDue(day) : t.did.cardDue(day, card) };
 }
@@ -106,12 +111,14 @@ function describeBoard({ op, names: { col, label, person, whiteboard }, old }: T
   switch (op.t) {
     case 'board.set': {
       if (op.name === undefined && op.color !== undefined) return { text: op.color === null ? did.boardNoColor : did.boardColor };
+      if (op.name === undefined && op.forecast !== undefined) return { text: did.boardForecast };
       if (op.name === undefined) return { text: did.boardDescription, ...versions(old.description, op.description ?? '') };
       return { text: old.name === undefined ? did.boardName(short(op.name)) : did.boardRename(short(String(old.name)), short(op.name)) };
     }
     case 'col.add': return { text: did.colAdd(short(op.name)) };
     case 'col.set': {
       if (op.name !== undefined) return { text: did.colRename(short(op.name), col) };
+      if (op.unplanned !== undefined && !op.done) return { text: did.colUnplanned(op.unplanned, col) };
       return { text: op.done === undefined ? did.colMove(col) : did.colDone(op.done, col) };
     }
     case 'col.archive': return { text: did.colArchive(col) };

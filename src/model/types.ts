@@ -10,6 +10,8 @@ export interface Column {
   readonly pos: string;
   /** Cards here count as completed. */
   readonly done: boolean;
+  /** Cards here are left out of the forecast. Never together with `done`. */
+  readonly unplanned: boolean;
   readonly archived: boolean;
 }
 
@@ -80,6 +82,8 @@ export interface Card {
   readonly title: string;
   readonly desc: string;
   readonly due: string | null;
+  /** How long it should take, in minutes of work. */
+  readonly estimate: number | null;
   readonly labels: readonly string[];
   /** In order: the first is the most responsible. */
   readonly people: readonly string[];
@@ -101,6 +105,20 @@ export interface Card {
   readonly createdBy: string | null;
 }
 
+/** How a board estimates its cards, and when its people work (C-19). In minutes. */
+export interface ForecastRules {
+  /** The estimates offered are the multiples of `step`, up to `max`. Those already given stay as they are. */
+  readonly step: number;
+  readonly max: number;
+  /** For the cards that have none. */
+  readonly estimate: number;
+  /** The working days, in order: from Monday, 1, to Sunday, 7. */
+  readonly days: readonly number[];
+  /** From midnight, wherever whoever looks is. */
+  readonly from: number;
+  readonly to: number;
+}
+
 /** Plain JSON, so that it can be saved, exported and sent as it is. */
 export interface BoardState {
   readonly id: string;
@@ -108,6 +126,7 @@ export interface BoardState {
   readonly description: string;
   /** Null is the one in the settings of each user. */
   readonly color: Color | null;
+  readonly forecast: ForecastRules;
   readonly cols: Readonly<Record<string, Column>>;
   readonly cards: Readonly<Record<string, Card>>;
   readonly labels: Readonly<Record<string, Label>>;

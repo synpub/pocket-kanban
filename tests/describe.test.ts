@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { describe as tell } from '../src/history/describe';
 import { erase, logOps } from '../src/history/entry';
 import { withHistory } from '../src/storage/upgrade';
+import { FIRST_RULES } from '../src/model/limits';
 import { OP_TYPES, type Op } from '../src/model/schema';
 import { BOARD, ctx, id, run, sample, SHA, USER } from './helpers';
 
@@ -30,6 +31,12 @@ describe('the words of the history', () => {
     [{ t: 'card.set', id: CARD, due: null }, 'Removed the due date of “Fix login”', 'Removed the due date'],
     [{ t: 'card.set', id: CARD, color: 'teal' }, 'Set the color of “Fix login” to teal', 'Set the color to teal'],
     [{ t: 'card.set', id: CARD, color: null }, 'Removed the color of “Fix login”', 'Removed the color', [{ t: 'card.set', id: CARD, color: 'red' }]],
+    [{ t: 'card.set', id: CARD, estimate: 90 }, 'Estimated “Fix login”: 1h 30m', 'Estimated: 1h 30m'],
+    [{ t: 'card.set', id: CARD, estimate: null }, 'Removed the estimate of “Fix login”', 'Removed the estimate', [{ t: 'card.set', id: CARD, estimate: 90 }]],
+    [{ t: 'board.set', forecast: { ...FIRST_RULES, days: [1] } }, 'Changed the estimates and the working hours of the board'],
+    [{ t: 'col.set', id: id('todo'), unplanned: true }, 'The cards in “To do” are not planned any more'],
+    [{ t: 'col.set', id: id('todo'), unplanned: false }, 'The cards in “To do” are planned again', undefined, [{ t: 'col.set', id: id('todo'), unplanned: true }]],
+    [{ t: 'col.set', id: id('todo'), done: true, unplanned: false }, 'The cards in “To do” now count as completed', undefined, [{ t: 'col.set', id: id('todo'), unplanned: true }]],
     [{ t: 'card.archive', id: CARD }, 'Archived “Fix login”', 'Archived'],
     [{ t: 'card.restore', id: CARD }, 'Took “Fix login” out of the archive', 'Taken out of the archive', [{ t: 'card.archive', id: CARD }]],
     [{ t: 'card.purge', id: CARD }, 'Deleted a card forever', undefined, [{ t: 'card.archive', id: CARD }]],

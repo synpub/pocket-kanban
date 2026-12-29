@@ -442,7 +442,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 | Invite and remove people, change roles and rights | Yes | No |
 | Change the Org, see the space used | Yes | No |
 
-- **F2-222** Boards have a name and a description of at most 1,000 characters. Deleting one asks to type its name, as in F1-3. The server refuses `board.set` from anybody who is not an admin. The name in the board is the one that counts; the list of the boards has a copy.
+- **F2-222** Boards have a name and a description of at most 1,000 characters. Deleting one asks to type its name, as in F1-3. The server refuses a `board.set` of name, color or description from anybody who is not an admin; the rules of the forecast can be changed by whoever can edit the board (F1-127). The name in the board is the one that counts; the list of the boards has a copy.
 - **F2-223** With **read-only** rights, a person sees the board, its attachments and its history, and can use the filters. They cannot change, comment, undo or export. The interface does not offer what is not allowed, and the server MUST refuse it anyway.
 - **F2-224** The server checks the rights at every request and for every batch. When they change, open connections follow at once: whoever loses a board sees it close, and its copy is deleted from their browser at the first contact with the server, as in F2-263.
 - **F2-225** There is always at least one admin: the last one cannot leave, be removed or become a user.

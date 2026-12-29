@@ -8,6 +8,7 @@ ORGANIZA
 • Texto con formato, comentarios y archivos adjuntos de hasta 20 MB cada uno
 • Dependencias entre tarjetas, dibujadas como líneas
 • Pizarras: las mismas tarjetas como notas, para ponerlas donde quieras
+• Estimaciones y previsión: quién hace qué y cuándo, como en un diagrama de Gantt, y qué se retrasaría
 
 ENCUENTRA
 • Muestra solo lo vencido, lo que vence pronto, lo que tiene una etiqueta o está asignado a alguien

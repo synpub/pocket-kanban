@@ -19,7 +19,7 @@ interface ViewsContext {
   readonly onChoice: () => void;
 }
 
-/** How this tab shows the board: the columns, or one of its whiteboards, and with the lines of the dependencies or not. */
+/** How this tab shows the board: the columns, the forecast, or one of its whiteboards, and with the lines of the dependencies or not. */
 export class Views {
   readonly #context: ViewsContext;
   readonly #name = el('span', { class: 'tool-text' });
@@ -46,9 +46,9 @@ export class Views {
     this.#state = state;
     // Somebody has deleted it: the cards are all in the columns.
     if (this.#choice.whiteboard !== null && !state.whiteboards[this.#choice.whiteboard]) this.#keep({ whiteboard: null });
-    const { whiteboard, lines } = this.#choice;
-    const name = whiteboard === null ? t.whiteboards.columns : state.whiteboards[whiteboard]!.name;
-    this.#sign.replaceChildren(icon(whiteboard === null ? 'columns' : 'note'));
+    const { whiteboard, forecast, lines } = this.#choice;
+    const name = whiteboard !== null ? state.whiteboards[whiteboard]!.name : forecast ? t.forecast.name : t.whiteboards.columns;
+    this.#sign.replaceChildren(icon(whiteboard !== null ? 'note' : forecast ? 'forecast' : 'columns'));
     this.#name.textContent = name;
     this.button.title = `${t.whiteboards.view}: ${name}`;
     this.button.setAttribute('aria-label', this.button.title);
@@ -70,12 +70,13 @@ export class Views {
     const state = this.#state;
     if (!state) return;
     const words = t.whiteboards;
-    const { whiteboard } = this.#choice;
+    const { whiteboard, forecast } = this.#choice;
     const current = whiteboard === null ? undefined : state.whiteboards[whiteboard];
     const all = whiteboardsOf(state);
     const items: MenuItem[] = [
-      { label: words.columns, icon: 'columns', radio: true, checked: !current, run: () => this.#choose({ whiteboard: null }) },
-      ...(all.length ? [{ group: words.title, items: all.map(({ id, name }) => ({ label: name, icon: 'note' as const, radio: true, checked: id === whiteboard, run: () => this.#choose({ whiteboard: id }) })) }] : []),
+      { label: words.columns, icon: 'columns', radio: true, checked: !current && !forecast, run: () => this.#choose({ whiteboard: null, forecast: false }) },
+      { label: t.forecast.name, icon: 'forecast', radio: true, checked: forecast, run: () => this.#choose({ whiteboard: null, forecast: true }) },
+      ...(all.length ? [{ group: words.title, items: all.map(({ id, name }) => ({ label: name, icon: 'note' as const, radio: true, checked: id === whiteboard, run: () => this.#choose({ whiteboard: id, forecast: false }) })) }] : []),
       ...(isReading() ? [] : ['separator' as const, { label: words.new, icon: 'plus' as const, run: () => void this.#create() }]),
       ...(isReading() || !current ? [] : [
         { label: words.rename, icon: 'edit' as const, run: () => void this.#rename(current) },
@@ -95,7 +96,7 @@ export class Views {
     const wanted = await askWhiteboard();
     if (!wanted) return;
     const { id, ops: [op] } = addWhiteboard(wanted.name, wanted.background);
-    if (await this.#change(board, op!) && this.#state?.id === board) this.#choose({ whiteboard: id });
+    if (await this.#change(board, op!) && this.#state?.id === board) this.#choose({ whiteboard: id, forecast: false });
   }
 
   async #rename({ id, name: current }: Whiteboard): Promise<void> {

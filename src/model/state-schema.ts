@@ -1,7 +1,7 @@
 import * as v from 'valibot';
-import { LIMITS } from './limits';
+import { FIRST_RULES, LIMITS } from './limits';
 import { hasCircle } from './needs';
-import { FIELDS, isUser } from './schema';
+import { FIELDS, isOneKind, isUser } from './schema';
 import type { BoardState, Card } from './types';
 
 const { id, person, name, pos, flag } = FIELDS;
@@ -24,6 +24,8 @@ const byId = <K extends v.GenericSchema<string, string>, T extends v.GenericSche
 const comment = v.strictObject({ id, text: FIELDS.comment, mentions: ids(person, LIMITS.mentions), author, at: moment, editedAt: v.nullable(moment) });
 const card = v.strictObject({
   id, col: id, pos, title: FIELDS.title, desc: FIELDS.desc, due: FIELDS.due,
+  // As those below, it is not in the boards saved before it existed. It is here as the server writes it in the same order.
+  estimate: v.optional(FIELDS.estimate, null),
   labels: ids(id, LIMITS.cardLabels),
   people: ids(person, LIMITS.cardPeople),
   checklists: items(v.strictObject({ id, name, pos }), LIMITS.checklists),
@@ -41,7 +43,8 @@ const BoardSchema = v.strictObject({
   name,
   description: FIELDS.about,
   color: v.nullable(FIELDS.color),
-  cols: byId(id, v.strictObject({ id, name, pos, done: flag, archived: flag }), LIMITS.columns),
+  forecast: v.optional(FIELDS.forecast, () => ({ ...FIRST_RULES, days: [...FIRST_RULES.days] })),
+  cols: byId(id, v.strictObject({ id, name, pos, done: flag, unplanned: v.optional(flag, false), archived: flag }), LIMITS.columns),
   cards: byId(id, card, LIMITS.cards),
   labels: byId(id, v.strictObject({ id, name, color: FIELDS.color }), LIMITS.labels),
   people: v.pipe(
@@ -74,6 +77,7 @@ export function parseState(input: unknown): BoardState | null {
   const state: BoardState = result.output;
   const together = Object.values(state.cards).every((one) => holdsTogether(state, one))
     && !hasCircle(state.cards)
+    && Object.values(state.cols).every(isOneKind)
     && state.purged.every((gone) => !state.cards[gone] && !state.cols[gone])
     && Object.keys(state.merged).every((old) => !state.people[old]);
   return together ? state : null;

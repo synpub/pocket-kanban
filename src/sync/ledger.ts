@@ -67,10 +67,12 @@ export function settle(ledger: Ledger, { state, entries }: Logged, kind: StepKin
   return { ledger: { state, seq: ledger.seq + entries.length, stacks: forget(stacks, purgedSince(ledger.state, state)) }, joined };
 }
 
+/** The name, the color and the description of a shared board are up to the admins (F2-222). The rules of the forecast are not (F1-127). */
+export const changesHead = (op: Op): boolean => op.t === 'board.set' && (op.forecast === undefined || Object.keys(op).length > 2);
+
 function refusalOf(op: Op | null, { rights, hasContent }: Actor): OpRefusal | null {
   if (!op) return 'malformed';
-  // The name, the color and the description of a shared board are up to the admins (F2-222).
-  if (op.t === 'board.set' && rights !== 'admin') return 'not-allowed';
+  if (changesHead(op) && rights !== 'admin') return 'not-allowed';
   return op.t === 'file.add' && !hasContent(op.sha, op.size) ? 'no-content' : null;
 }
 
