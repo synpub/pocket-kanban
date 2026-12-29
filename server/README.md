@@ -19,10 +19,10 @@ echo "OPERATOR_KEY=$(openssl rand -hex 32)" > server/.dev.vars
 npm run server
 ```
 
-Then, in another terminal, this makes the token for the first admin:
+Then, in another terminal, this makes the link for the first admin:
 
 ```sh
-curl -X POST -H "Authorization: Bearer $(cut -d= -f2 server/.dev.vars)" http://localhost:8787/api/operator/setup-token
+curl -sS -X POST -H "Authorization: Bearer $(cut -d= -f2 server/.dev.vars)" http://localhost:8787/api/operator/setup-token | sed 's|.*"token":"\([^"]*\)".*|http://localhost:8787/setup#\1|'
 ```
 
 ## The container

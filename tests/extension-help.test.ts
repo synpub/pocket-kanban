@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../src/i18n';
 import { OrgError } from '../src/org/error';
+import { HOME, STORE } from '../src/ui/help-view';
 import { extensionHelp } from '../src/ui/org/extension-help';
 
 const settle = () => new Promise((resolve) => { setTimeout(resolve); });
@@ -31,6 +32,14 @@ describe('the page about the extension', () => {
     button(t.org.extension.make).click();
     await settle();
     expect(element.querySelectorAll('input')).toHaveLength(1);
+  });
+
+  it('sends to the store first, and then to the source', () => {
+    const { element } = make(() => Promise.resolve(CODE));
+    const links = [...element.querySelectorAll('a')];
+    expect(links.map(({ textContent, href }) => [textContent, href])).toEqual([[t.org.extension.get, STORE], [t.org.extension.source, HOME]]);
+    expect(links.map((link) => link.classList.contains('primary'))).toEqual([true, false]);
+    expect(links.every(({ target, rel }) => target === '_blank' && rel === 'noreferrer')).toBe(true);
   });
 
   it('copies the code, or leaves it ready to be copied by hand', async () => {

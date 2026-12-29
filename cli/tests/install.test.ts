@@ -20,7 +20,8 @@ afterEach(async () => {
 const another = async (version = {}): Promise<Computer> => { const made = await new Computer(cloud).start(version); others.push(made); return made; };
 const FILE = `pocket-kanban.${ACCOUNT.id}.json`;
 const cli = (...args: string[]): Promise<void> => run(computer.context, args);
-const tokenIn = (text: string): string => /Setup token: +(\S+)/.exec(text)![1]!;
+/** From the whole link, which is what the page can read: it has no field for a token alone. */
+const tokenIn = (text: string): string => /^ +https?:\/\/\S+\/setup#([\w-]+)$/m.exec(text)![1]!;
 const install = async (): Promise<void> => { computer.terminal.will(['Name of the server', '']); await cli('install'); };
 const firstAdmin = (token: string) => ({ token, firstName: 'Anna', lastName: 'Rossi', nickname: 'anna', password: 'plum-Tractor-42', org: { name: 'Acme', description: '' } });
 
@@ -32,6 +33,7 @@ describe('install', () => {
     expect(saved).toMatchObject({ name: 'pocket-kanban', version: '2.0.0', account: ACCOUNT, operatorKey: secrets.get('OPERATOR_KEY') });
     expect(saved!.operatorKey.length).toBeGreaterThanOrEqual(43);
     expect(address).toContain('127.0.0.1');
+    expect(computer.terminal.text).toContain(`\n  ${saved!.address}/setup#`);
     await new Browser(server).ok('POST', '/api/setup', firstAdmin(tokenIn(computer.terminal.text)));
     expect(computer.terminal.text).not.toContain(saved!.operatorKey);
   });

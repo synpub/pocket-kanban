@@ -84,7 +84,7 @@ export async function install(context: Context): Promise<ServerFile> {
   const done = await home.save({ ...server, version: version.version });
 
   terminal.step('4. The first admin');
-  terminal.say('The server is ready. Open this address in your browser, and use the token to create your Org:');
+  terminal.say('The server is ready. Open this link in your browser, to create your Org and become its first admin:');
   await showToken(context, done);
   terminal.say('\nTo restore a backup instead, run "pocket-kanban restore <file>" before using it.');
   return done;

@@ -68,7 +68,7 @@ export class Entry {
   #welcome(me: Me): void {
     // The link has been used: loading the page again must not say that it does not work.
     history.replaceState(null, '', '/');
-    this.#show(entryPage(t.org.extension.title, extensionHelp(this.#api), el('div', { class: 'row' }, textButton(t.org.extension.later, () => this.#enter(me), 'primary'))));
+    this.#show(entryPage(t.org.extension.title, extensionHelp(this.#api), el('div', { class: 'row' }, textButton(t.org.extension.later, () => this.#enter(me)))));
   }
 
   /** If it fails there is nothing to show but why, and a way to try again. */

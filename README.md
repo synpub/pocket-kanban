@@ -2,6 +2,8 @@
 
 A kanban board that lives in Chrome. Your boards stay on your computer, with no account, and work offline. When you want to work with others, share boards through a server of your own, free of charge.
 
+**[Get it from the Chrome Web Store](https://chromewebstore.google.com/detail/pocket-kanban/pdgopdcljohpnhobognbaabbbpfmloaj)**, for Chrome and the browsers based on it, such as Edge and Brave.
+
 ![A board with four columns of cards](store/en/1-board.png)
 
 ## What it does

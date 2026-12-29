@@ -178,6 +178,7 @@ export const org: Words['org'] = {
     install: '1. Installala',
     installText: 'È gratuita. Funziona su un computer, in Chrome e nei browser che ne derivano, come Edge e Brave.',
     get: 'Scarica l’estensione',
+    source: 'Codice sorgente su GitHub',
     connect: '2. Collegala',
     connectText: (item) => `Crea un codice. Poi, nell’estensione, apri il menu delle bacheche, scegli ${q(item)} e incollalo.`,
     make: 'Crea un codice',

@@ -47,7 +47,7 @@ The script needs neither `sudo` nor anything else already installed. It download
 1. sign in to Cloudflare in your browser, and allow the program to manage your servers;
 2. choose a name, which becomes part of the address: `https://<server>.<account>.workers.dev`.
 
-After a few minutes it shows the address and the **setup token**. Open the address, and use the token to create your Org and become its first admin. From there you create the boards and invite the others: each one receives a link.
+After a few minutes it shows the **setup link**. Open it to create your Org and become its first admin. From there you create the boards and invite the others: each one receives a link.
 
 If something stops halfway, run `pocket-kanban install` again: it goes on from where it was.
 
@@ -58,7 +58,7 @@ On a computer with no browser, sign in with a code: the program does it by itsel
 | Command | What it does |
 | --- | --- |
 | `pocket-kanban status` | Version, address, people, boards and space used, and whether there is a new version |
-| `pocket-kanban token` | Makes a new setup token. It is the way back in for an admin who has forgotten the password |
+| `pocket-kanban token` | Makes a new setup link. It is the way back in for an admin who has forgotten the password |
 | `pocket-kanban backup [file]` | Saves everything in one file |
 | `pocket-kanban restore <file>` | Puts a backup on an empty server |
 | `pocket-kanban update` | Installs the new version, after a backup. `--undo` goes back |
@@ -107,7 +107,7 @@ If one of your domains is on the same Cloudflare account, `pocket-kanban domain 
 - **"The server does not recognize the key of this computer"**: another computer has connected to it. Run `pocket-kanban connect`.
 - **"The server has reached a daily limit of the free plan"**: it starts again at the time shown. If a team of a few people reaches it, somebody may be using a program: the history of the boards says who has done what. If it happens often, Cloudflare has a [paid plan](https://developers.cloudflare.com/workers/platform/pricing/).
 - **The new address does not open**: the first name of an account can take some minutes before it works everywhere.
-- **An admin cannot sign in**: `pocket-kanban token` makes a token that gives them a new password.
+- **An admin cannot sign in**: `pocket-kanban token` makes a link that gives them a new password.
 - **"There is now something else called…"**: the program recognizes your server by an ID that it wrote there, and does not touch anything else, even with the same name. If it is a server that you have installed again from another computer, run `pocket-kanban connect`.
 - For anything else, [open an issue](https://github.com/synpub/pocket-kanban/issues), without the addresses and the names you do not want to show.
 

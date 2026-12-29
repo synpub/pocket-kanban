@@ -30,7 +30,7 @@ it('manages a server that is not on Cloudflare, with the key that it was given',
   await cli('status');
   expect(computer.terminal.text).toContain('a computer of yours');
   await cli('token');
-  expect(computer.terminal.text).toContain(`${own.address}/setup`);
+  expect(computer.terminal.text).toContain(`\n  ${own.address}/setup#`);
   expect(computer.terminal.text).not.toContain(KEY);
   expect(cloud.signIns).toEqual([]);
 });

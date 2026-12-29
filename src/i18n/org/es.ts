@@ -178,6 +178,7 @@ export const org: Words['org'] = {
     install: '1. Instálala',
     installText: 'Es gratuita. Funciona en un ordenador, en Chrome y en los navegadores basados en él, como Edge y Brave.',
     get: 'Obtener la extensión',
+    source: 'Código fuente en GitHub',
     connect: '2. Conéctala',
     connectText: (item) => `Crea un código. Después, en la extensión, abre el menú de los tableros, elige ${q(item)} y pégalo.`,
     make: 'Crear un código',

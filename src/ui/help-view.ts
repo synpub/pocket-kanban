@@ -2,11 +2,13 @@ import { t } from '../i18n';
 import { el } from './dom';
 
 export const HOME = 'https://github.com/synpub/pocket-kanban';
+export const STORE = 'https://chromewebstore.google.com/detail/pocket-kanban/pdgopdcljohpnhobognbaabbbpfmloaj';
 
 const section = (title: string, content: readonly HTMLElement[], open = false): HTMLElement =>
   el('details', { attrs: { open } }, el('summary', {}, el('h3', { text: title })), ...content);
 
-const link = (text: string, href: string): HTMLElement => el('a', { text, attrs: { href, target: '_blank', rel: 'noreferrer' } });
+/** To another site, in a tab of its own. */
+export const link = (text: string, href: string, kind = ''): HTMLElement => el('a', { class: kind, text, attrs: { href, target: '_blank', rel: 'noreferrer' } });
 
 export interface HelpOptions {
   readonly version?: string;

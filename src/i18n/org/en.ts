@@ -185,6 +185,7 @@ export const org = {
     install: '1. Install it',
     installText: 'It is free. It works on a computer, in Chrome and in the browsers based on it, such as Edge and Brave.',
     get: 'Get the extension',
+    source: 'Source code on GitHub',
     connect: '2. Connect it',
     connectText: (item: string): string => `Create a code. Then, in the extension, open the menu of the boards, choose ${q(item)}, and paste it.`,
     make: 'Create a code',

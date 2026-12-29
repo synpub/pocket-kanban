@@ -127,7 +127,7 @@ describe('from nothing to a server that works', () => {
     expect(cloudflare.scripts.size).toBe(1);
 
     anna = browserOn(port);
-    const token = /Setup token: +(\S+)/.exec(again)![1]!;
+    const token = /\/setup#([\w-]+)/.exec(again)![1]!;
     await anna.ok('POST', '/api/setup', { token, firstName: 'Anna', lastName: 'Rossi', nickname: 'anna', password: PASSWORD, org: { name: 'Acme', description: '' } });
     await work();
     const page = await fetch(`http://127.0.0.1:${port}/setup`);

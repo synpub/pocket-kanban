@@ -178,6 +178,7 @@ export const org: Words['org'] = {
     install: '1. Installieren',
     installText: 'Sie ist kostenlos. Sie funktioniert auf einem Computer, in Chrome und in darauf basierenden Browsern wie Edge und Brave.',
     get: 'Erweiterung holen',
+    source: 'Quellcode auf GitHub',
     connect: '2. Verbinden',
     connectText: (item) => `Erstellen Sie einen Code. Öffnen Sie dann in der Erweiterung das Menü der Boards, wählen Sie ${q(item)} und fügen Sie ihn ein.`,
     make: 'Code erstellen',

@@ -406,9 +406,9 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
   3. choose the name of the server, which becomes part of its address, and register the free `workers.dev` name of the account if it has none;
   4. create the server, its database and its secrets, and upload the web app;
   5. check that the server answers;
-  6. show the address and the **setup token** for the first admin.
+  6. show the **setup link**, with the setup token after the `#`, for the first admin.
 - **F2-212** An installation that stops halfway can be run again: it goes on from where it was, and never creates a second server by mistake.
-- **F2-213** The setup token is random, of at least 128 bits, works once and expires after 24 hours. The server keeps only its hash. `pocket-kanban token` makes a new one. On a server that already has admins, a new token gives one of them a new password, or creates another admin: it is the way back in when the only admin is locked out. A new password given this way ends all the sessions of that person.
+- **F2-213** The setup token is random, of at least 128 bits, works once and expires after 24 hours. The server keeps only its hash. `pocket-kanban token` makes a new one, and shows the whole link. On a server that already has admins, a new token gives one of them a new password, or creates another admin: it is the way back in when the only admin is locked out. A new password given this way ends all the sessions of that person.
 - **F2-214** `pocket-kanban update` installs a new version, after a backup. If the new version changes neither the protocol nor the way data is saved, and adds no class of Durable Objects (Cloudflare refuses to go back across one), `update --undo` goes back to the previous one and loses nothing. Otherwise the CLI says, before updating, that going back means restoring the backup, and losing what was done after it. An update MUST NOT delete or rename the classes that hold the data.
 - **F2-219** The releases are signed. `update` checks the signature of what it downloads with a key contained in the CLI, and refuses anything else.
 - **F2-215** `pocket-kanban backup` saves everything in one file on the computer: Org, users, rights, boards, history and attachments, with the ID and the keys of the server (F2-204) and what is needed to check the passwords. Neither sessions, invitations, links and the keys of the external storage, nor the list of the notifications are in it; what each person wants to be told about is. The file is readable only by the user who made it, and the CLI says that it must be kept safe.
@@ -432,7 +432,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 
 ### 6.3 Org, users and rights
 
-- **F2-220** The first admin enters the setup token, then first name, last name, nickname and password; then the name (at most 80 characters) and the description (at most 1,000) of the Org. Admins can change both later.
+- **F2-220** The first admin opens the setup link, then enters first name, last name, nickname and password; then the name (at most 80 characters) and the description (at most 1,000) of the Org. Admins can change both later.
 - **F2-221** There are two roles:
 
 | | Admin | User |
@@ -465,7 +465,7 @@ Requirements start from F2-201: the numbers below belonged to the withdrawn plan
 
 ### 6.5 The extension and the servers
 
-- **F2-240** The extension is recommended, not required. The web app does everything on the shared boards, apart from what needs the extension: local boards, cards from any page, several servers in one place, and opening a board without a connection. After signing up, a page explains this and helps to install it and connect it.
+- **F2-240** The extension is recommended, not required. The web app does everything on the shared boards, apart from what needs the extension: local boards, cards from any page, several servers in one place, and opening a board without a connection. After signing up, a page explains this and helps to install it, from the Chrome Web Store, and to connect it. Everybody, admin or not, can come back to it from a button in the bar at the top and, on a narrow screen, from the menu of the person.
 - **F2-241** To connect it, the web app shows a **connection code**, with the address of the server and a secret that works once and expires after 10 minutes. The user pastes it into the extension. Chrome asks for access to that address only, then the extension gets a session of its own, which the user can end from either side. The server records the origin of the extension, and accepts that session only from there.
 - **F2-242** An extension can be connected to several servers. The menu of the boards groups them: local ones first, then those of each Org, with its name.
 - **F2-243** Disconnecting a server ends the session, deletes its boards from the browser and gives back to Chrome the access to its address. If there are changes not sent yet, it asks first.

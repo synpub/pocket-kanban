@@ -114,7 +114,7 @@ export class SharedHost implements BoardHost {
     const person = toolButton('person', t.org.menu.you, () => void this.#attempt(() => this.#openPerson(person)));
     person.setAttribute('aria-haspopup', 'menu');
     this.#notices = new NoticeCenter({ home, api, user: me.id, page, attempt: this.#attempt, comeBack: () => this.#comeBack(), boards: () => this.#known });
-    this.tools = [this.#status.element, this.#notices.button];
+    this.tools = [this.#status.element, this.#notices.button, ...(home.recommends ? [this.#extensionButton()] : [])];
     this.lastTools = [person];
   }
 
@@ -309,10 +309,21 @@ export class SharedHost implements BoardHost {
     openMenu(button, `${this.#me.firstName} ${this.#me.lastName}`, [
       { label: t.org.menu.profile, icon: 'person', run: () => this.#showProfile() },
       ...(this.#isAdmin ? [{ label: t.org.menu.admin, icon: 'shield' as const, run: () => this.#showAdmin('org') }] : []),
-      ...(this.#home.recommends ? [{ label: t.org.extension.menu, icon: 'extension' as const, run: () => this.#page.openOver(t.org.extension.title, { element: extensionHelp(this.#api), update: () => undefined }) }] : []),
+      ...(this.#home.recommends ? [{ label: t.org.extension.menu, icon: 'extension' as const, run: () => this.#showExtension() }] : []),
       'separator',
       { label: this.#home.farewell.label, icon: 'exit', run: () => void this.#attempt(() => this.#signOut()) },
     ]);
+  }
+
+  /** In sight: in the menu of the person, few would look for it (F2-240). */
+  #extensionButton(): HTMLElement {
+    const button = toolButton('extension', t.org.extension.get, () => this.#showExtension());
+    button.classList.add('get-extension');
+    return button;
+  }
+
+  #showExtension(): void {
+    this.#page.openOver(t.org.extension.title, { element: extensionHelp(this.#api), update: () => undefined });
   }
 
   #showProfile(): void {

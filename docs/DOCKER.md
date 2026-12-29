@@ -33,13 +33,13 @@ The same server as [on Cloudflare](SERVER.md), on a computer of yours that is al
 
 4. Give it [HTTPS](#https).
 
-5. Make the setup token, and use it at `<your address>/setup` to create your Org and become its first admin:
+5. Make the setup link, and open it to create your Org and become its first admin:
 
    ```sh
-   (. ./.env && printf 'header = "Authorization: Bearer %s"\n' "$OPERATOR_KEY" | curl -K - -X POST "$ADDRESS/api/operator/setup-token")
+   (. ./.env && printf 'header = "Authorization: Bearer %s"\n' "$OPERATOR_KEY" | curl -sS -K - -X POST "$ADDRESS/api/operator/setup-token" | sed "s|.*\"token\":\"\([^\"]*\)\".*|$ADDRESS/setup#\1|")
    ```
 
-   The same command makes a new one, if an admin has forgotten the password.
+   The link works once, within 24 hours. Give it to nobody: whoever has it can become an admin. The same command makes a new one, if an admin has forgotten the password.
 
 ## Settings
 

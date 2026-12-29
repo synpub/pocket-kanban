@@ -68,6 +68,32 @@ test('the extension is recommended after joining, and connected with a code', as
   await expect(page.getByRole('listitem').filter({ hasText: 'Extension in' })).toBeVisible();
 });
 
+test('everybody finds the extension in the bar at the top, not only the admins', async ({ anna, newBrowser }) => {
+  const user = await luca(anna, newBrowser);
+  for (const { page } of [anna, user]) {
+    await page.getByRole('banner').getByRole('button', { name: 'Get the extension' }).click();
+    const box = page.getByRole('dialog', { name: 'The browser extension' });
+    await expect(box.getByRole('link', { name: 'Get the extension' })).toHaveAttribute('href', /^https:\/\/chromewebstore\.google\.com\/detail\/pocket-kanban\/[a-p]{32}$/);
+    await expect(box.getByRole('link', { name: 'Source code on GitHub' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveCount(0);
+  }
+  // With its words, and still with room for the name of the board.
+  await createBoard(anna.page, 'The plan of the whole year');
+  for (const width of [1920, 1761, 1440, 1280, 1101]) {
+    await anna.page.setViewportSize({ width, height: 800 });
+    expect((await anna.page.getByRole('banner').getByText('Get the extension').boundingBox())!.width).toBeGreaterThan(80);
+    const { scroll, client, name } = await anna.page.getByRole('banner').evaluate((bar) => ({ scroll: bar.scrollWidth, client: bar.clientWidth, name: bar.querySelector('h1, .board-button')?.getBoundingClientRect().width ?? 0 }));
+    expect(scroll).toBeLessThanOrEqual(client);
+    expect(name).toBeGreaterThan(150);
+  }
+  // A phone cannot have it, and has little room.
+  await user.page.setViewportSize({ width: 390, height: 800 });
+  await expect(user.page.getByRole('button', { name: 'Get the extension' })).toBeHidden();
+  await openPerson(user.page, 'Browser extension…');
+  await expect(user.page.getByRole('dialog', { name: 'The browser extension' })).toBeVisible();
+});
+
 test('signing out leaves nothing in the browser', async ({ anna, server }) => {
   const { page, context } = anna;
   await createBoard(page, 'Work');

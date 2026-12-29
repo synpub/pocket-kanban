@@ -3,7 +3,7 @@ import { messageFor } from '../../errors';
 import { t } from '../../i18n';
 import type { OrgApi } from '../../org/api';
 import { el } from '../dom';
-import { HOME } from '../help-view';
+import { HOME, link, STORE } from '../help-view';
 import { hint, part, textButton } from '../parts';
 import { secretBox } from './link-box';
 
@@ -28,6 +28,6 @@ export function extensionHelp(api: Pick<OrgApi, 'connectionCode'>): HTMLElement 
   })());
   return el('div', { class: 'settings extension-help', attrs: { tabindex: -1 } },
     el('p', { text: words.why }), el('ul', { class: 'names' }, ...words.adds.map((text) => el('li', { text }))),
-    part(words.install, hint(words.installText), el('div', { class: 'row' }, el('a', { class: 'button', text: words.get, attrs: { href: HOME, target: '_blank', rel: 'noreferrer' } }))),
+    part(words.install, hint(words.installText), el('div', { class: 'row' }, link(words.get, STORE, 'button primary')), el('p', { class: 'hint' }, link(words.source, HOME))),
     part(words.connect, hint(words.connectText(t.org.servers.connect)), el('div', { class: 'row' }, make), problem, place, said));
 }

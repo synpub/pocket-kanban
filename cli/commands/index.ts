@@ -17,7 +17,7 @@ const HELP = `Pocket Kanban: a server for your shared boards, on your own accoun
 
   pocket-kanban install            Make a server, or go on with an installation that stopped
   pocket-kanban status             Version, address, people, boards, space
-  pocket-kanban token              A new setup token: for the first admin, or for one who cannot sign in
+  pocket-kanban token              A new setup link: for the first admin, or for one who cannot sign in
   pocket-kanban update             Install the new version, after a backup
   pocket-kanban update --undo      Go back to the version before, when nothing would be lost
   pocket-kanban backup [file]      Save everything in one file
